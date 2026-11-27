@@ -15,18 +15,27 @@ const bookingFrom = () => new Date(Date.now() + 60 * 60_000);
 export const requestCalendarSync = () => inngest.send({ name: "admin-calendar/sync", data: {} }).catch(() => {});
 
 /**
+ * Busy times from each connected Google/Outlook calendar that can be read: [{ userId, calendar }].
+ * These are slow HTTP calls, so fetch them BEFORE a database transaction and pass them in:
+ * inside one they ate the 5 s transaction budget and the booking failed.
+ */
+export async function calendarBusy(from = bookingFrom()) {
+  const connections = await listCalendarConnections();
+  if (!connections.length) return [];
+  const to = new Date(from.getTime() + (DAYS + 1) * DAY_MS);
+  return (await Promise.all(connections.map(async (c) => ({ userId: c.userId, calendar: await busyFor(c, from, to) })))).filter((p) => p.calendar);
+}
+
+/**
  * Each connected Super Admin / Super Staff member whose calendar can be read, with their busy times:
  * their calendar, their own meetings, and unassigned meetings (which hold the whole team).
  * null when nobody is connected (or no calendar can be read): the team then books as one calendar.
  */
-async function teamBusy(setting, from, db) {
-  const connections = await listCalendarConnections();
-  if (!connections.length) return null;
+async function teamBusy(setting, from, db, people) {
+  if (!people.length) return null;
   const to = new Date(from.getTime() + (DAYS + 1) * DAY_MS);
   const gap = setting.bufferMinutes * 60_000;
   const pad = (b) => ({ start: new Date(b.start.getTime() - gap), end: new Date(b.end.getTime() + gap) });
-  const people = (await Promise.all(connections.map(async (c) => ({ userId: c.userId, calendar: await busyFor(c, from, to) })))).filter((p) => p.calendar);
-  if (!people.length) return null;
   const taken = await db.salesAgentAppointment.findMany({
     where: { status: { not: "CANCELLED" }, startTime: { gte: new Date(from.getTime() - DAY_MS), lte: to } },
     select: { startTime: true, assignedUserId: true },
@@ -39,9 +48,9 @@ async function teamBusy(setting, from, db) {
 }
 
 /** Open times: with connected calendars, a time is open when at least one person is free. */
-export async function getPlatformSlots(setting, db = prisma) {
+export async function getPlatformSlots(setting, db = prisma, people) {
   const from = bookingFrom();
-  const team = await teamBusy(setting, from, db);
+  const team = await teamBusy(setting, from, db, people ?? (await calendarBusy(from)));
   if (team) {
     const all = team.flatMap((p) => computeAvailableSlots({ setting, from, days: DAYS, busy: p.busy, limit: 500 }));
     return [...new Map(all.map((d) => [d.getTime(), d])).values()].sort((a, b) => a - b).slice(0, 200);
@@ -59,8 +68,9 @@ export async function getPlatformSlots(setting, db = prisma) {
  * Who takes a meeting at `start`: the free connected person with the fewest upcoming meetings.
  * { userId: null } = no connected calendars, book for the team; { userId: undefined } = nobody is free.
  */
-export async function pickAssignee(start, setting, db = prisma) {
-  const team = await teamBusy(setting, bookingFrom(), db);
+export async function pickAssignee(start, setting, db = prisma, people) {
+  const from = bookingFrom();
+  const team = await teamBusy(setting, from, db, people ?? (await calendarBusy(from)));
   if (!team) return { userId: null };
   const end = start.getTime() + setting.slotDuration * 60_000;
   const free = team.filter((p) => !p.busy.some((b) => start.getTime() < b.end.getTime() && end > b.start.getTime())).map((p) => p.userId);
@@ -91,8 +101,9 @@ export async function bookB2BMeeting({ lead, start, setting, campaignId }) {
     where: { b2bLeadId: lead.id, status: "CONFIRMED", startTime: { gte: new Date() } },
   });
   if (upcoming) return { alreadyBooked: true };
-  if (!(await getPlatformSlots(setting)).some((s) => s.getTime() === start.getTime())) return { taken: true };
-  const { userId: assignedUserId } = await pickAssignee(start, setting);
+  const people = await calendarBusy(); // once, not once per check
+  if (!(await getPlatformSlots(setting, prisma, people)).some((s) => s.getTime() === start.getTime())) return { taken: true };
+  const { userId: assignedUserId } = await pickAssignee(start, setting, prisma, people);
   if (assignedUserId === undefined) return { taken: true };
 
   // Which campaign brought them here: the link's ?c=, else their most recent enrollment.
@@ -157,6 +168,8 @@ export async function saveSalesBooking(id, payload, db = prisma, availability = 
   const setting = await availability();
   const start = new Date(payload.startTime);
   for (let attempt = 0; attempt < 3; attempt++) {
+    // Outside the transaction: calendar APIs are slow (see calendarBusy).
+    const people = await calendarBusy();
     try {
       return await db.$transaction(async (tx) => {
         const prior = await tx.b2BInquiry.findUnique({ where: { id } });
@@ -164,8 +177,8 @@ export async function saveSalesBooking(id, payload, db = prisma, availability = 
           if (prior.payloadHash !== hash || prior.type !== "BOOKING") throw fail("Request ID already used. Please restart the booking.", 409);
           return { label: prior.payload.label, appointmentId: id };
         }
-        if (!(await getPlatformSlots(setting, tx)).some((s) => s.getTime() === start.getTime())) throw fail("That time is no longer available. Please choose another.", 409);
-        const { userId: assignedUserId } = await pickAssignee(start, setting, tx);
+        if (!(await getPlatformSlots(setting, tx, people)).some((s) => s.getTime() === start.getTime())) throw fail("That time is no longer available. Please choose another.", 409);
+        const { userId: assignedUserId } = await pickAssignee(start, setting, tx, people);
         if (assignedUserId === undefined || await tx.salesAgentAppointment.findFirst({ where: clashWhere(start, setting, assignedUserId) })) {
           throw fail("That time is no longer available. Please choose another.", 409);
         }
@@ -266,6 +279,8 @@ export function bookingSummary(draft, minutes) {
 // Older PENDING requests (preferred time, no startTime) get a time when the team confirms them.
 export async function updatePlatformAppointment(id, status, startTime, setting, db = prisma) {
   const fail = (message, code) => Object.assign(new Error(message), { status: code });
+  // Outside the transaction: calendar APIs are slow (see calendarBusy). Only confirming can assign someone.
+  const people = status === "CONFIRMED" ? await calendarBusy() : [];
   try {
     return await db.$transaction(async (tx) => {
       const appointment = await tx.salesAgentAppointment.findFirst({ where: { id, source: { in: ["CAMPAIGN", "WEBSITE_SALES"] } } });
@@ -281,7 +296,7 @@ export async function updatePlatformAppointment(id, status, startTime, setting, 
         if ((!appointment.startTime || start.getTime() !== appointment.startTime.getTime()) && start.getTime() <= Date.now()) throw fail("Choose a future meeting time.", 400);
         // Nobody on it yet: give it to whoever is free. If no one's calendar is free, it stays with
         // the whole team (and holds everyone's time) until an admin assigns it.
-        if (!assignedUserId) assignedUserId = (await pickAssignee(start, setting, tx)).userId || null;
+        if (!assignedUserId) assignedUserId = (await pickAssignee(start, setting, tx, people)).userId || null;
         const clash = await tx.salesAgentAppointment.findFirst({ where: clashWhere(start, setting, assignedUserId, id) });
         if (clash) throw fail("That time overlaps another meeting. Choose a different time.", 409);
       }
