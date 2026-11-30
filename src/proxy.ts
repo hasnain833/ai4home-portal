@@ -12,6 +12,7 @@ const publicRoutes = [
   "/book",
   "/meet",
   "/m", // short links in campaign texts; they redirect to /meet
+  "/demo", // a team member's own booking page
   "/schedule",
   "/unsubscribe",
   "/lead-form",

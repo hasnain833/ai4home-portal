@@ -5,6 +5,7 @@ import { Router } from "express";
 import { websiteGuard } from "../controllers/website-guard.controller.js";
 import { createRateLimiter } from "../middlewares/rate-limit.js";
 import { publicGetBooking, publicBook, publicShortLink, publicUnsubscribe } from "../admin/b2b.controller.js";
+import { getMemberBooking, bookWithMember } from "../controllers/member-booking.controller.js";
 
 
 const phoneBookingLimit = createRateLimiter({ max: 3, windowMs: 600_000, keyFn: (req) => "phone:" + String(req.body?.phone || "").replace(/\D/g, "").slice(-10) });
@@ -23,5 +24,8 @@ router.get("/booking/:token", limit("B2B booking"), publicGetBooking);
 router.get("/short/:code", limit("B2B short link"), publicShortLink);
 router.post("/booking/:token", limit("B2B booking"), publicBook);
 router.post("/unsubscribe/:token", limit("B2B unsubscribe"), publicUnsubscribe);
+// A member's own booking page (/demo/<slug>).
+router.get("/member/:slug", limit("Member booking"), getMemberBooking);
+router.post("/member/:slug", limit("Member booking"), bookingLimit, phoneBookingLimit, bookWithMember);
 
 export default router;

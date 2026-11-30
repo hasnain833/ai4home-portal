@@ -9,6 +9,7 @@ import { MailService } from "../services/mail-service.js";
 import { Templates } from "../services/templates.js";
 import { missingChannelsForSteps, notConfiguredMessage } from "../lib/messaging-config.js";
 import { formatSlotLabel } from "../lib/scheduling.js";
+import { parseHours } from "../lib/staff-booking.js";
 import { updatePlatformAppointment, setAppointmentAssignee } from "../services/website-sales.js";
 import { escapeHtml } from "../lib/utils.js";
 import { toolCall, hasLLM, aiUnavailableMessage } from "../lib/llm.js";
@@ -42,7 +43,6 @@ import {
 } from "../lib/b2b.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const TIME_RE = /^\d{1,2}:\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 
@@ -725,32 +725,16 @@ export const unenrollLeads = wrap("Unenroll", async (req, res) => {
 export const getAvailability = wrap("Availability", async (req, res) => res.json(await getB2BAvailability()));
 
 export const updateAvailability = wrap("Availability update", async (req, res) => {
+  // Team-wide settings change everyone's bookings: Super Admin only. Members set their own hours.
+  if (!req.user?.isSuperAdmin) return res.status(403).json({ message: "Only the Super Admin can change the team meeting settings." });
   const b = req.body || {};
-  if (!TIME_RE.test(b.dayStart || "") || !TIME_RE.test(b.dayEnd || "")) {
-    return res.status(400).json({ message: "Start and end must be HH:mm." });
-  }
-  const minutes = (t) => {
-    const [h, m] = t.split(":").map(Number);
-    return h * 60 + m;
-  };
-  if (minutes(b.dayStart) >= minutes(b.dayEnd)) {
-    return res.status(400).json({ message: "End time must be after start time." });
-  }
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: b.timezone });
-  } catch {
-    return res.status(400).json({ message: "Unknown timezone." });
-  }
-  const days = String(b.workingDays || "").split(",").map((d) => d.trim()).filter(Boolean);
-  if (!days.length) return res.status(400).json({ message: "Pick at least one working day." });
+  const hours = parseHours(b);
+  if (!hours.ok) return res.status(400).json({ message: hours.message });
   res.json(
     await saveB2BAvailability({
-      dayStart: b.dayStart,
-      dayEnd: b.dayEnd,
+      ...hours.value,
       slotDuration: Math.min(240, Math.max(10, parseInt(b.slotDuration, 10) || 30)),
       bufferMinutes: Math.min(120, Math.max(0, parseInt(b.bufferMinutes, 10) || 0)),
-      workingDays: days.join(","),
-      timezone: b.timezone,
       meetingLink: String(b.meetingLink || "").trim().startsWith("https://") ? String(b.meetingLink).trim() : "",
     }),
   );
@@ -835,7 +819,21 @@ export const publicBook = wrap("Public book", async (req, res) => {
     return res.status(409).json({ message: "Sorry, that time is no longer available. Please pick another." });
   }
   const { label, enrollment } = booked;
+  const confirmationEmail = await sendMeetingConfirmation({
+    lead,
+    start,
+    label,
+    setting,
+    bookedVia: enrollment ? ` from the campaign "${escapeHtml(enrollment.campaign.name)}"` : "",
+  });
+  res.status(201).json({ label, confirmationEmailSent: !!confirmationEmail?.success });
+}, { admin: false });
 
+/**
+ * The lead's confirmation email (with a calendar invite) and the team's "new meeting" alert.
+ * `bookedVia` is trusted HTML appended to the alert ("" or ` from the campaign "…"`).
+ */
+export async function sendMeetingConfirmation({ lead, start, label, setting, bookedVia = "" }) {
   const who = escapeHtml(lead.contactName || lead.companyName);
   const confirmationEmail = await MailService.sendEmail({
     to: lead.email,
@@ -857,13 +855,12 @@ export const publicBook = wrap("Public book", async (req, res) => {
   await notifySuperAdmin(
     `New meeting booked: ${lead.companyName} — ${label}`,
     `<p><strong>${who}</strong> from <strong>${escapeHtml(lead.companyName)}</strong> booked <strong>${escapeHtml(label)}</strong>` +
-      `${enrollment ? ` from the campaign "${escapeHtml(enrollment.campaign.name)}"` : ""}.</p>` +
+      `${bookedVia}.</p>` +
       `<p>${escapeHtml(lead.email)}${lead.phone ? ` · ${escapeHtml(lead.phone)}` : ""}</p>` +
       `<p><a href="${appUrl()}/admin/sales-agent-appointments">Open Appointments</a></p>`,
   );
-
-  res.status(201).json({ label, confirmationEmailSent: !!confirmationEmail?.success });
-}, { admin: false });
+  return confirmationEmail;
+}
 
 export const publicUnsubscribe = wrap("Public unsubscribe", async (req, res) => {
   const lead = await findLeadByUnsubscribeToken(req.params.token);
