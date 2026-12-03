@@ -138,6 +138,8 @@ router.patch("/sales-agent-appointments/:id/assignee", requireAuth, requireAdmin
 router.get("/calendar", requireAuth, requireAdmin("appointments"), adminCalendar.getCalendars);
 router.post("/calendar/connect", requireAuth, requireAdmin("appointments"), adminCalendar.startCalendarConnect);
 router.delete("/calendar", requireAuth, requireAdmin("appointments"), adminCalendar.removeCalendar);
+router.get("/calendar/availability", requireAuth, requireAdmin("appointments"), adminCalendar.getAvailabilityProfiles);
+router.put("/calendar/availability", requireAuth, requireAdmin("appointments"), adminCalendar.saveAvailabilityProfile);
 
 // B2B prospecting: business leads, campaigns, platform availability.
 router.get("/b2b/segments", requireAuth, requireAdmin("b2b"), b2b.listSegments);

@@ -13,6 +13,7 @@ import { calendlyEventLocation } from "./calendly.service.js";
 import { updatePlatformAppointment } from "./website-sales.js";
 import { journeyOnMeetingStatus } from "../lib/b2b-journey.js";
 import { toE164 } from "./sms.service.js";
+import { pushMemberLinks } from "./salesforce-member-links.js";
 import {
   platformSalesforceClient,
   platformSalesforceSettings,
@@ -476,7 +477,7 @@ export async function resyncEverything() {
   await prisma.$executeRaw`UPDATE "SalesAgentAppointment" SET "salesforceSyncedAt" = NULL, "salesforceHash" = NULL WHERE "b2bLeadId" IS NOT NULL`;
   await prisma.b2BMessage.updateMany({ where: { salesforceTaskId: "FAILED" }, data: { salesforceTaskId: null } });
   const state = await platformSalesforceSyncState();
-  await savePlatformSalesforceSyncState({ ...state, pullCursor: null });
+  await savePlatformSalesforceSyncState({ ...state, pullCursor: null, memberLinksHash: null });
 }
 
 /** What is still waiting to go up. */
@@ -490,7 +491,7 @@ export async function pendingCounts() {
 }
 
 // Salesforce first, then the portal; deletes before updates so nothing is sent for a deleted lead.
-const PHASES = { pullDeleted: pullDeletions, pullDeletedEvents: pullEventDeletions, pull: pullLeads, deletes: pushDeletions, leads: pushLeads, meetings: pushMeetings, messages: pushMessages };
+const PHASES = { pullDeleted: pullDeletions, pullDeletedEvents: pullEventDeletions, pull: pullLeads, deletes: pushDeletions, leads: pushLeads, meetings: pushMeetings, messages: pushMessages, memberLinks: pushMemberLinks };
 export const SYNC_PHASES = Object.keys(PHASES);
 
 /** One batch of one phase, with a fresh client and the current settings. */

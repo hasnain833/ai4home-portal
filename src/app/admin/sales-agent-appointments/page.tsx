@@ -7,12 +7,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, Calendar, Clock } from "lucide-react";
+import { Loader2, Calendar, Clock, Copy } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { toast } from "sonner";
 import { apiFetch, errorMessage } from "@/lib/api";
 import { B2B_API, sendJson } from "@/lib/b2b-store";
+import { useAuth } from "@/contexts/AuthContext";
+import { AVAILABILITY_API, MyAvailabilityCard, bookingUrl, type AvailabilityData } from "@/components/admin/appointments/MyAvailabilityCard";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MembersAvailabilityList } from "@/components/admin/appointments/MembersAvailabilityList";
+import { AppointmentsCalendar, EVERYONE } from "@/components/admin/appointments/AppointmentsCalendar";
 
 type SalesAgentAppointment = {
   id: string;
@@ -21,7 +26,7 @@ type SalesAgentAppointment = {
   phone: string;
   preferredTime: string;
   status: string;
-  source: "BOTPRESS" | "CAMPAIGN" | "WEBSITE_SALES";
+  source: "BOTPRESS" | "CAMPAIGN" | "WEBSITE_SALES" | "BOOKING_PAGE";
   notifications?: { adminSentAt: string | null; visitorSentAt: string | null; adminSmsSentAt: string | null; visitorSmsSentAt: string | null; lastError: string | null } | null;
   campaignName: string | null;
   startTime: string | null;
@@ -30,7 +35,16 @@ type SalesAgentAppointment = {
 };
 
 type CalendarPerson = { userId: string; name: string | null; provider: "GOOGLE" | "OUTLOOK"; email: string | null; error: string | null };
-type Calendars = { providers: { GOOGLE: boolean; OUTLOOK: boolean }; me: CalendarPerson | null; team: CalendarPerson[] };
+type Calendars = { providers: { GOOGLE: boolean; OUTLOOK: boolean }; me: CalendarPerson | null; team: CalendarPerson[]; people: { userId: string; name: string | null }[] };
+
+const MODE_KEY = "ai4hb.appointments.mode";
+const readMode = (): "list" | "calendar" => {
+  try {
+    return localStorage.getItem(MODE_KEY) === "calendar" ? "calendar" : "list";
+  } catch {
+    return "list";
+  }
+};
 
 const CALENDAR_API = "/api/admin/calendar";
 const PROVIDER_NAMES = { GOOGLE: "Google Calendar", OUTLOOK: "Outlook" } as const;
@@ -53,6 +67,30 @@ export default function SalesAgentAppointmentsPage() {
   const [meetingTime, setMeetingTime] = useState("");
   const [savingMeeting, setSavingMeeting] = useState(false);
   const [calendars, setCalendars] = useState<Calendars | null>(null);
+  const [availability, setAvailability] = useState<AvailabilityData | null>(null);
+  const { user } = useAuth();
+  const [mode, setMode] = useState<"list" | "calendar">(readMode);
+  // Back from connecting a calendar: open the tab that shows it.
+  const [tab, setTab] = useState(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("calendar") ? "availability" : "meetings",
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const changeMode = (next: "list" | "calendar") => {
+    setMode(next);
+    try {
+      localStorage.setItem(MODE_KEY, next);
+    } catch {
+      /* per-viewer convenience only */
+    }
+  };
+
+  const loadAvailability = useCallback(async () => {
+    try {
+      setAvailability(await apiFetch<AvailabilityData>(AVAILABILITY_API));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  }, []);
 
   const loadCalendars = useCallback(async () => {
     try {
@@ -81,7 +119,8 @@ export default function SalesAgentAppointmentsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load
     load();
     void loadCalendars();
-  }, [load, loadCalendars]);
+    void loadAvailability();
+  }, [load, loadCalendars, loadAvailability]);
 
   const setAssignee = async (id: string, value: string) => {
     try {
@@ -91,7 +130,7 @@ export default function SalesAgentAppointmentsPage() {
       toast.error(errorMessage(e));
     }
   };
-  const team = calendars?.team || [];
+  const team = calendars?.people || [];
   const personName = (userId: string | null) => (userId ? team.find((p) => p.userId === userId)?.name || "Former team member" : "Whole team");
 
   const setStatus = async (id: string, status: string) => {
@@ -122,26 +161,143 @@ export default function SalesAgentAppointmentsPage() {
     finally { setSavingMeeting(false); }
   };
 
+  const assigneeControl = (apt: SalesAgentAppointment) =>
+    apt.source !== "BOTPRESS" && team.length ? (
+      <Select value={apt.assignedUserId || UNASSIGNED} onValueChange={(value) => setAssignee(apt.id, value)}>
+        <SelectTrigger size="sm" aria-label={`Assigned person for ${apt.name}`} className="w-auto min-w-36 text-xs"><SelectValue>{personName(apt.assignedUserId)}</SelectValue></SelectTrigger>
+        <SelectContent align="start">
+          <SelectItem value={UNASSIGNED}>Whole team</SelectItem>
+          {team.map((p) => <SelectItem key={p.userId} value={p.userId}>{p.name || "Team member"}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    ) : (
+      <span className="text-xs text-muted-foreground">{apt.source === "BOTPRESS" ? "—" : personName(apt.assignedUserId)}</span>
+    );
+
+  const statusControl = (apt: SalesAgentAppointment) =>
+    apt.source !== "BOTPRESS" ? (
+      <Select value={apt.status} onValueChange={(status) => setStatus(apt.id, status)}>
+        <SelectTrigger size="sm" aria-label={`Appointment status for ${apt.name}`} className={`w-auto min-w-36 rounded-full border-transparent text-xs font-semibold ${STATUS_STYLES[apt.status] || ""}`}><SelectValue /></SelectTrigger>
+        <SelectContent align="start">{CAMPAIGN_STATUSES.map((status) => <SelectItem key={status} value={status}>{status.replace(/_/g, " ")}</SelectItem>)}</SelectContent>
+      </Select>
+    ) : (
+      <span className="inline-flex items-center px-2 py-1 rounded-full bg-green-500/10 text-green-500 text-[10px] font-bold uppercase tracking-wider">
+        {apt.status}
+      </span>
+    );
+
+  const sourceLabel = (apt: SalesAgentAppointment) =>
+    apt.source === "BOTPRESS" ? "Botpress" : apt.source === "WEBSITE_SALES" ? "Website Sales" : apt.source === "BOOKING_PAGE" ? `${personName(apt.assignedUserId)}'s booking page` : apt.campaignName || "Campaign";
+  const selected = appointments.find((a) => a.id === selectedId) || null;
+  // Super Staff start on their own meetings; the Super Admin on everyone's.
+  const defaultPerson = !user?.isSuperAdmin && team.some((p) => p.userId === user?.id) ? (user?.id as string) : EVERYONE;
+
+  const now = new Date();
+  const upcoming = appointments.filter((a) => a.status === "CONFIRMED" && a.startTime && new Date(a.startTime) >= now);
+  const stats = [
+    { label: "Upcoming meetings", value: upcoming.length },
+    { label: "Waiting for a time", value: appointments.filter((a) => a.status === "PENDING").length },
+    { label: "Not assigned yet", value: upcoming.filter((a) => a.source !== "BOTPRESS" && !a.assignedUserId).length },
+  ];
+  const myLink = availability?.me?.active ? bookingUrl(availability.me.slug) : null;
+  const copyMyLink = async () => {
+    if (!myLink) return;
+    try {
+      await navigator.clipboard.writeText(myLink);
+      toast.success("Booking link copied.");
+    } catch {
+      toast.error("Couldn't copy. Select the link and copy it instead.");
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Appointments</h1>
-        <p className="text-muted-foreground mt-2">
-          Consultation requests and meetings with the platform team, from the website sales assistant, legacy Botpress agent, or a business-lead campaign.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Appointments</h1>
+          <p className="text-muted-foreground mt-2">Meetings with the platform team, and when each of you can be booked.</p>
+        </div>
+        {myLink && (
+          <button
+            type="button"
+            onClick={copyMyLink}
+            className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-xs hover:border-[#b48c3c]"
+          >
+            <span className="text-muted-foreground">Your booking link</span>
+            <span className="truncate font-mono">{myLink.replace(/^https?:\/\//, "")}</span>
+            <Copy className="h-3.5 w-3.5 shrink-0 text-[#b48c3c]" />
+          </button>
+        )}
       </div>
 
-      <AvailabilityCard />
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="meetings">Meetings</TabsTrigger>
+          <TabsTrigger value="availability">My availability</TabsTrigger>
+          {user?.isSuperAdmin && <TabsTrigger value="team">Team hours</TabsTrigger>}
+        </TabsList>
 
-      <CalendarCard calendars={calendars} reload={loadCalendars} />
+        <TabsContent value="availability" className="mt-6 space-y-6">
+          {availability && user && (
+            <MyAvailabilityCard
+              key={availability.me?.slug ?? "new"}
+              data={availability}
+              myName={user.name || user.email || "Super Admin"}
+              onSaved={loadAvailability}
+            />
+          )}
+          <CalendarCard calendars={calendars} reload={loadCalendars} />
+          {user?.isSuperAdmin && <AvailabilityCard />}
+        </TabsContent>
 
+        {user?.isSuperAdmin && (
+          <TabsContent value="team" className="mt-6">
+            {availability && <MembersAvailabilityList data={availability} myUserId={user.id} onSaved={loadAvailability} />}
+          </TabsContent>
+        )}
+
+
+        <TabsContent value="meetings" className="mt-6 space-y-6">
+      <div className="grid gap-3 sm:grid-cols-3">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-xl border border-border/80 bg-card px-4 py-3 shadow-sm">
+            <p className="text-xs text-muted-foreground">{s.label}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{loading ? "–" : s.value}</p>
+          </div>
+        ))}
+      </div>
       <Card className="border border-border/80 shadow-sm">
-        <CardHeader>
-          <CardTitle>Requests & Appointments</CardTitle>
-          <CardDescription>Each booking is tagged with where it came from: Website Sales, Botpress, or the campaign&apos;s name.</CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1.5">
+            <CardTitle>Requests & Appointments</CardTitle>
+            <CardDescription>Each booking shows where it came from: a booking page, Website Sales, Botpress, or the campaign&apos;s name.</CardDescription>
+          </div>
+          <div className="flex rounded-md border border-border p-0.5">
+            {(["list", "calendar"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                onClick={() => changeMode(m)}
+                className={`rounded px-2.5 py-1 text-xs font-medium capitalize ${mode === m ? "bg-[#b48c3c]/10 text-[#b48c3c]" : "text-muted-foreground"}`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {mode === "calendar" && !loading && !(loadError && appointments.length === 0) ? (
+            <AppointmentsCalendar
+              key={defaultPerson}
+              appointments={appointments}
+              people={team}
+              defaultPerson={defaultPerson}
+              meetingMinutes={availability?.team.slotDuration || 30}
+              statusStyles={STATUS_STYLES}
+              onSelect={setSelectedId}
+            />
+          ) : loading ? (
             <div className="py-12 flex justify-center">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
@@ -181,8 +337,8 @@ export default function SalesAgentAppointmentsPage() {
                       </td>
                       <td className="px-4 py-3">
                         {apt.source !== "BOTPRESS" ? (
-                          <span className="inline-flex max-w-45 items-center truncate px-2 py-1 rounded-md bg-violet-500/10 text-violet-600 dark:text-violet-400 text-xs font-medium" title={apt.source === "WEBSITE_SALES" ? "Website Sales" : apt.campaignName || "Campaign"}>
-                            {apt.source === "WEBSITE_SALES" ? "Website Sales" : apt.campaignName || "Campaign"}
+                          <span className="inline-flex max-w-45 items-center truncate px-2 py-1 rounded-md bg-violet-500/10 text-violet-600 dark:text-violet-400 text-xs font-medium" title={sourceLabel(apt)}>
+                            {sourceLabel(apt)}
                           </span>
                         ) : (
                           <span className="inline-flex items-center px-2 py-1 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-400 text-xs font-medium">
@@ -199,31 +355,8 @@ export default function SalesAgentAppointmentsPage() {
                           {apt.notifications.lastError ? " (retry queued)" : ""}
                         </p>}
                       </td>
-                      <td className="px-4 py-3">
-                        {apt.source !== "BOTPRESS" && team.length ? (
-                          <Select value={apt.assignedUserId || UNASSIGNED} onValueChange={(value) => setAssignee(apt.id, value)}>
-                            <SelectTrigger size="sm" aria-label={`Assigned person for ${apt.name}`} className="w-auto min-w-36 text-xs"><SelectValue>{personName(apt.assignedUserId)}</SelectValue></SelectTrigger>
-                            <SelectContent align="start">
-                              <SelectItem value={UNASSIGNED}>Whole team</SelectItem>
-                              {team.map((p) => <SelectItem key={p.userId} value={p.userId}>{p.name || p.email || "Team member"}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">{apt.source === "BOTPRESS" ? "—" : personName(apt.assignedUserId)}</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        {apt.source !== "BOTPRESS" ? (
-                          <Select value={apt.status} onValueChange={(status) => setStatus(apt.id, status)}>
-                            <SelectTrigger size="sm" aria-label={`Appointment status for ${apt.name}`} className={`w-auto min-w-36 rounded-full border-transparent text-xs font-semibold ${STATUS_STYLES[apt.status] || ""}`}><SelectValue /></SelectTrigger>
-                            <SelectContent align="start">{CAMPAIGN_STATUSES.map((status) => <SelectItem key={status} value={status}>{status.replace(/_/g, " ")}</SelectItem>)}</SelectContent>
-                          </Select>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-1 rounded-full bg-green-500/10 text-green-500 text-[10px] font-bold uppercase tracking-wider">
-                            {apt.status}
-                          </span>
-                        )}
-                      </td>
+                      <td className="px-4 py-3">{assigneeControl(apt)}</td>
+                      <td className="px-4 py-3">{statusControl(apt)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -232,6 +365,35 @@ export default function SalesAgentAppointmentsPage() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+      </Tabs>
+      <Dialog open={!!selected} onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{selected?.name}</DialogTitle>
+            <DialogDescription>
+              {selected?.startTime
+                ? new Date(selected.startTime).toLocaleString("en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+                : selected?.preferredTime}
+            </DialogDescription>
+          </DialogHeader>
+          {selected && (
+            <div className="space-y-3 text-sm">
+              <p className="text-muted-foreground">
+                {selected.email}
+                {selected.phone ? ` · ${selected.phone}` : ""}
+              </p>
+              <p>Booked via <span className="font-medium">{sourceLabel(selected)}</span></p>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-xs text-muted-foreground">Assigned to</span> {assigneeControl(selected)}
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-xs text-muted-foreground">Status</span> {statusControl(selected)}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!confirming} onOpenChange={(open) => { if (!open && !savingMeeting) setConfirming(null); }}>
         <DialogContent>
           <DialogHeader>
@@ -261,9 +423,10 @@ type Availability = {
   meetingLink?: string;
 };
 
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-/** The platform team's bookable hours: offered on booking links, by the B2B agent and in website chat. */
+/**
+ * Team-wide meeting settings: length, gap and the default meeting link apply to every member.
+ * The hours here are only used for members who haven't set their own (and when nobody has).
+ */
 function AvailabilityCard() {
   const [form, setForm] = useState<Availability | null>(null);
   const [saving, setSaving] = useState(false);
@@ -275,9 +438,6 @@ function AvailabilityCard() {
   }, []);
 
   if (!form) return null;
-  const days = form.workingDays.split(",");
-  const toggleDay = (d: string) =>
-    setForm({ ...form, workingDays: DAYS.filter((x) => (x === d ? !days.includes(d) : days.includes(x))).join(",") });
 
   const save = async () => {
     setSaving(true);
@@ -295,37 +455,12 @@ function AvailabilityCard() {
     <Card className="border border-border/80 shadow-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg">
-          <Clock className="h-4 w-4 text-[#b48c3c]" /> Meeting availability
+          <Clock className="h-4 w-4 text-[#b48c3c]" /> Meeting settings for everyone
         </CardTitle>
-        <CardDescription>
-          The times offered on booking links, by the B2B agent and in website chat. Booked meetings reserve their slots automatically.
-        </CardDescription>
+        <CardDescription>Apply to every member&apos;s meetings. Only you can change these.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap gap-1.5">
-          {DAYS.map((d) => (
-            <button
-              key={d}
-              type="button"
-              aria-pressed={days.includes(d)}
-              onClick={() => toggleDay(d)}
-              className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                days.includes(d) ? "border-[#b48c3c] bg-[#b48c3c]/10 text-[#b48c3c]" : "border-border text-muted-foreground"
-              }`}
-            >
-              {d}
-            </button>
-          ))}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-5">
-          <div className="space-y-1.5">
-            <Label htmlFor="availability-from" className="text-xs">From</Label>
-            <Input id="availability-from" type="time" value={form.dayStart} onChange={(e) => setForm({ ...form, dayStart: e.target.value })} className="h-9 text-sm" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="availability-to" className="text-xs">To</Label>
-            <Input id="availability-to" type="time" value={form.dayEnd} onChange={(e) => setForm({ ...form, dayEnd: e.target.value })} className="h-9 text-sm" />
-          </div>
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="availability-length" className="text-xs">Meeting length (min)</Label>
             <Input id="availability-length" type="number" min={10} max={240} value={form.slotDuration} onChange={(e) => setForm({ ...form, slotDuration: Number(e.target.value) })} className="h-9 text-sm" />
@@ -334,20 +469,13 @@ function AvailabilityCard() {
             <Label htmlFor="availability-gap" className="text-xs">Gap between (min)</Label>
             <Input id="availability-gap" type="number" min={0} max={120} value={form.bufferMinutes} onChange={(e) => setForm({ ...form, bufferMinutes: Number(e.target.value) })} className="h-9 text-sm" />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="availability-timezone" className="text-xs">Time zone</Label>
-            <Select value={form.timezone} onValueChange={(timezone) => setForm({ ...form, timezone })}>
-              <SelectTrigger id="availability-timezone" className="h-9"><SelectValue placeholder="Select a time zone" /></SelectTrigger>
-              <SelectContent align="start">{[...new Set([form.timezone, ...Intl.supportedValuesOf("timeZone")])].filter(Boolean).map((timezone) => <SelectItem key={timezone} value={timezone}>{timezone.replace(/_/g, " ")}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="availability-meeting-link" className="text-xs">Meeting link (optional, goes in invites and reminders)</Label>
           <Input id="availability-meeting-link" type="url" value={form.meetingLink || ""} onChange={(e) => setForm({ ...form, meetingLink: e.target.value })} placeholder="https://" className="h-9 text-sm" />
         </div>
         <Button size="sm" className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90" disabled={saving} onClick={save}>
-          {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />} Save availability
+          {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />} Save
         </Button>
       </CardContent>
     </Card>
@@ -428,7 +556,7 @@ function CalendarCard({ calendars, reload }: { calendars: Calendars | null; relo
         )}
         <div className="text-xs text-muted-foreground">
           {team.length === 0
-            ? "No one has connected a calendar yet, so every meeting is with the whole team and only the hours above apply."
+            ? "No one has connected a calendar yet. Open times come from each member's own hours and the meetings already booked."
             : others.length
               ? `Also connected: ${others.map((p) => `${p.name || p.email || "Team member"} (${PROVIDER_NAMES[p.provider]}${p.error ? ", needs reconnecting" : ""})`).join(", ")}.`
               : "You're the only one connected, so new meetings go to you."}

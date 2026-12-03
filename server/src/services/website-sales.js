@@ -2,7 +2,8 @@ import prisma from "../lib/prisma.js";
 import { getB2BAvailability, exitB2BEnrollments } from "../lib/b2b.js";
 import { platformCalendlyPointer } from "../lib/platform-calendly.js";
 import { cancelCalendlyVisit } from "./calendly.service.js";
-import { computeAvailableSlots, formatSlotLabel } from "../lib/scheduling.js";
+import { computeAvailableSlots, formatSlotLabel, generateDaySlots } from "../lib/scheduling.js";
+import { getProfileBySlug, listProfiles, memberSetting } from "../lib/staff-booking.js";
 import { parseWebsiteInquiry, inquiryHash, WEBSITE_CONSENT_TEXT } from "../lib/website-inquiry.js";
 import { busyFor, listCalendarConnections } from "./admin-calendar.service.js";
 import { inngest } from "../lib/inngest.js";
@@ -16,7 +17,7 @@ export const requestCalendarSync = () => inngest.send({ name: "admin-calendar/sy
 
 /**
  * Busy times from each connected Google/Outlook calendar that can be read: [{ userId, calendar }].
- * These are slow HTTP calls, so fetch them BEFORE a database transaction and pass them in:
+ * These are slow HTTP calls, so fetch them BEFORE a database transaction and pass them in as `people`:
  * inside one they ate the 5 s transaction budget and the booking failed.
  */
 export async function calendarBusy(from = bookingFrom()) {
@@ -27,15 +28,34 @@ export async function calendarBusy(from = bookingFrom()) {
 }
 
 /**
- * Each connected Super Admin / Super Staff member whose calendar can be read, with their busy times:
- * their calendar, their own meetings, and unassigned meetings (which hold the whole team).
- * null when nobody is connected (or no calendar can be read): the team then books as one calendar.
+ * The bookable team: every member with an active booking profile, plus every connected calendar
+ * whose owner has no profile (they book on the team's hours). A member who switched bookings off
+ * is left out. Each person comes with their own slot setting and busy times: their calendar (when
+ * connected and readable), their own meetings, and unassigned meetings (which hold the whole team).
+ * null when there is nobody: the team then books as one calendar on the team hours.
  */
-async function teamBusy(setting, from, db, people) {
-  if (!people.length) return null;
+async function teamBusy(setting, from, db, { onlyUserId, people: calendars } = {}) {
+  const [connections, profiles] = await Promise.all([listCalendarConnections(), listProfiles()]);
+  const profileOf = new Map(profiles.map((p) => [p.userId, p]));
+  const ids = [...new Set([...profiles.filter((p) => p.active).map((p) => p.userId), ...connections.filter((c) => !profileOf.has(c.userId)).map((c) => c.userId)])]
+    .filter((id) => !onlyUserId || id === onlyUserId);
+  if (!ids.length) return null;
   const to = new Date(from.getTime() + (DAYS + 1) * DAY_MS);
   const gap = setting.bufferMinutes * 60_000;
   const pad = (b) => ({ start: new Date(b.start.getTime() - gap), end: new Date(b.end.getTime() + gap) });
+  const people = (
+    await Promise.all(
+      ids.map(async (userId) => {
+        const connection = connections.find((c) => c.userId === userId);
+        // A connected calendar that can't be read leaves its owner out, so nobody is double-booked.
+        // Prefetched `calendars` (from calendarBusy) skip the slow call; an unreadable one is absent there.
+        const calendar = !connection ? [] : calendars ? (calendars.find((c) => c.userId === userId)?.calendar ?? null) : await busyFor(connection, from, to);
+        const profile = profileOf.get(userId);
+        return { userId, calendar, setting: profile ? memberSetting(setting, profile) : setting };
+      }),
+    )
+  ).filter((p) => p.calendar);
+  if (!people.length) return null;
   const taken = await db.salesAgentAppointment.findMany({
     where: { status: { not: "CANCELLED" }, startTime: { gte: new Date(from.getTime() - DAY_MS), lte: to } },
     select: { startTime: true, assignedUserId: true },
@@ -43,16 +63,24 @@ async function teamBusy(setting, from, db, people) {
   const meeting = (a) => pad({ start: a.startTime, end: new Date(a.startTime.getTime() + setting.slotDuration * 60_000) });
   return people.map((p) => ({
     userId: p.userId,
+    setting: p.setting,
     busy: [...p.calendar.map(pad), ...taken.filter((a) => !a.assignedUserId || a.assignedUserId === p.userId).map(meeting)],
   }));
 }
 
-/** Open times: with connected calendars, a time is open when at least one person is free. */
-export async function getPlatformSlots(setting, db = prisma, people) {
+/** True when `start` is one of this person's own slot starts (their days, hours and timezone). */
+const inOwnHours = (person, start) => generateDaySlots(start, person.setting).some((s) => s.getTime() === start.getTime());
+
+/**
+ * Open times: with a bookable team, a time is open when at least one person is free in their own hours.
+ * `onlyUserId` limits it to one member (their /demo page); with nobody bookable that member has no times.
+ */
+export async function getPlatformSlots(setting, db = prisma, { onlyUserId, people } = {}) {
   const from = bookingFrom();
-  const team = await teamBusy(setting, from, db, people ?? (await calendarBusy(from)));
+  const team = await teamBusy(setting, from, db, { onlyUserId, people: people ?? (await calendarBusy(from)) });
+  if (onlyUserId && !team) return [];
   if (team) {
-    const all = team.flatMap((p) => computeAvailableSlots({ setting, from, days: DAYS, busy: p.busy, limit: 500 }));
+    const all = team.flatMap((p) => computeAvailableSlots({ setting: p.setting, from, days: DAYS, busy: p.busy, limit: 500 }));
     return [...new Map(all.map((d) => [d.getTime(), d])).values()].sort((a, b) => a - b).slice(0, 200);
   }
   const taken = await db.salesAgentAppointment.findMany({
@@ -65,15 +93,18 @@ export async function getPlatformSlots(setting, db = prisma, people) {
 }
 
 /**
- * Who takes a meeting at `start`: the free connected person with the fewest upcoming meetings.
- * { userId: null } = no connected calendars, book for the team; { userId: undefined } = nobody is free.
+ * Who takes a meeting at `start`: the free person, inside their own hours, with the fewest upcoming meetings.
+ * { userId: null } = nobody bookable, book for the team; { userId: undefined } = nobody is free.
+ * With `onlyUserId`, only that member is considered (and nobody bookable means nobody is free).
  */
-export async function pickAssignee(start, setting, db = prisma, people) {
+export async function pickAssignee(start, setting, db = prisma, { onlyUserId, people } = {}) {
   const from = bookingFrom();
-  const team = await teamBusy(setting, from, db, people ?? (await calendarBusy(from)));
-  if (!team) return { userId: null };
+  const team = await teamBusy(setting, from, db, { onlyUserId, people: people ?? (await calendarBusy(from)) });
+  if (!team) return { userId: onlyUserId ? undefined : null };
   const end = start.getTime() + setting.slotDuration * 60_000;
-  const free = team.filter((p) => !p.busy.some((b) => start.getTime() < b.end.getTime() && end > b.start.getTime())).map((p) => p.userId);
+  const free = team
+    .filter((p) => inOwnHours(p, start) && !p.busy.some((b) => start.getTime() < b.end.getTime() && end > b.start.getTime()))
+    .map((p) => p.userId);
   if (!free.length) return { userId: undefined };
   const load = await db.salesAgentAppointment.groupBy({
     by: ["assignedUserId"],
@@ -102,8 +133,8 @@ export async function bookB2BMeeting({ lead, start, setting, campaignId }) {
   });
   if (upcoming) return { alreadyBooked: true };
   const people = await calendarBusy(); // once, not once per check
-  if (!(await getPlatformSlots(setting, prisma, people)).some((s) => s.getTime() === start.getTime())) return { taken: true };
-  const { userId: assignedUserId } = await pickAssignee(start, setting, prisma, people);
+  if (!(await getPlatformSlots(setting, prisma, { people })).some((s) => s.getTime() === start.getTime())) return { taken: true };
+  const { userId: assignedUserId } = await pickAssignee(start, setting, prisma, { people });
   if (assignedUserId === undefined) return { taken: true };
 
   // Which campaign brought them here: the link's ?c=, else their most recent enrollment.
@@ -177,8 +208,8 @@ export async function saveSalesBooking(id, payload, db = prisma, availability = 
           if (prior.payloadHash !== hash || prior.type !== "BOOKING") throw fail("Request ID already used. Please restart the booking.", 409);
           return { label: prior.payload.label, appointmentId: id };
         }
-        if (!(await getPlatformSlots(setting, tx, people)).some((s) => s.getTime() === start.getTime())) throw fail("That time is no longer available. Please choose another.", 409);
-        const { userId: assignedUserId } = await pickAssignee(start, setting, tx, people);
+        if (!(await getPlatformSlots(setting, tx, { people })).some((s) => s.getTime() === start.getTime())) throw fail("That time is no longer available. Please choose another.", 409);
+        const { userId: assignedUserId } = await pickAssignee(start, setting, tx, { people });
         if (assignedUserId === undefined || await tx.salesAgentAppointment.findFirst({ where: clashWhere(start, setting, assignedUserId) })) {
           throw fail("That time is no longer available. Please choose another.", 409);
         }
@@ -214,6 +245,83 @@ export async function saveSalesBooking(id, payload, db = prisma, availability = 
   }
 }
 
+
+/**
+ * Books a meeting with one member from their own page (/demo/<slug>). The visitor is matched to a
+ * business lead by email, or becomes a new one. `contact` comes from parseSalesBooking.
+ */
+export async function bookMemberMeeting({ slug, start, contact }) {
+  const profile = await getProfileBySlug(slug);
+  if (!profile) return { notFound: true };
+  if (!profile.active) return { inactive: true, profile };
+  const team = await getB2BAvailability();
+  const setting = memberSetting(team, profile);
+  // Outside the transaction: calendar APIs are slow (see calendarBusy).
+  const only = { onlyUserId: profile.userId, people: await calendarBusy() };
+  let result;
+  try {
+    result = await prisma.$transaction(
+      async (tx) => {
+        if (!(await getPlatformSlots(team, tx, only)).some((s) => s.getTime() === start.getTime())) return { taken: true };
+        const { userId } = await pickAssignee(start, team, tx, only);
+        if (!userId || (await tx.salesAgentAppointment.findFirst({ where: clashWhere(start, team, userId) }))) return { taken: true };
+        const existing = await tx.b2BLead.findFirst({ where: { email: { equals: contact.email, mode: "insensitive" } } });
+        if (existing && (await tx.salesAgentAppointment.findFirst({ where: { b2bLeadId: existing.id, status: "CONFIRMED", startTime: { gte: new Date() } } }))) {
+          return { alreadyBooked: true };
+        }
+        const consent = contact.marketingConsent ? { marketingOptIn: true, marketingConsentAt: new Date() } : {};
+        const lead = existing
+          ? await tx.b2BLead.update({
+              where: { id: existing.id },
+              data: {
+                ...(!existing.companyName ? { companyName: contact.company } : {}),
+                ...(!existing.contactName ? { contactName: contact.name } : {}),
+                ...(!existing.phone && contact.phone ? { phone: contact.phone } : {}),
+                ...(["NEW", "CONTACTED"].includes(existing.status) ? { status: "INTERESTED" } : {}),
+                ...consent,
+              },
+            })
+          : await tx.b2BLead.create({
+              data: {
+                email: contact.email,
+                companyName: contact.company,
+                contactName: contact.name,
+                phone: contact.phone || null,
+                source: "BOOKING_PAGE",
+                status: "INTERESTED",
+                emailOptOut: !contact.marketingConsent,
+                smsOptOut: true,
+                ...consent,
+              },
+            });
+        const label = formatSlotLabel(start, setting.timezone);
+        const appointment = await tx.salesAgentAppointment.create({
+          data: {
+            name: contact.name,
+            email: contact.email,
+            phone: contact.phone || "",
+            preferredTime: label,
+            source: "BOOKING_PAGE",
+            startTime: start,
+            b2bLeadId: lead.id,
+            assignedUserId: userId,
+            meetingUrl: profile.meetingLink || null,
+          },
+        });
+        return { appointment, lead, label };
+      },
+      { isolationLevel: "Serializable" },
+    );
+  } catch (e) {
+    if (["P2034", "P2002"].includes(e?.code)) return { taken: true }; // someone else got the slot or the email
+    throw e;
+  }
+  if (!result.appointment) return result;
+  await requestCalendarSync();
+  // Booked: this lead leaves every campaign; the campaigns carry on for everyone else.
+  await exitB2BEnrollments(result.lead.id, "APPOINTMENT");
+  return { ...result, setting, profile };
+}
 
 // Website chat: collects contact details, then books one of the open times.
 export const CONSULTATION_FIELDS = [
@@ -296,7 +404,7 @@ export async function updatePlatformAppointment(id, status, startTime, setting, 
         if ((!appointment.startTime || start.getTime() !== appointment.startTime.getTime()) && start.getTime() <= Date.now()) throw fail("Choose a future meeting time.", 400);
         // Nobody on it yet: give it to whoever is free. If no one's calendar is free, it stays with
         // the whole team (and holds everyone's time) until an admin assigns it.
-        if (!assignedUserId) assignedUserId = (await pickAssignee(start, setting, tx, people)).userId || null;
+        if (!assignedUserId) assignedUserId = (await pickAssignee(start, setting, tx, { people })).userId || null;
         const clash = await tx.salesAgentAppointment.findFirst({ where: clashWhere(start, setting, assignedUserId, id) });
         if (clash) throw fail("That time overlaps another meeting. Choose a different time.", 409);
       }
@@ -321,7 +429,7 @@ export async function updatePlatformAppointment(id, status, startTime, setting, 
   }
 }
 
-/** Gives a meeting to a connected team member (or back to the whole team with null). */
+/** Gives a meeting to a team member with a connected calendar or booking hours (or back to the whole team with null). */
 export async function setAppointmentAssignee(id, userId, setting, db = prisma) {
   const fail = (message, code) => Object.assign(new Error(message), { status: code });
   try {
@@ -329,11 +437,14 @@ export async function setAppointmentAssignee(id, userId, setting, db = prisma) {
       const appointment = await tx.salesAgentAppointment.findFirst({ where: { id, source: { in: ["CAMPAIGN", "WEBSITE_SALES"] } } });
       if (!appointment) throw fail("Appointment not found.", 404);
       if (userId) {
-        const person = await tx.adminCalendarConnection.findUnique({ where: { userId } });
-        if (!person) throw fail("That person hasn't connected a calendar.", 400);
+        const [connection, profile] = await Promise.all([
+          tx.adminCalendarConnection.findUnique({ where: { userId } }),
+          tx.staffBookingProfile.findUnique({ where: { userId } }),
+        ]);
+        if (!connection && !profile) throw fail("That person hasn't connected a calendar or set their hours.", 400);
         // Their own calendar isn't checked here: the admin picked them, and the meeting may already be on it.
         if (appointment.startTime && appointment.status !== "CANCELLED" && await tx.salesAgentAppointment.findFirst({ where: clashWhere(appointment.startTime, setting, userId, id) })) {
-          throw fail(`${person.userName || "That person"} already has a meeting at that time.`, 409);
+          throw fail(`${profile?.displayName || connection?.userName || "That person"} already has a meeting at that time.`, 409);
         }
       }
       await tx.salesAgentAppointment.update({ where: { id }, data: { assignedUserId: userId || null } });

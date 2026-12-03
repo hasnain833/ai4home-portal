@@ -36,6 +36,7 @@ interface Access {
   objects: { name: string; label: string; read: boolean; create: boolean; edit: boolean; delete: boolean; neededBySync: boolean; missing: string[] }[];
   ready: boolean;
   customFields: { name: string; label: string; type: string; note: string; present: boolean }[];
+  userLinkField: { name: string; present: boolean; mergeField: string };
   leadStatuses: { value: string; label: string }[];
   suggestedStatusMap: StatusMap;
   apiCalls: { max: number; remaining: number } | null;
@@ -319,6 +320,18 @@ export default function SalesforcePage() {
                       </TableBody>
                     </Table>
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-sm font-medium">Each rep&apos;s booking link on their Salesforce user</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Add a URL field with the API name <span className="font-mono">{access.userLinkField.name}</span> in Salesforce Setup → Object Manager → User → Fields. This
+                    connection then fills it with each team member&apos;s own booking page, matched by email. In any Salesforce email template, use{" "}
+                    <span className="font-mono">{access.userLinkField.mergeField}</span> and each rep sends their own link.
+                  </p>
+                  <p className="text-sm">
+                    {access.userLinkField.present ? <Badge className={RUN_STYLE.SUCCESS}>Found</Badge> : <Badge variant="outline">Not added</Badge>}
+                  </p>
                 </div>
               </>
             )}

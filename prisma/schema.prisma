@@ -1033,6 +1033,23 @@ model AdminCalendarConnection {
   updatedAt    DateTime @updatedAt
 }
 
+/// A Super Admin or Super Staff member's own booking hours and public link (/demo/<slug>).
+/// Meeting length and buffer stay team-wide (b2b.availability). userId has no relation, as above.
+model StaffBookingProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  slug        String   @unique
+  displayName String
+  active      Boolean  @default(true)
+  workingDays String
+  dayStart    String
+  dayEnd      String
+  timezone    String
+  meetingLink String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 
 model B2BLead {
   id           String                  @id @default(cuid())

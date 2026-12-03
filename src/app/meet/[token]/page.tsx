@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { splitLabel } from "@/components/warranty/ScheduleShell";
 import { CalendarDays, Clock, CheckCircle2 } from "lucide-react";
 import { api, ApiError, isSlotTaken, serverMessageOr } from "@/lib/api";
+import { MemberBookingView } from "@/components/booking/MemberBookingView";
 
 type Slot = { iso: string; label: string };
 type BookingData = {
@@ -15,9 +16,17 @@ type BookingData = {
   slots: Slot[];
 };
 
-/** Public page a business lead reaches from the booking link in a platform campaign message. */
-export default function PlatformBookingPage({ params }: { params: Promise<{ token: string }> }) {
+// A lead's personal link carries its booking token (a UUID); anything else is a team member's link name.
+const LEAD_TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** /meet/<token> books a campaign lead; /meet/<link-name> books a meeting with one team member. */
+export default function MeetPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
+  return LEAD_TOKEN.test(token) ? <PlatformBookingPage token={token} /> : <MemberBookingView slug={token} />;
+}
+
+/** Public page a business lead reaches from the booking link in a platform campaign message. */
+function PlatformBookingPage({ token }: { token: string }) {
   const searchParams = useSearchParams();
   const campaignId = searchParams.get("c");
   const stepId = searchParams.get("s");

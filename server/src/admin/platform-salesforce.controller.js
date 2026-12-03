@@ -27,6 +27,7 @@ import {
   shortError,
 } from "../services/b2b-salesforce-sync.js";
 import { requestPlatformSalesforceSync } from "../inngest/functions/salesforce-cron.js";
+import { USER_LINK_FIELD, userLinkFieldReady } from "../services/salesforce-member-links.js";
 
 const API = "/services/data/v59.0";
 // What the sync itself needs; the access check shows the rest for information.
@@ -135,11 +136,12 @@ export const disconnectPlatformSalesforce = wrap("Disconnecting Salesforce", asy
 /** Asks Salesforce what this connection may read and write, plus the Lead statuses and our optional fields. */
 export const checkPlatformSalesforceAccess = wrap("Checking access", async (_req, res) => {
   const client = await platformSalesforceClient();
-  const [global, fields, statuses, limits] = await Promise.all([
+  const [global, fields, statuses, limits, userLinkField] = await Promise.all([
     client.apiRequest(`${API}/sobjects`),
     leadFields(client),
     leadStatuses(client).catch(() => []),
     client.apiRequest(`${API}/limits`).catch(() => null),
+    userLinkFieldReady(client).catch(() => false),
   ]);
   const byName = new Map((global.sobjects || []).map((o) => [o.name, o]));
   const objects = CHECKED_OBJECTS.map((name) => {
@@ -152,6 +154,7 @@ export const checkPlatformSalesforceAccess = wrap("Checking access", async (_req
     objects,
     ready: objects.every((o) => !o.missing.length),
     customFields: CUSTOM_LEAD_FIELDS.map((f) => ({ ...f, present: !!fields.get(f.name.toLowerCase())?.updateable })),
+    userLinkField: { name: USER_LINK_FIELD, present: userLinkField, mergeField: `{!User.${USER_LINK_FIELD}}` },
     leadStatuses: statuses,
     suggestedStatusMap: suggestStatusMap(statuses),
     apiCalls: limits?.DailyApiRequests ? { max: limits.DailyApiRequests.Max, remaining: limits.DailyApiRequests.Remaining } : null,
