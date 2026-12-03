@@ -64,6 +64,8 @@ export async function saveProfile(userId, input = {}, { displayName } = {}) {
   const slug = normalizeSlug(input.slug || name);
   if (!slug) throw fail(400, "Choose a link name with letters or numbers.");
   if (RESERVED_SLUGS.includes(slug)) throw fail(400, "That link name is reserved.");
+  // /meet/<uuid> is a lead's booking link, so a link name may not look like one.
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(slug)) throw fail(400, "That link name is reserved.");
   const link = String(input.meetingLink || "").trim();
   const data = {
     ...hours.value,

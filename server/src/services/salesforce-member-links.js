@@ -1,5 +1,3 @@
-// Each team member's booking page (/demo/<slug>) on their Salesforce User, so Salesforce email
-// templates can use {!User.AI4HB_Booking_Link__c} and every rep sends their own link.
 import { createHash } from "crypto";
 import prisma from "../lib/prisma.js";
 import { appUrl } from "../lib/b2b.js";
@@ -11,29 +9,23 @@ export const USER_LINK_FIELD = "AI4HB_Booking_Link__c";
 const ENV_SUPERADMIN_ID = "env-superadmin";
 const soqlString = (v) => `'${String(v).replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
 
-/** Members taking bookings, with the email their Salesforce User is matched on. */
 export async function memberLinks() {
   const profiles = await listBookableMembers();
   const users = await prisma.user.findMany({ where: { id: { in: profiles.map((p) => p.userId) } }, select: { id: true, email: true } });
   return profiles
     .map((p) => ({
       email: String((p.userId === ENV_SUPERADMIN_ID ? process.env.SUPERADMIN_EMAIL : users.find((u) => u.id === p.userId)?.email) || "").toLowerCase(),
-      link: `${appUrl()}/demo/${p.slug}`,
+      link: `${appUrl()}/meet/${p.slug}`,
     }))
     .filter((m) => m.email);
 }
 
-/** True when the User object has the booking-link field and this Salesforce user can edit it. */
 export async function userLinkFieldReady(client) {
   const describe = await client.apiRequest(`${API}/sobjects/User/describe`);
   return !!(describe.fields || []).find((f) => f.name.toLowerCase() === USER_LINK_FIELD.toLowerCase())?.updateable;
 }
 
-/**
- * Sync phase: writes each member's link onto their active Salesforce User (matched by email).
- * Skipped without any API call while the links are unchanged since the last push. A member with
- * no matching Salesforce user is reported once; "Full resync" clears the hash to try again.
- */
+
 export async function pushMemberLinks(client) {
   const out = { more: false, pushed: 0, errors: [] };
   const members = await memberLinks();

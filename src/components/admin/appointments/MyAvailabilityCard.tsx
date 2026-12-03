@@ -36,7 +36,7 @@ export type AvailabilityData = { team: TeamAvailability; me: BookingProfile | nu
 export const toSlug = (text: string) =>
   text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
 
-export const bookingUrl = (slug: string) => `${typeof window === "undefined" ? "" : window.location.origin}/demo/${slug}`;
+export const bookingUrl = (slug: string) => `${typeof window === "undefined" ? "" : window.location.origin}/meet/${slug}`;
 
 /** A new profile starts from the team hours and the person's name. */
 export const draftFrom = (profile: BookingProfile | null, team: TeamAvailability, name: string): Omit<BookingProfile, "userId"> =>
