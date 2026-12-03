@@ -107,6 +107,8 @@ model Company {
   newsSources             Json?
   salesEnabled            Boolean                 @default(false)
   warrantyEnabled         Boolean                 @default(true)
+  /// Features the Super Admin switched off or on for this company ({ "sales.blog": false }); missing = on. See server/src/lib/features.js.
+  features                Json?
   verificationStatus      String                  @default("PENDING")
   suspendedAt             DateTime?
   verificationDocUrl      String?

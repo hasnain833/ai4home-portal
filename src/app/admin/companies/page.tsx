@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, errorMessage } from "@/lib/api";
 import type { SmsRegistration } from "@/components/sms/SmsRegistrationFields";
+import { CompanyFeatures } from "@/components/admin/companies/CompanyFeatures";
 
 // SOP: a new builder goes live within 30 days of signing.
 const GO_LIVE_TARGET_DAYS = 30;
@@ -388,6 +389,14 @@ export default function AdminCompaniesPage() {
                       <Detail label="Address" value={managing.address} />
                     </div>
                   </div>
+                </Section>
+
+                <Section title="Features">
+                  <CompanyFeatures
+                    companyId={managing.id}
+                    canManage={canManage}
+                    workspacesKey={`${managing.warrantyEnabled}-${managing.salesEnabled}`}
+                  />
                 </Section>
 
                 <Section title="Onboarding">

@@ -1,0 +1,18 @@
+import { Lock } from "lucide-react";
+
+/** Shown in place of a page whose feature the Super Admin hasn't switched on for this company. */
+export default function FeatureLocked({ name }: { name: string }) {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center p-6">
+      <div className="max-w-md rounded-xl border border-border bg-card p-8 text-center shadow-sm">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+          <Lock className="h-5 w-5 text-muted-foreground" />
+        </div>
+        <h2 className="text-lg font-semibold">{name} isn&apos;t included yet</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          This feature isn&apos;t switched on for your company. Contact AI for Homebuilders to add it to your plan.
+        </p>
+      </div>
+    </div>
+  );
+}

@@ -51,7 +51,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Circle, MapPinned, Wrench } from "lucide-react";
+import { Circle, Lock, MapPinned, Wrench } from "lucide-react";
+import FeatureLocked from "@/components/layout/FeatureLocked";
 import type { LucideIcon } from "lucide-react";
 import { SALES_PERMISSION, hasSalesPermission, type SalesPermission } from "@/lib/sales-permissions";
 
@@ -61,38 +62,40 @@ type NavItem = {
   icon: LucideIcon;
   roles: string[];
   permission?: SalesPermission;
+  /** Feature key from server/src/lib/features.js the Super Admin can switch off for a company. */
+  feature?: string;
 };
 
 const warrantyNavItems: NavItem[] = [
   { name: "Dashboard", href: "/warranty/dashboard", icon: LayoutDashboard, roles: ["admin", "staff", "homeowner"] },
-  { name: "AI Assistant", href: "/warranty/chat", icon: Bot, roles: ["admin", "staff", "homeowner"] },
-  { name: "Maintenance", href: "/warranty/properties", icon: Building2, roles: ["admin", "staff", "homeowner"] },
-  { name: "Communities", href: "/warranty/communities", icon: MapPinned, roles: ["admin", "staff"] },
+  { name: "AI Assistant", href: "/warranty/chat", icon: Bot, roles: ["admin", "staff", "homeowner"], feature: "warranty.aiAgent" },
+  { name: "Maintenance", href: "/warranty/properties", icon: Building2, roles: ["admin", "staff", "homeowner"], feature: "warranty.properties" },
+  { name: "Communities", href: "/warranty/communities", icon: MapPinned, roles: ["admin", "staff"], feature: "warranty.communities" },
   { name: "Tickets", href: "/warranty/tickets", icon: Ticket, roles: ["admin", "staff", "homeowner"] },
   { name: "Team", href: "/warranty/team", icon: Users, roles: ["admin"] },
-  { name: "Trades", href: "/warranty/trades", icon: Wrench, roles: ["admin", "staff"] },
-  { name: "Homeowners", href: "/warranty/homeowners", icon: User, roles: ["admin", "staff"] },
-  { name: "Integrations", href: "/warranty/integrations", icon: Plug, roles: ["admin"] },
-  { name: "Knowledge Base", href: "/warranty/knowledge-base", icon: Database, roles: ["admin", "staff"] },
+  { name: "Trades", href: "/warranty/trades", icon: Wrench, roles: ["admin", "staff"], feature: "warranty.trades" },
+  { name: "Homeowners", href: "/warranty/homeowners", icon: User, roles: ["admin", "staff"], feature: "warranty.homeowners" },
+  { name: "Integrations", href: "/warranty/integrations", icon: Plug, roles: ["admin"], feature: "warranty.integrations" },
+  { name: "Knowledge Base", href: "/warranty/knowledge-base", icon: Database, roles: ["admin", "staff"], feature: "warranty.knowledgeBase" },
   { name: "Company", href: "/warranty/company", icon: Briefcase, roles: ["admin", "staff"] },
-  { name: "Reports", href: "/warranty/reports", icon: BarChart3, roles: ["admin", "staff"] },
+  { name: "Reports", href: "/warranty/reports", icon: BarChart3, roles: ["admin", "staff"], feature: "warranty.reports" },
   { name: "Profile", href: "/warranty/profile", icon: User, roles: ["staff", "homeowner"] },
 ];
 
 const salesNavItems: NavItem[] = [
   { name: "Dashboard", href: "/sales/dashboard", icon: LayoutDashboard, roles: ["admin", "staff", "homeowner"] },
-  { name: "AI Assistant", href: "/sales/chat", icon: Bot, roles: ["admin", "staff", "homeowner"] },
+  { name: "AI Assistant", href: "/sales/chat", icon: Bot, roles: ["admin", "staff", "homeowner"], feature: "sales.aiAgent" },
   { name: "Leads", href: "/sales/leads", icon: Users, roles: ["admin", "staff", "homeowner"] },
-  { name: "Homes", href: "/sales/homes", icon: Home, roles: ["admin", "staff"] },
-  { name: "Communities", href: "/sales/communities", icon: MapPinned, roles: ["admin", "staff"] },
-  { name: "Campaigns", href: "/sales/campaigns", icon: Layers, roles: ["admin", "staff"], permission: SALES_PERMISSION.campaignsManage },
-  { name: "Content Calendar", href: "/sales/calendar", icon: CalendarDays, roles: ["admin", "staff", "homeowner"] },
-  { name: "Appointments", href: "/sales/scheduling", icon: CalendarClock, roles: ["admin", "staff"] },
-  { name: "Announcements", href: "/sales/announcements", icon: Megaphone, roles: ["admin", "staff"], permission: SALES_PERMISSION.announcementsPublish },
-  { name: "News Feed", href: "/sales/news", icon: Activity, roles: ["admin", "staff", "homeowner"] },
-  { name: "Blog Posts", href: "/sales/blog", icon: Pencil, roles: ["admin", "staff"], permission: SALES_PERMISSION.blogManage },
-  { name: "Knowledge Base", href: "/sales/knowledge-base", icon: Database, roles: ["admin", "staff"], permission: SALES_PERMISSION.kbManage },
-  { name: "Automations", href: "/sales/automations", icon: Plug, roles: ["admin", "staff"], permission: SALES_PERMISSION.automationsManage },
+  { name: "Homes", href: "/sales/homes", icon: Home, roles: ["admin", "staff"], feature: "sales.homes" },
+  { name: "Communities", href: "/sales/communities", icon: MapPinned, roles: ["admin", "staff"], feature: "sales.communities" },
+  { name: "Campaigns", href: "/sales/campaigns", icon: Layers, roles: ["admin", "staff"], permission: SALES_PERMISSION.campaignsManage, feature: "sales.campaigns" },
+  { name: "Content Calendar", href: "/sales/calendar", icon: CalendarDays, roles: ["admin", "staff", "homeowner"], feature: "sales.calendar" },
+  { name: "Appointments", href: "/sales/scheduling", icon: CalendarClock, roles: ["admin", "staff"], feature: "sales.appointments" },
+  { name: "Announcements", href: "/sales/announcements", icon: Megaphone, roles: ["admin", "staff"], permission: SALES_PERMISSION.announcementsPublish, feature: "sales.announcements" },
+  { name: "News Feed", href: "/sales/news", icon: Activity, roles: ["admin", "staff", "homeowner"], feature: "sales.news" },
+  { name: "Blog Posts", href: "/sales/blog", icon: Pencil, roles: ["admin", "staff"], permission: SALES_PERMISSION.blogManage, feature: "sales.blog" },
+  { name: "Knowledge Base", href: "/sales/knowledge-base", icon: Database, roles: ["admin", "staff"], permission: SALES_PERMISSION.kbManage, feature: "sales.knowledgeBase" },
+  { name: "Automations", href: "/sales/automations", icon: Plug, roles: ["admin", "staff"], permission: SALES_PERMISSION.automationsManage, feature: "sales.automations" },
   { name: "Integrations", href: "/sales/settings", icon: Settings, roles: ["admin", "staff"], permission: SALES_PERMISSION.settingsManage },
 ];
 
@@ -170,11 +173,17 @@ export default function PortalLayout({
 
   const navItems =
     workspace === "trade" ? tradeNavItems : workspace === "warranty" ? warrantyNavItems : salesNavItems;
-  const filteredNav = navItems.filter((item) => {
-    if (!user || !item.roles.includes(user.role)) return false;
-    // Items without a permission key are open to anyone holding the role.
-    return !item.permission || hasSalesPermission(user, item.permission);
-  });
+  // A feature the Super Admin switched off: Admin/Staff see it locked ("not included"); Homeowners/Trades don't see it.
+  const featureOff = (item: NavItem) => !!item.feature && !user?.isSuperAdmin && user?.features?.[item.feature] === false;
+  const filteredNav = navItems
+    .filter((item) => {
+      if (!user || !item.roles.includes(user.role)) return false;
+      if (featureOff(item) && !["admin", "staff"].includes(user.role)) return false;
+      // Items without a permission key are open to anyone holding the role.
+      return !item.permission || hasSalesPermission(user, item.permission);
+    })
+    .map((item) => ({ ...item, locked: featureOff(item) }));
+  const lockedHere = filteredNav.find((item) => item.locked && isNavActive(pathname, item.href));
   const getInitials = (name: string) =>
     name.split(" ").map((n) => n[0]).join("").toUpperCase();
   const companyName = user?.companyName || "Aiforhomebuilder";
@@ -298,8 +307,9 @@ export default function PortalLayout({
                       }`}
                     title={sidebarExpanded ? undefined : item.name}
                   >
-                    <item.icon className="h-5 w-5 shrink-0" />
-                    {sidebarExpanded && <span>{item.name}</span>}
+                    <item.icon className={`h-5 w-5 shrink-0 ${item.locked ? "opacity-50" : ""}`} />
+                    {sidebarExpanded && <span className={item.locked ? "flex-1 opacity-60" : ""}>{item.name}</span>}
+                    {sidebarExpanded && item.locked && <Lock className="h-3.5 w-3.5 shrink-0 opacity-60" aria-label="Not included" />}
                   </motion.div>
                 </Link>
               );
@@ -493,8 +503,9 @@ export default function PortalLayout({
                           ? "bg-white/10 text-white font-semibold"
                           : "text-white/80 hover:bg-white/10 hover:text-white"
                           }`}>
-                          <item.icon className="h-5 w-5" />
-                          <span>{item.name}</span>
+                          <item.icon className={`h-5 w-5 ${item.locked ? "opacity-50" : ""}`} />
+                          <span className={item.locked ? "flex-1 opacity-60" : ""}>{item.name}</span>
+                          {item.locked && <Lock className="h-3.5 w-3.5 opacity-60" aria-label="Not included" />}
                         </div>
                       </Link>
                     ))}
@@ -549,7 +560,13 @@ export default function PortalLayout({
         {/* Page content wrapper with padding */}
         <div className="relative flex-1">
           {/* Locked pages aren't mounted: their API calls would only get 403s. */}
-          {warrantyLocked ? <VerificationGate /> : <div className="p-4 md:p-6">{children}</div>}
+          {warrantyLocked ? (
+            <VerificationGate />
+          ) : lockedHere ? (
+            <FeatureLocked name={lockedHere.name} />
+          ) : (
+            <div className="p-4 md:p-6">{children}</div>
+          )}
         </div>
       </main>
     </div>

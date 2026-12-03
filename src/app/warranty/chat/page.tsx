@@ -6,7 +6,7 @@ import { fetchKey, invalidate, QUERY_KEYS } from "@/lib/use-query";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useAuth } from "@/contexts/AuthContext";
-import { Bot, Copy, Check, Info, Code } from "lucide-react";
+import { Bot, Copy, Check, Info, Code, Lock } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -46,6 +46,8 @@ export default function AIChatPage() {
     process.env.NEXT_PUBLIC_URL ||
     (typeof window !== "undefined" ? window.location.origin : "");
   const companyId = user?.companyId || "";
+  // The Super Admin can switch the website widget off for this company (it also needs the AI agent).
+  const widgetOff = user?.features?.["warranty.widget"] === false || user?.features?.["warranty.aiAgent"] === false;
   const widgetScriptCode = `<script src="${portalUrl}/widget.js?company=${companyId}&mode=widget"></script>`;
   const fullScreenScriptCode = `<script src="${portalUrl}/widget.js?company=${companyId}&mode=fullscreen"></script>`;
   const fullScreenUrl = `${portalUrl}/widget/${companyId}?mode=fullscreen`;
@@ -104,7 +106,22 @@ export default function AIChatPage() {
                       </div>
                     </div>
                   </DialogHeader>
-                  <div className="pt-4 space-y-4 w-full overflow-hidden">
+                  <div className="relative">
+                  {widgetOff && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center p-6">
+                      <div className="max-w-sm rounded-xl border border-border bg-card p-5 text-center shadow-lg">
+                        <Lock className="mx-auto mb-2 h-5 w-5 text-muted-foreground" />
+                        <p className="text-sm font-semibold">The website chat widget isn&apos;t available for you</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          It isn&apos;t switched on for your company. Contact AI for Homebuilders to add it.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  <div
+                    className={`pt-4 space-y-4 w-full overflow-hidden ${widgetOff ? "pointer-events-none select-none blur-sm" : ""}`}
+                    aria-hidden={widgetOff || undefined}
+                  >
                     {/* Color Customizer */}
                     <div className="bg-[#0F3B3D]/5 dark:bg-[#b48c3c]/5 border border-border/50 rounded-xl p-4 space-y-3">
                       <div className="flex flex-col gap-0.5">
@@ -213,6 +230,7 @@ export default function AIChatPage() {
                         <p>4. The custom theme color, logo, and name are loaded automatically from the database.</p>
                       </div>
                     </div>
+                  </div>
                   </div>
 
                 </DialogContent>

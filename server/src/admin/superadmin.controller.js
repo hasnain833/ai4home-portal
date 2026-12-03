@@ -4,6 +4,7 @@ import { resolveDownloadUrl } from "../lib/storage.js";
 import { Templates } from "../services/templates.js";
 import { writeAuditLog } from "../lib/audit.js";
 import { forgetCompanySuspension } from "../lib/company-suspension.js";
+import { FEATURES, cleanFeatureOverrides, resolveFeatures } from "../lib/features.js";
 import { SMS_STATUS, forgetCompanySender, toE164 } from "../services/sms.service.js";
 export const getCompanies = async (req, res) => {
   try {
@@ -174,6 +175,45 @@ export const updateCompanyWorkspaces = async (req, res) => {
   await writeAuditLog({ req, action: "COMPANY_WORKSPACES_UPDATED", companyId, targetType: "Company", targetId: companyId, metadata: updateData });
 
   return res.json(company);
+};
+
+// ---------- Per-company feature switches (lib/features.js) ----------
+
+const featureState = (company) => ({
+  catalog: FEATURES,
+  overrides: cleanFeatureOverrides(company.features),
+  resolved: resolveFeatures(company),
+  workspaces: { warranty: company.warrantyEnabled !== false, sales: company.salesEnabled !== false },
+});
+const FEATURE_SELECT = { id: true, features: true, warrantyEnabled: true, salesEnabled: true };
+
+export const getCompanyFeatures = async (req, res) => {
+  const company = await prisma.company.findUnique({ where: { id: req.params.companyId }, select: FEATURE_SELECT });
+  if (!company) return res.status(404).json({ message: "Company not found." });
+  return res.json(featureState(company));
+};
+
+/** Saves the switches the Super Admin changed. `overrides` replaces the stored set; {} resets to defaults (all on). */
+export const updateCompanyFeatures = async (req, res) => {
+  const { companyId } = req.params;
+  const before = await prisma.company.findUnique({ where: { id: companyId }, select: FEATURE_SELECT });
+  if (!before) return res.status(404).json({ message: "Company not found." });
+  // Only switches turned off need storing; "on" is the default.
+  const overrides = Object.fromEntries(Object.entries(cleanFeatureOverrides(req.body?.overrides)).filter(([, on]) => on === false));
+  const company = await prisma.company.update({
+    where: { id: companyId },
+    data: { features: Object.keys(overrides).length ? overrides : null },
+    select: FEATURE_SELECT,
+  });
+  await writeAuditLog({
+    req,
+    action: "company.features_updated",
+    companyId,
+    targetType: "Company",
+    targetId: companyId,
+    metadata: { before: cleanFeatureOverrides(before.features), after: overrides },
+  });
+  return res.json(featureState(company));
 };
 
 export const verifyCompany = async (req, res) => {

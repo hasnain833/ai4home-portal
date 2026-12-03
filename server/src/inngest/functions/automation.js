@@ -9,6 +9,7 @@ import { renderMergeFields, leadMergeVars, escapeHtml } from "../../lib/utils.js
 import { Templates } from "../../services/templates.js";
 import { DEFAULT_LEAD_STATUSES, LEAD_STATUS } from "../../lib/lead-statuses.js";
 import { ensureAutoCampaign, isNewLeadEvent } from "../../services/auto-nurture.service.js";
+import { companyHasFeature } from "../../lib/features.js";
 
 
 export function mergeFields(template, lead, html = false) {
@@ -243,6 +244,9 @@ export async function evaluateRulesForTrigger({ companyId, leadId, triggerEvent 
   if (!company || company.automationsKillSwitch) {
     return { status: "skipped", reason: "kill-switch-or-no-company" };
   }
+  if (!(await companyHasFeature(companyId, "sales.automations"))) {
+    return { status: "skipped", reason: "feature-off" };
+  }
 
   const rules = await prisma.marketingRule.findMany({
     where: { companyId, triggerEvent, isActive: true },
@@ -329,6 +333,7 @@ export const runAutomationRules = inngest.createFunction(
 
     if (leadId && isNewLeadEvent(triggerEvent, context)) {
       await step.run("auto-nurture-enroll", async () => {
+        if (!(await companyHasFeature(companyId, "sales.nurture"))) return { skipped: "nurture is not switched on for this company" };
         const campaign = await ensureAutoCampaign(companyId);
         if (campaign.status !== "Active") return { skipped: "180-day nurture is switched off" };
         const lead = await prisma.lead.findUnique({ where: { id: leadId } });

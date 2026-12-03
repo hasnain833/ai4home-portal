@@ -62,6 +62,11 @@ export async function GET() {
       return res.json();
     })
     .then(function(branding) {
+      // Switched off for this builder by AI4Home: show nothing on their website.
+      if (branding && branding.widgetEnabled === false) {
+        console.info('[Widget] The chat widget is not switched on for this company.');
+        return;
+      }
       initializeWidget(branding);
     })
     .catch(function(err) {

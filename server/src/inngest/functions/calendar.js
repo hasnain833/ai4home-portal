@@ -1,6 +1,7 @@
 import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { deadLetterJob } from "../../lib/dead-letter.js";
+import { companyHasFeature } from "../../lib/features.js";
 
 export const scheduleCalendarItem = inngest.createFunction(
   {
@@ -24,6 +25,9 @@ export const scheduleCalendarItem = inngest.createFunction(
 
     if (!item || item.status !== "Scheduled") {
       return { skipped: true, reason: "Item is no longer Scheduled" };
+    }
+    if (!(await step.run("feature-check", () => companyHasFeature(item.companyId, "sales.calendar")))) {
+      return { skipped: true, reason: "Content calendar is not switched on for this company" };
     }
 
     // Only a blog post linked to this item can go out from the calendar. Emails, texts and

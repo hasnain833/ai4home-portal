@@ -1,6 +1,7 @@
 import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { notifyTicketDispatched } from "../../services/ticket-appointment-service.js";
+import { companyHasFeature } from "../../lib/features.js";
 
 const HOUR = 60 * 60 * 1000;
 const BATCH_SIZE = 100;
@@ -36,6 +37,7 @@ export const bookingNudges = inngest.createFunction(
         },
         select: {
           id: true,
+          companyId: true,
           status: true,
           bookingToken: true,
           reminderCount: true,
@@ -50,7 +52,7 @@ export const bookingNudges = inngest.createFunction(
       let undelivered = 0;
 
       for (const ticket of candidates) {
-        if (!nudgeIsDue(ticket, now)) continue;
+        if (!nudgeIsDue(ticket, now) || !(await companyHasFeature(ticket.companyId, "warranty.scheduling"))) continue;
 
         const result = await notifyTicketDispatched(ticket.id, { nudge: true });
         if (!result.ok) {

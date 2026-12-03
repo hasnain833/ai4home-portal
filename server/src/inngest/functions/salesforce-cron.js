@@ -2,6 +2,7 @@ import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { runIncrementalSync } from "../../services/salesforce-sync.js";
 import { runSyncPhase, shortError, SYNC_PHASES } from "../../services/b2b-salesforce-sync.js";
+import { companyHasFeature } from "../../lib/features.js";
 import {
   PLATFORM_SYNC_LOG_ID,
   platformSalesforceConnection,
@@ -33,6 +34,7 @@ export const salesforceSyncCron = inngest.createFunction(
     for (const c of due) {
       const r = await step.run(`sync-${c.companyId}`, async () => {
         try {
+          if (!(await companyHasFeature(c.companyId, "sales.salesforce"))) return { ok: true, skipped: "Salesforce is not switched on for this company" };
           return await runIncrementalSync(c.companyId);
         } catch (e) {
           return { ok: false, message: e?.message || String(e) };

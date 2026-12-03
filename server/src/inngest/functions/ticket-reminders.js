@@ -1,6 +1,7 @@
 import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { notifyTicketReminder } from "../../services/notification-service.js";
+import { companyHasFeature } from "../../lib/features.js";
 
 
 const HOUR = 60 * 60 * 1000;
@@ -79,7 +80,7 @@ export const ticketReminders = inngest.createFunction(
       let skipped = 0;
 
       for (const ticket of candidates) {
-        if (!reminderIsDue(ticket, now)) {
+        if (!reminderIsDue(ticket, now) || !(await companyHasFeature(ticket.companyId, "warranty.reminders"))) {
           skipped++;
           continue;
         }

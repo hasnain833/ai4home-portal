@@ -12,6 +12,7 @@ import { renderMergeFields } from "../../lib/utils.js";
 import { getOrCreateLeadBookingToken } from "../../lib/public-tokens.js";
 import { LEAD_STATUS } from "../../lib/lead-statuses.js";
 import { Templates } from "../../services/templates.js";
+import { companyHasFeature } from "../../lib/features.js";
 
 export function nextStepFrom(steps, currentPosition) {
   return (steps || []).find((s) => s.position >= currentPosition) || null;
@@ -185,6 +186,20 @@ export const runNurtureCampaign = inngest.createFunction(
         continue;
       }
 
+      // Campaigns switched off for this builder: hold the step (nothing sent, nothing skipped) and check daily.
+      // ponytail: one check a day; a run held for years would hit Inngest's step limit — fine for an on/off switch.
+      for (let hold = 0; ; hold++) {
+        const on = await step.run(`feature-check-${currentStep.position}-${hold}`, () =>
+          companyHasFeature(lead.companyId, "sales.campaigns"),
+        );
+        if (on) break;
+        const until = await step.run(`feature-hold-${currentStep.position}-${hold}`, async () => {
+          const t = new Date(Date.now() + 24 * 60 * 60 * 1000);
+          await markWaitingUntil(enrollment.id, t);
+          return t.toISOString();
+        });
+        await step.sleepUntil(`feature-off-${currentStep.position}-${hold}`, until);
+      }
       if (currentStep.sendWindowDays && currentStep.sendWindowStart && currentStep.sendWindowEnd) {
         const windowTarget = await step.run(`calc-window-${currentStep.position}`, async () => {
           const tz = getLeadTimezone(lead.state);

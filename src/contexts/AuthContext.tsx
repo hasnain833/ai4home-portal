@@ -34,6 +34,8 @@ export interface User {
   isSuperAdmin?: boolean;
   isSuperStaff?: boolean;
   adminPermissions?: string[];
+  /** Feature switches for the user's company (server/src/lib/features.js); a missing key means on. */
+  features?: Record<string, boolean>;
   avatar?: string;
   companyId?: string;
   companyName?: string;

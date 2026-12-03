@@ -4,6 +4,7 @@ import { assertUploadSafe, buildStorageKey, UploadRejected } from "../lib/file-s
 import { BUCKETS, resolveDownloadUrl, uploadObject } from "../lib/storage.js";
 import { Templates } from "../services/templates.js";
 import { hasSalesPermission } from "../lib/permissions.js";
+import { featureOn, resolveFeatures } from "../lib/features.js";
 
 const AGREEMENT_VERSION = "1.0";
 const HOMEOWNER_COMPANY_SELECT = {
@@ -157,6 +158,9 @@ export const getCompanyBranding = async (req, res) => {
       name: true,
       logo: true,
       botColor: true,
+      features: true,
+      warrantyEnabled: true,
+      salesEnabled: true,
     }
   });
 
@@ -169,7 +173,14 @@ export const getCompanyBranding = async (req, res) => {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
 
-  return res.json(company);
+  // The website widget needs both switches; widget.js and /widget stop when this is false.
+  const features = resolveFeatures(company);
+  return res.json({
+    name: company.name,
+    logo: company.logo,
+    botColor: company.botColor,
+    widgetEnabled: featureOn(features, "warranty.widget") && featureOn(features, "warranty.aiAgent"),
+  });
 };
 
 function nextVerificationStatus(current, { verificationDocUrl, agreementDocUrl }) {

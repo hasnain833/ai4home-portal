@@ -5,7 +5,9 @@ import {
   requireWorkspace,
   requireCompany,
   requireVerifiedCompany,
+  requireFeature,
 } from "./middlewares/auth.js";
+import { requireCompanyFeature } from "./lib/features.js";
 import { auditMutations } from "./lib/audit.js";
 import { createRateLimiter } from "./middlewares/rate-limit.js";
 import { assertEncryptionKeyOnBoot } from "./lib/crypto.js";
@@ -137,28 +139,28 @@ const salesGuard = [
 app.use("/api/sales/leads", ...salesGuard, leadsRouter);
 app.use("/api/sales/compliance", complianceRouter);
 app.use("/api/sales/salesforce", salesforceRouter);
-app.use("/api/sales/campaigns", ...salesGuard, campaignsRouter);
-app.use("/api/sales/calendar", ...salesGuard, calendarRouter);
-app.use("/api/sales/kb", ...salesGuard, kbRouter);
-app.use("/api/sales/appointments", ...salesGuard, appointmentsRouter);
+app.use("/api/sales/campaigns", ...salesGuard, requireFeature("sales.campaigns"), campaignsRouter);
+app.use("/api/sales/calendar", ...salesGuard, requireFeature("sales.calendar"), calendarRouter);
+app.use("/api/sales/kb", ...salesGuard, requireFeature("sales.knowledgeBase"), kbRouter);
+app.use("/api/sales/appointments", ...salesGuard, requireFeature("sales.appointments"), appointmentsRouter);
 app.use("/api/sales/scheduling", schedulingRouter);
 app.use("/api/sales/segments", ...salesGuard, segmentsRouter);
-app.use("/api/sales/csv", ...salesGuard, csvRouter);
+app.use("/api/sales/csv", ...salesGuard, requireFeature("sales.csvImport"), csvRouter);
 app.use("/api/sales/dashboard", ...salesGuard, salesDashboardRouter);
 app.use(
   "/api/sales/settings/messaging",
   ...salesGuard,
   messagingSettingsRouter,
 );
-app.use("/api/sales/news", ...salesGuard, newsRouter);
-app.use("/api/sales/announcements", ...salesGuard, announcementsRouter);
+app.use("/api/sales/news", ...salesGuard, requireFeature("sales.news"), newsRouter);
+app.use("/api/sales/announcements", ...salesGuard, requireFeature("sales.announcements"), announcementsRouter);
 app.use("/api/sales/dead-letters", ...salesGuard, deadLetterRouter);
-app.use("/api/sales/automations", ...salesGuard, automationsRouter);
-app.use("/api/sales/blog", ...salesGuard, blogRouter);
+app.use("/api/sales/automations", ...salesGuard, requireFeature("sales.automations"), automationsRouter);
+app.use("/api/sales/blog", ...salesGuard, requireFeature("sales.blog"), blogRouter);
 app.use("/api/sales/privacy", ...salesGuard, privacyRouter);
-app.use("/api/sales/homes", ...salesGuard, salesHomesRouter);
-app.use("/api/sales/chat", ...salesGuard, salesChatRouter);
-app.use("/api/sales/communities", ...salesGuard, communitiesRouter);
+app.use("/api/sales/homes", ...salesGuard, requireFeature("sales.homes"), salesHomesRouter);
+app.use("/api/sales/chat", ...salesGuard, requireFeature("sales.aiAgent"), salesChatRouter);
+app.use("/api/sales/communities", ...salesGuard, requireFeature("sales.communities"), communitiesRouter);
 app.use(
   "/api/sales/notifications",
   ...salesGuard,
@@ -178,6 +180,9 @@ const warrantyChatLimiter = createRateLimiter({
 app.use(
   "/api/public/warranty/chat",
   warrantyChatLimiter,
+  // The website widget names its company; a builder without the widget or the AI agent gets "not available".
+  requireCompanyFeature("warranty.widget", (req) => req.body?.companyId),
+  requireCompanyFeature("warranty.aiAgent", (req) => req.body?.companyId),
   publicWarrantyChatRouter,
 );
 
@@ -189,20 +194,20 @@ const warrantyGuard = [
   auditMutations("warranty"),
 ];
 app.use("/api/dashboard", ...warrantyGuard, dashboardRouter);
-app.use("/api/reports", ...warrantyGuard, reportsRouter);
+app.use("/api/reports", ...warrantyGuard, requireFeature("warranty.reports"), reportsRouter);
 app.use("/api/tickets", ...warrantyGuard, ticketsRouter);
-app.use("/api/properties", ...warrantyGuard, propertiesRouter);
+app.use("/api/properties", ...warrantyGuard, requireFeature("warranty.properties"), propertiesRouter);
 app.use("/api/company", companyRouter);
-app.use("/api/knowledge-base", ...warrantyGuard, knowledgeBaseRouter);
+app.use("/api/knowledge-base", ...warrantyGuard, requireFeature("warranty.knowledgeBase"), knowledgeBaseRouter);
 // OAuth returns without a tenant session; signed state identifies the owner.
 // Register this exact path before the company-only integrations router.
 app.get("/api/integrations/calendly/callback", calendlyCallback);
 app.get("/api/integrations/admin-calendar/callback/:provider", adminCalendarCallback);
 app.use("/api/integrations", requireAuth, requireCompany, integrationsRouter);
 app.use("/api/admin", adminRouter);
-app.use("/api/communities", ...warrantyGuard, communitiesRouter);
-app.use("/api/homeowners", ...warrantyGuard, homeownersRouter);
-app.use("/api/warranty/chat", ...warrantyGuard, warrantyChatRouter);
+app.use("/api/communities", ...warrantyGuard, requireFeature("warranty.communities"), communitiesRouter);
+app.use("/api/homeowners", ...warrantyGuard, requireFeature("warranty.homeowners"), homeownersRouter);
+app.use("/api/warranty/chat", ...warrantyGuard, requireFeature("warranty.aiAgent"), warrantyChatRouter);
 app.use("/api/webhooks/warranty", warrantyWebhooksRouter);
 app.use("/api/users", requireAuth, requireCompany, usersRouter);
 app.use(
@@ -211,8 +216,8 @@ app.use(
   scopeNotifications("WARRANTY"),
   notificationsRouter,
 );
-app.use("/api/ticket-appointments", ...warrantyGuard, ticketAppointmentsRouter);
-app.use("/api/trades", ...warrantyGuard, tradesRouter);
+app.use("/api/ticket-appointments", ...warrantyGuard, requireFeature("warranty.scheduling"), ticketAppointmentsRouter);
+app.use("/api/trades", ...warrantyGuard, requireFeature("warranty.trades"), tradesRouter);
 app.use("/api/trade", tradePortalRouter);
 app.post("/api/webhooks/calendly", calendlyWebhook);
 app.use("/api/ticket-scheduling", ticketSchedulingRouter);

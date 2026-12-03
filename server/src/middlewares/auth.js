@@ -12,6 +12,7 @@ import { hasSalesPermission, SALES_PERMISSIONS } from "../lib/permissions.js";
 import { hasAnyAdminPermission, normalizeAdminPermissions } from "../lib/admin-permissions.js";
 import { withDbRetry } from "../lib/utils.js";
 import { SUSPENDED_MESSAGE } from "../lib/company-suspension.js";
+import { featureOn, resolveFeatures } from "../lib/features.js";
 
 const TRADE_API_PREFIXES = ["/api/trade/", "/api/auth/"];
 const AUTH_USER_TTL_MS = 30_000;
@@ -36,7 +37,7 @@ async function loadAuthUser(email) {
           hasSalesAccess: true,
           salesPermissions: true,
           adminPermissions: true,
-          company: { select: { salesEnabled: true, warrantyEnabled: true, suspendedAt: true, verificationStatus: true } },
+          company: { select: { salesEnabled: true, warrantyEnabled: true, features: true, suspendedAt: true, verificationStatus: true } },
         },
       }),
     { label: "auth user lookup" },
@@ -266,6 +267,7 @@ export async function requireAuth(req, res, next) {
       salesPermissions: Array.isArray(dbUser.salesPermissions)
         ? dbUser.salesPermissions
         : [],
+      features: resolveFeatures(isSuperAdmin ? null : dbUser.company),
     };
 
     next();
@@ -294,6 +296,18 @@ export function requireWorkspace(workspace) {
       });
     }
     next();
+  };
+}
+
+/**
+ * Refuses a request when the Super Admin has switched `key` off for the user's company
+ * (see lib/features.js). Super Admin and Super Staff are never blocked.
+ */
+export function requireFeature(key) {
+  return (req, res, next) => {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    if (req.user.isSuperAdmin || req.user.isSuperStaff || featureOn(req.user.features, key)) return next();
+    return res.status(403).json({ code: "FEATURE_DISABLED", feature: key, message: "This feature isn't switched on for your company." });
   };
 }
 

@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { recordUsage, countSegments } from "../lib/usage.js";
 import { isCompanySuspended } from "../lib/company-suspension.js";
+import { companyHasFeature } from "../lib/features.js";
 import { toE164 } from "../lib/lead-phone.js";
 export { PHONE_ERROR, toE164 } from "../lib/lead-phone.js";
 
@@ -177,6 +178,10 @@ export function brandSmsBody(body, name) {
 export const sendSms = async ({ to, body, tag, companyId = null, source = null, brand = true, track = null }) => {
   if (await isCompanySuspended(companyId)) {
     return { outcome: SMS_OUTCOME.SUSPENDED, to, body, provider: null, error: "Company is suspended." };
+  }
+  // The Super Admin can switch text messages off for a builder (lib/features.js); nothing is sent then.
+  if (companyId && !(await companyHasFeature(companyId, "messaging.sms"))) {
+    return { outcome: SMS_OUTCOME.SKIPPED, to, body, provider: null, error: "Text messages aren't switched on for this company." };
   }
   const destination = toE164(to);
   if (!destination) {

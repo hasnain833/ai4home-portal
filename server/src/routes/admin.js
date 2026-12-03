@@ -17,6 +17,8 @@ import {
   updateCompanyOnboarding,
   setCompanySuspension,
   updateCompanySms,
+  getCompanyFeatures,
+  updateCompanyFeatures,
 } from "../admin/superadmin.controller.js";
 import {
   getDefaultNewsSources,
@@ -96,6 +98,8 @@ router.patch(
 );
 router.patch("/users/:userId/access", requireAuth, requireAdmin("companies.manage"), updateUserAccess);
 router.patch("/companies/:companyId/verify", requireAuth, requireAdmin("companies.manage"), verifyCompany);
+router.get("/companies/:companyId/features", requireAuth, requireAdmin("companies.view", "companies.manage"), getCompanyFeatures);
+router.put("/companies/:companyId/features", requireAuth, requireAdmin("companies.manage"), updateCompanyFeatures);
 router.patch("/companies/:companyId/onboarding", requireAuth, requireAdmin("companies.manage"), updateCompanyOnboarding);
 router.patch("/companies/:companyId/suspension", requireAuth, requireAdmin("companies.manage"), setCompanySuspension);
 router.patch("/companies/:companyId/sms", requireAuth, requireAdmin("companies.manage"), updateCompanySms);router.get("/news-defaults", requireAuth, requireAdmin("integrations"), getDefaultNewsSources);

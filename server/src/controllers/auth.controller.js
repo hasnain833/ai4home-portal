@@ -19,6 +19,7 @@ import { MailService } from "../services/mail-service.js";
 import { Templates, SmsTemplates } from "../services/templates.js";
 import { effectiveSalesPermissions } from "../lib/permissions.js";
 import { effectiveAdminPermissions } from "../lib/admin-permissions.js";
+import { resolveFeatures } from "../lib/features.js";
 import { passwordSetupLink, getSupabaseAdmin, findSupabaseUserByEmail } from "../lib/homeowner-account.js";
 
 const safeEqual = (a, b) => {
@@ -142,6 +143,8 @@ export const getMe = async (req, res) => {
     role: isSuperAdmin ? "admin" : dbUser.role.toLowerCase(),
     isSuperAdmin,
     adminPermissions: effectiveAdminPermissions({ isSuperAdmin }),
+    // Which features the Super Admin has switched on for this company (missing key = on).
+    features: resolveFeatures(isSuperAdmin ? null : dbUser.company),
     online: true,
   });
 };

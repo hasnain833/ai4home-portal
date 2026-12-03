@@ -10,6 +10,7 @@ import { withActiveLeadFilter } from "../../lib/lead-audience.js";
 import { deadLetter, deadLetterJob } from "../../lib/dead-letter.js";
 import { renderMergeFields, leadMergeVars, safeUrl } from "../../lib/utils.js";
 import { Templates } from "../../services/templates.js";
+import { companyHasFeature } from "../../lib/features.js";
 
 const CHUNK_SIZE = 50;
 
@@ -110,6 +111,9 @@ export const sendAnnouncement = inngest.createFunction(
       await step.sleepUntil("wait-until-scheduled", new Date(announcement.scheduledAt));
     }
 
+    // Switched off for this builder: leave the announcement unsent (it can be sent again once switched on).
+    const featureOn = await step.run("feature-check", () => companyHasFeature(announcement.companyId, "sales.announcements"));
+    if (!featureOn) return { status: "skipped", reason: "Announcements are not switched on for this company" };
     const wants = channelsFor(announcement.channel);
 
     const audience = await step.run("snapshot-audience", async () => {
