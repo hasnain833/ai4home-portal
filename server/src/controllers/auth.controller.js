@@ -20,6 +20,8 @@ import { Templates, SmsTemplates } from "../services/templates.js";
 import { effectiveSalesPermissions } from "../lib/permissions.js";
 import { effectiveAdminPermissions } from "../lib/admin-permissions.js";
 import { resolveFeatures } from "../lib/features.js";
+import { featureUpgradePlans, getPlan, TRIAL_DAYS } from "../lib/plans.js";
+import { accessState } from "../lib/billing.js";
 import { passwordSetupLink, getSupabaseAdmin, findSupabaseUserByEmail } from "../lib/homeowner-account.js";
 
 const safeEqual = (a, b) => {
@@ -145,6 +147,12 @@ export const getMe = async (req, res) => {
     adminPermissions: effectiveAdminPermissions({ isSuperAdmin }),
     // Which features the Super Admin has switched on for this company (missing key = on).
     features: resolveFeatures(isSuperAdmin ? null : dbUser.company),
+    creditsExhausted: !!dbUser.company && Number(dbUser.company.creditBalanceMicros) <= 0,
+    // Trial countdown and read-only state for the portal banner (lib/billing.js accessState).
+    access: isSuperAdmin ? null : accessState(dbUser.company),
+    setupStep: dbUser.company?.setupStep,
+    plan: dbUser.company?.plan || "trial",
+    upgradePlans: featureUpgradePlans(isSuperAdmin ? null : dbUser.company),
     online: true,
   });
 };
@@ -533,15 +541,22 @@ export const signup = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    const trialGrant = getPlan("trial").initialCreditsMicros;
     const newCompany = await prisma.company.create({
       data: {
         name: companyName,
+        // The trial ends after TRIAL_DAYS or when its credits run out, whichever is first.
+        trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
+        creditBalanceMicros: trialGrant,
+        creditBudgetMicros: trialGrant,
+        creditLedger: { create: { kind: "grant", amountMicros: trialGrant, balanceMicros: trialGrant } },
         email: companyEmail,
         phone: companyPhone || null,
         address: companyAddress || null,
         warrantyEnabled: true,
         salesEnabled: false,
-        verificationStatus: "PENDING",
+        // Self-serve SaaS: no manual approval; the verified email is the gate (saas-todo Phase 4).
+        verificationStatus: "VERIFIED",
       },
     });
 
@@ -583,7 +598,10 @@ export const signup = async (req, res) => {
       return res.status(400).json({ message: error.message });
     }
 
-    const actionLink = data.properties?.action_link;
+    // The login page trades this one-time token for a session (verifyOtp), so the
+    // verification click signs the builder in and opens their dashboard.
+    const tokenHash = data.properties?.hashed_token;
+    const actionLink = tokenHash && `${process.env.NEXT_PUBLIC_URL}/login?token_hash=${encodeURIComponent(tokenHash)}&type=signup`;
     if (!actionLink) {
       await prisma.user.delete({ where: { email: companyEmail } });
       await prisma.company.delete({ where: { id: newCompany.id } });

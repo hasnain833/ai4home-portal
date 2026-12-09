@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import PortalLayout from "@/components/layout/PortalLayout";
+import FeatureLocked from "@/components/layout/FeatureLocked";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { SALES_PERMISSION } from "@/lib/sales-permissions";
 import { fetchKey, QUERY_KEYS } from "@/lib/use-query";
@@ -461,7 +462,7 @@ export default function CampaignsPage() {
           </div>
 
           {mode === "auto" ? (
-            <AutoNurtureWorkflow />
+            user?.features?.["sales.nurture"] === false ? <FeatureLocked name="Automatic nurture" upgradePlan={user?.upgradePlans?.["sales.nurture"]} billingHref="/sales/billing" /> : <AutoNurtureWorkflow />
           ) : (
           <>
           {/* Header */}

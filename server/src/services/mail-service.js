@@ -1,3 +1,4 @@
+import { hasCredits } from "../lib/credits.js";
 import nodemailer from "nodemailer";
 import { fileURLToPath } from "node:url";
 import { ticketRef } from "../lib/ticket-number.js";
@@ -31,6 +32,12 @@ const INLINE_IMAGES = [
   { file: "logo-email.png", cid: "ai4hb-logo", type: "image/png" },
   { file: "ceo-email.jpg", cid: "ai4hb-ceo", type: "image/jpeg" },
 ];
+
+// Sign-in, account and legal email: sent even when credits are spent or the trial has ended.
+const ACCOUNT_SOURCES = new Set([
+  "account-invite", "email-change", "email-change-notice", "password-reset", "signup-verification",
+  "superadmin-mfa", "homeowner-welcome", "opt-out-confirmation", "verification-submitted", "workspace-activated",
+]);
 
 export class MailService {
   static SMTP_HOST = process.env.SMTP_HOST || "smtp-relay.brevo.com";
@@ -68,6 +75,7 @@ export class MailService {
   }
 
   static async sendEmail({ to, subject, html, fromName, fromEmail, replyTo, headers, companyId = null, source = null, noReply = false, track = null, branding, attachments = [] }) {
+    if (!ACCOUNT_SOURCES.has(source) && !(await hasCredits(companyId))) return { success: false, outcome: "credits_exhausted", error: "Company credits exhausted." };
     if (await isCompanySuspended(companyId)) {
       return { success: false, outcome: MAIL_OUTCOME.SUSPENDED, error: "Company is suspended." };
     }

@@ -36,6 +36,9 @@ import dashboardRouter from "./routes/dashboard.js";
 import reportsRouter from "./routes/reports.js";
 import ticketsRouter from "./routes/tickets.js";
 import propertiesRouter from "./routes/properties.js";
+import creditsRouter from "./routes/credits.js";
+import billingRouter from "./routes/billing.js";
+import { yearlyMonthlyCredits } from "./inngest/functions/billing.js";
 import companyRouter from "./routes/company.js";
 import knowledgeBaseRouter from "./routes/knowledge-base.js";
 import integrationsRouter from "./routes/integrations.js";
@@ -197,6 +200,8 @@ app.use("/api/dashboard", ...warrantyGuard, dashboardRouter);
 app.use("/api/reports", ...warrantyGuard, requireFeature("warranty.reports"), reportsRouter);
 app.use("/api/tickets", ...warrantyGuard, ticketsRouter);
 app.use("/api/properties", ...warrantyGuard, requireFeature("warranty.properties"), propertiesRouter);
+app.use("/api/credits", creditsRouter);
+app.use("/api/billing", billingRouter);
 app.use("/api/company", companyRouter);
 app.use("/api/knowledge-base", ...warrantyGuard, requireFeature("warranty.knowledgeBase"), knowledgeBaseRouter);
 // OAuth returns without a tenant session; signed state identifies the owner.
@@ -256,6 +261,7 @@ app.use(
       smsRouteExpired,
       registerBuilderSms,
       websiteInquiryDelivery,
+      yearlyMonthlyCredits,
     ],
   }),
 );

@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback, Suspense } from "react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useSearchParams } from "next/navigation";
 import PortalLayout from "@/components/layout/PortalLayout";
+import FeatureLocked from "@/components/layout/FeatureLocked";
+import { useAuth } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { SALES_PERMISSION } from "@/lib/sales-permissions";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -51,6 +53,7 @@ import {
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
+import { tourDone } from "@/lib/onboarding";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
 
 interface ConnectionStatus {
@@ -131,6 +134,8 @@ const staggerContainer = {
 };
 
 function SettingsPageContent() {
+  const { user } = useAuth();
+  const crmAllowed = !!user && user.features?.["sales.salesforce"] !== false;
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState("crm");
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus | null>(null);
@@ -153,6 +158,7 @@ function SettingsPageContent() {
   const [syncLogs, setSyncLogs] = useState<SyncLogEntry[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [defaultOwner, setDefaultOwner] = useState("Unassigned");
+  const [bookingEmail, setBookingEmail] = useState("");
   const [teamMembers, setTeamMembers] = useState<{ id: string; name: string | null; email: string }[]>([]);
   const [voiceProfile, setVoiceProfile] = useState("professional");
   const [complianceOptInRequired, setComplianceOptInRequired] = useState(true);
@@ -217,6 +223,7 @@ function SettingsPageContent() {
       quietHoursStart?: number;
       quietHoursEnd?: number;
       quietHoursTimezone?: string;
+      bookingNotificationEmail?: string | null;
     };
 
     const [companyResult, usersResult] = await Promise.allSettled([
@@ -233,6 +240,7 @@ function SettingsPageContent() {
       if (data.quietHoursStart !== undefined) setQuietHoursStart(data.quietHoursStart);
       if (data.quietHoursEnd !== undefined) setQuietHoursEnd(data.quietHoursEnd);
       if (data.quietHoursTimezone) setQuietHoursTimezone(data.quietHoursTimezone);
+      setBookingEmail(data.bookingNotificationEmail || "");
       // Same render as the values above, so they become the "saved" baseline for unsaved-change checks.
       setOutreachVersion((v) => v + 1);
       setOutreachLoaded(true);
@@ -264,7 +272,7 @@ function SettingsPageContent() {
   }, []);
 
   const outreachDirty = useDirty(
-    [defaultOwner, voiceProfile, complianceOptInRequired, smsQuietHoursEnabled, quietHoursStart, quietHoursEnd, quietHoursTimezone],
+    [defaultOwner, bookingEmail, voiceProfile, complianceOptInRequired, smsQuietHoursEnabled, quietHoursStart, quietHoursEnd, quietHoursTimezone],
     outreachLoaded,
     outreachVersion,
   );
@@ -274,6 +282,7 @@ function SettingsPageContent() {
     try {
       await api.put("/api/company", {
         defaultLeadOwner: defaultOwner,
+        bookingNotificationEmail: bookingEmail.trim() || null,
         voiceProfile,
         complianceOptInRequired,
         smsQuietHoursEnabled,
@@ -284,6 +293,7 @@ function SettingsPageContent() {
       invalidate(QUERY_KEYS.company);
       setOutreachVersion((v) => v + 1);
       showToast("Outreach and compliance settings saved successfully.");
+      tourDone("outreach-saved");
       return true;
     } catch (error) {
       showToast(errorMessage(error), "error");
@@ -336,18 +346,16 @@ function SettingsPageContent() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load data on mount/change
-    fetchStatus();
-    fetchMappings();
-    fetchLogs();
+    if (crmAllowed) { fetchStatus(); fetchMappings(); fetchLogs(); }
     fetchCompanySettings();
     fetchSuppressionList(1, "");
-  }, [fetchStatus, fetchMappings, fetchLogs, fetchCompanySettings, fetchSuppressionList]);
+  }, [crmAllowed, fetchStatus, fetchMappings, fetchLogs, fetchCompanySettings, fetchSuppressionList]);
 
   useEffect(() => {
     const connected = searchParams.get("connected");
     const sfError = searchParams.get("sf_error");
 
-    if (connected === "true") {
+    if (connected === "true" && crmAllowed) {
       showToast("Successfully connected to Salesforce!", "success");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- load data on mount/change
       fetchStatus();
@@ -358,13 +366,13 @@ function SettingsPageContent() {
       showToast(`Salesforce connection failed: ${decodeURIComponent(sfError)}`, "error");
       window.history.replaceState({}, "", "/sales/settings");
     }
-  }, [searchParams, fetchStatus, fetchMappings, fetchLogs]);
+  }, [crmAllowed, searchParams, fetchStatus, fetchMappings, fetchLogs]);
 
   useEffect(() => {
-    if (activeTab !== "crm") return;
+    if (activeTab !== "crm" || !crmAllowed) return;
     const interval = setInterval(fetchLogs, 30000);
     return () => clearInterval(interval);
-  }, [activeTab, fetchLogs]);
+  }, [activeTab, crmAllowed, fetchLogs]);
 
   const handleConnectSF = async () => {
     setConnecting(true);
@@ -545,7 +553,7 @@ function SettingsPageContent() {
                   tab to its own label and scroll the row when it doesn't fit. */}
               <TabsList className="flex w-full max-w-6xl items-center justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 min-h-10 h-auto dark:bg-slate-900/60">
                 <TabsTrigger value="crm" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">CRM Integrations</TabsTrigger>
-                <TabsTrigger value="outreach" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">Outreach & Compliance</TabsTrigger>
+                <TabsTrigger value="outreach" data-tour="outreach-tab" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">Outreach & Compliance</TabsTrigger>
                 <TabsTrigger value="messaging" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">Email &amp; SMS</TabsTrigger>
                 <TabsTrigger value="failed" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">Failed Sends</TabsTrigger>
                 <TabsTrigger value="privacy" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">Privacy</TabsTrigger>
@@ -562,6 +570,7 @@ function SettingsPageContent() {
               <PrivacyRequestsTab />
             </TabsContent>
             <TabsContent value="crm" className="space-y-6 focus-visible:outline-hidden">
+              {!crmAllowed ? <FeatureLocked name="CRM integrations" upgradePlan={user?.upgradePlans?.["sales.salesforce"]} billingHref="/sales/billing" /> : <>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-6">
                   <Card className="border border-border/80 shadow-xs">
@@ -919,6 +928,7 @@ function SettingsPageContent() {
                 </div>
 
               </div>
+            </>}
             </TabsContent>
 
             <TabsContent value="outreach" className="space-y-6 focus-visible:outline-hidden">
@@ -932,6 +942,19 @@ function SettingsPageContent() {
                   <CardDescription className="text-xs">Adjust throttling limits, default voice profile parameters, and consent requirements.</CardDescription>
                 </CardHeader>
                 <CardContent className="p-5 space-y-6">
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="bookingEmail" className="font-semibold text-xs">Booking notification email</Label>
+                    <Input
+                      id="bookingEmail"
+                      type="email"
+                      data-tour="booking-email"
+                      value={bookingEmail}
+                      onChange={(e) => setBookingEmail(e.target.value)}
+                      placeholder="bookings@yourcompany.com"
+                    />
+                    <p className="text-xs text-muted-foreground">Gets an email for every new sales appointment, in addition to the assigned rep.</p>
+                  </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5">
@@ -1046,6 +1069,7 @@ function SettingsPageContent() {
 
                   <div className="flex justify-end pt-4">
                     <Button
+                      data-tour="outreach-save"
                       onClick={handleSaveOutreachSettings}
                       disabled={savingOutreach}
                       className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90 border-none text-xs h-9 px-4"

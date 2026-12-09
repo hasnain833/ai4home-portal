@@ -333,12 +333,13 @@ export async function notifySalesAppointment(kind, appointment, { previousTime =
       companyName,
     );
 
+    const addresses = new Set(recipients.map(recipient => recipient.email?.trim().toLowerCase()).filter(Boolean));
+    if (kind === "BOOKED" && company?.bookingNotificationEmail) addresses.add(company.bookingNotificationEmail);
     let emailed = 0;
-    for (const recipient of recipients) {
-      if (!recipient.email) continue;
+    for (const address of addresses) {
       const result = await MessagingService.sendEmail({
         companyId,
-        to: recipient.email,
+        to: address,
         source: "sales-appointment",
         subject: `${meta.subject}: ${leadName} — ${when}`,
         html,
@@ -348,7 +349,7 @@ export async function notifySalesAppointment(kind, appointment, { previousTime =
       if (result.success) emailed++;
       else
         console.warn(
-          `[Sales Notify] ${kind} email to ${recipient.email} not delivered — ${result.error || result.reason}`,
+          `[Sales Notify] ${kind} email to ${address} not delivered — ${result.error || result.reason}`,
         );
     }
 

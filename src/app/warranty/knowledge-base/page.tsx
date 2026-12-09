@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useAuth } from "@/contexts/AuthContext";
+import { tourDone } from "@/lib/onboarding";
 import { toast } from "sonner";
 import { api, errorMessage, uploadWithProgress } from "@/lib/api";
 import { useUploadQueue } from "@/lib/use-upload-queue";
@@ -55,6 +57,8 @@ interface Document {
 }
 
 export default function KnowledgeBasePage() {
+  const { user } = useAuth();
+  const canEdit = user?.features?.["warranty.knowledgeBaseEdit"] !== false;
   const isAdmin = false; // Changed to false to allow Admin full CRUD access like staff
   const [documents, setDocuments] = useState<Document[]>([]);
   const [communities, setCommunities] = useState<Community[]>([]);
@@ -141,7 +145,8 @@ export default function KnowledgeBasePage() {
             : file.size > 10 * 1024 * 1024
               ? "Files must be smaller than 10 MB."
               : null,
-        onUploaded: (file, d) =>
+        onUploaded: (file, d) => {
+          tourDone("kb-upload");
           setDocuments((prev) => [
             {
               id: d.id,
@@ -152,13 +157,15 @@ export default function KnowledgeBasePage() {
               community: d.community,
             },
             ...prev,
-          ]),
+          ]);
+        },
       },
     );
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleDeleteDocument = async (id: string, name: string) => {
+    if (!canEdit) return;
     if (isAdmin) return;
     try {
       await api.delete(`/api/knowledge-base?id=${id}`);
@@ -239,6 +246,7 @@ export default function KnowledgeBasePage() {
                     onDragLeave={handleDrag}
                     onDragOver={handleDrag}
                     onDrop={handleDrop}
+                    data-tour="kb-upload"
                     onClick={() => {
                       fileInputRef.current?.click();
                     }}
@@ -305,7 +313,7 @@ export default function KnowledgeBasePage() {
                       <TableHead>Community</TableHead>
                       <TableHead>Size</TableHead>
                       <TableHead>Uploaded</TableHead>
-                      {!isAdmin && (
+                      {!isAdmin && canEdit && (
                         <TableHead className="text-right">Actions</TableHead>
                       )}
                     </TableRow>
@@ -360,7 +368,7 @@ export default function KnowledgeBasePage() {
                             <TableCell className="text-muted-foreground text-sm">
                               {doc.uploaded}
                             </TableCell>
-                            {!isAdmin && (
+                            {!isAdmin && canEdit && (
                               <TableCell className="text-right">
                                 <Button
                                   variant="ghost"

@@ -1,6 +1,7 @@
 import { PHONE_ERROR, toE164 } from "../services/sms.service.js";
 import prisma from "../lib/prisma.js";
 import bcrypt from "bcryptjs";
+import { PlanLimitError, planLimitResponse } from "../lib/plan-limits.js";
 import {
   SALES_PERMISSIONS,
   normalizeSalesPermissions,
@@ -67,6 +68,7 @@ export const createStaff = async (req, res) => {
       role: "STAFF",
     });
   } catch (err) {
+    if (err instanceof PlanLimitError) return res.status(403).json(planLimitResponse(err));
     if (err.status === 400) return res.status(400).json({ message: err.message });
     throw err;
   }

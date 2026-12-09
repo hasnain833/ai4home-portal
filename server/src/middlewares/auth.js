@@ -12,10 +12,17 @@ import { hasSalesPermission, SALES_PERMISSIONS } from "../lib/permissions.js";
 import { hasAnyAdminPermission, normalizeAdminPermissions } from "../lib/admin-permissions.js";
 import { withDbRetry } from "../lib/utils.js";
 import { SUSPENDED_MESSAGE } from "../lib/company-suspension.js";
-import { featureOn, resolveFeatures } from "../lib/features.js";
+import { resolveFeatures } from "../lib/features.js";
+export { requireFeature } from "../lib/features.js";
+import { featureUpgradePlans } from "../lib/plans.js";
+import { ACCESS_SELECT, accessState } from "../lib/billing.js";
 
 const TRADE_API_PREFIXES = ["/api/trade/", "/api/auth/"];
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const READ_ONLY_EXEMPT = ["/api/billing/", "/api/auth/"];
 const AUTH_USER_TTL_MS = 30_000;
+// Short, so plan, feature and trial changes reach every API process within seconds.
+const COMPANY_USER_TTL_MS = 5_000;
 const AUTH_USER_CACHE_MAX = 5_000;
 const authUserCache = new Map();
 
@@ -37,16 +44,14 @@ async function loadAuthUser(email) {
           hasSalesAccess: true,
           salesPermissions: true,
           adminPermissions: true,
-          company: { select: { salesEnabled: true, warrantyEnabled: true, features: true, suspendedAt: true, verificationStatus: true } },
+          company: { select: { ...ACCESS_SELECT, salesEnabled: true, warrantyEnabled: true, features: true, suspendedAt: true, verificationStatus: true } },
         },
       }),
     { label: "auth user lookup" },
   );
-  // A company waiting on approval is re-read each time, so the moment it is
-  // verified the portal unlocks and the API agrees.
-  if (user && (!user.company || user.company.verificationStatus === "VERIFIED")) {
+  if (user) {
     if (authUserCache.size >= AUTH_USER_CACHE_MAX) authUserCache.clear();
-    authUserCache.set(email, { user, expires: Date.now() + AUTH_USER_TTL_MS });
+    authUserCache.set(email, { user, expires: Date.now() + (user.companyId ? COMPANY_USER_TTL_MS : AUTH_USER_TTL_MS) });
   }
   return user;
 }
@@ -268,7 +273,21 @@ export async function requireAuth(req, res, next) {
         ? dbUser.salesPermissions
         : [],
       features: resolveFeatures(isSuperAdmin ? null : dbUser.company),
+      plan: dbUser.company?.plan || "trial",
+      upgradePlans: featureUpgradePlans(isSuperAdmin ? null : dbUser.company),
     };
+
+    // An ended trial makes the portal read-only (data kept) until a plan is paid.
+    // Billing and sign-in/out keep working so the builder can choose a plan.
+    if (!isSuperAdmin && !READ_METHODS.has(req.method) && !READ_ONLY_EXEMPT.some((p) => req.originalUrl.startsWith(p))) {
+      const access = accessState(dbUser.company);
+      if (access.locked) {
+        return res.status(403).json({
+          code: "TRIAL_ENDED",
+          message: "Your free trial has ended. The portal is read-only until a plan is chosen in Billing.",
+        });
+      }
+    }
 
     next();
   } catch (err) {
@@ -303,13 +322,6 @@ export function requireWorkspace(workspace) {
  * Refuses a request when the Super Admin has switched `key` off for the user's company
  * (see lib/features.js). Super Admin and Super Staff are never blocked.
  */
-export function requireFeature(key) {
-  return (req, res, next) => {
-    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
-    if (req.user.isSuperAdmin || req.user.isSuperStaff || featureOn(req.user.features, key)) return next();
-    return res.status(403).json({ code: "FEATURE_DISABLED", feature: key, message: "This feature isn't switched on for your company." });
-  };
-}
 
 export function requireCompany(req, res, next) {
   if (!req.user) {

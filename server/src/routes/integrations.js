@@ -1,5 +1,5 @@
 import express from "express";
-import { requireAuth, requireRoles } from "../middlewares/auth.js";
+import { requireAuth, requireRoles, requireFeature } from "../middlewares/auth.js";
 import {
   getIntegrations,
   testIntegration,
@@ -10,6 +10,7 @@ import {
 } from "../controllers/integrations.controller.js";
 
 const router = express.Router();
+router.use(requireAuth, requireFeature("warranty.integrations"));
 
 // GET /api/integrations
 router.get("/", requireAuth, requireRoles(["ADMIN"]), getIntegrations);

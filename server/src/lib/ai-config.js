@@ -79,8 +79,8 @@ export function recordAiUsage(companyId, cfg, usage, source = null) {
   const output = usage.output_tokens ?? usage.completion_tokens ?? 0;
   if (!input && !output) return;
 
-  // Fire and forget: AI calls must not wait on the usage ledger.
-  void recordUsage({
+  // Finish metering before returning the provider result.
+  return recordUsage({
     companyId,
     channel: "AI",
     provider: cfg?.model || DEFAULT_MODEL,

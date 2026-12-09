@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { createWithPlanLimit, checkPlanCapacity, PlanLimitError, planLimitResponse } from "../lib/plan-limits.js";
 import { deleteDocument, queryDetailed, backfillEmbeddings, getRetrievalStatus, query as kbQuery } from "../services/vector-store.service.js";
 import { assertUploadSafe, buildStorageKey, UploadRejected } from "../lib/file-security.js";
 import {
@@ -90,7 +91,7 @@ export const addSalesKBDocument = async (req, res) => {
     const urlError = validateExternalDocumentUrl(url);
     if (urlError) return res.status(400).json({ message: urlError });
 
-    const document = await prisma.salesKB.create({
+    const document = await createWithPlanLimit(req.user.companyId, "kbDocuments", (tx) => tx.salesKB.create({
       data: {
         scope: "COMPANY",
         companyId: req.user.companyId,
@@ -100,7 +101,7 @@ export const addSalesKBDocument = async (req, res) => {
         category: category || "General",
         status: "PENDING",
       },
-    });
+    }));
 
     runKbIngestion(document.id, req.user.companyId).catch((e) =>
       console.error("[Sales KB] Ingestion failed:", e?.message || e),
@@ -109,6 +110,7 @@ export const addSalesKBDocument = async (req, res) => {
     const { url: _external, ...safeDocument } = document;
     return res.status(201).json({ ...safeDocument, hasFile: true, legacyPublicUrl: true });
   } catch (error) {
+    if (error instanceof PlanLimitError) return res.status(403).json(planLimitResponse(error));
     console.error("[Sales KB Create] Error:", error);
     return res.status(500).json({ message: "Internal server error" });
   }
@@ -120,6 +122,7 @@ export const uploadSalesKBDocument = async (req, res) => {
     if (!file) return res.status(400).json({ message: "No file provided" });
 
     const companyId = req.user.companyId;
+    await checkPlanCapacity(companyId, "kbDocuments");
     const category = req.body.category || "General";
 
     const scan = await assertUploadSafe(file, "kbDocument");
@@ -135,7 +138,7 @@ export const uploadSalesKBDocument = async (req, res) => {
       isPublic: false,
     });
 
-    const document = await prisma.salesKB.create({
+    const document = await createWithPlanLimit(req.user.companyId, "kbDocuments", (tx) => tx.salesKB.create({
       data: {
         // This screen only ever writes the company tier. The platform tier is
         // managed by super-admins in the Prompt Lab.
@@ -147,6 +150,9 @@ export const uploadSalesKBDocument = async (req, res) => {
         category,
         status: "PENDING",
       },
+    })).catch(async (error) => {
+      await deleteObject(ref).catch(() => {});
+      throw error;
     });
 
     await writeAuditLog({
@@ -165,6 +171,7 @@ export const uploadSalesKBDocument = async (req, res) => {
     const { url: _stored, ...safeDocument } = document;
     return res.status(201).json({ ...safeDocument, hasFile: true, legacyPublicUrl: false });
   } catch (error) {
+    if (error instanceof PlanLimitError) return res.status(403).json(planLimitResponse(error));
     if (error instanceof UploadRejected) {
       return res.status(error.status).json({ message: error.message, code: error.code });
     }

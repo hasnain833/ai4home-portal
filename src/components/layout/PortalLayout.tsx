@@ -35,9 +35,12 @@ import {
   CalendarClock,
   Settings,
   Home,
+  CreditCard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import VerificationGate from "@/components/layout/VerificationGate";
+import OnboardingTour from "@/components/onboarding/OnboardingTour";
+import { TOUR_DONE } from "@/lib/onboarding";
 import { BrandLogo } from "@/components/BrandLogo";
 import { NotificationBell } from "@/components/warranty/NotificationBell";
 import { HelpMenu } from "@/components/layout/HelpMenu";
@@ -78,6 +81,7 @@ const warrantyNavItems: NavItem[] = [
   { name: "Integrations", href: "/warranty/integrations", icon: Plug, roles: ["admin"], feature: "warranty.integrations" },
   { name: "Knowledge Base", href: "/warranty/knowledge-base", icon: Database, roles: ["admin", "staff"], feature: "warranty.knowledgeBase" },
   { name: "Company", href: "/warranty/company", icon: Briefcase, roles: ["admin", "staff"] },
+  { name: "Billing", href: "/warranty/billing", icon: CreditCard, roles: ["admin", "staff"] },
   { name: "Reports", href: "/warranty/reports", icon: BarChart3, roles: ["admin", "staff"], feature: "warranty.reports" },
   { name: "Profile", href: "/warranty/profile", icon: User, roles: ["staff", "homeowner"] },
 ];
@@ -96,6 +100,7 @@ const salesNavItems: NavItem[] = [
   { name: "Blog Posts", href: "/sales/blog", icon: Pencil, roles: ["admin", "staff"], permission: SALES_PERMISSION.blogManage, feature: "sales.blog" },
   { name: "Knowledge Base", href: "/sales/knowledge-base", icon: Database, roles: ["admin", "staff"], permission: SALES_PERMISSION.kbManage, feature: "sales.knowledgeBase" },
   { name: "Automations", href: "/sales/automations", icon: Plug, roles: ["admin", "staff"], permission: SALES_PERMISSION.automationsManage, feature: "sales.automations" },
+  { name: "Billing", href: "/sales/billing", icon: CreditCard, roles: ["admin", "staff"] },
   { name: "Integrations", href: "/sales/settings", icon: Settings, roles: ["admin", "staff"], permission: SALES_PERMISSION.settingsManage },
 ];
 
@@ -125,6 +130,7 @@ export default function PortalLayout({
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [now] = useState(() => Date.now());
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout, updateProfile } = useAuth();
@@ -183,7 +189,10 @@ export default function PortalLayout({
       return !item.permission || hasSalesPermission(user, item.permission);
     })
     .map((item) => ({ ...item, locked: featureOff(item) }));
+  const billingHref = workspace === "warranty" ? "/warranty/billing" : "/sales/billing";
   const lockedHere = filteredNav.find((item) => item.locked && isNavActive(pathname, item.href));
+  const analyticsLocked = /\/sales\/campaigns\/[^/]+\/analytics/.test(pathname) && user?.features?.["sales.reportsLevel2"] === false;
+  const upgradeLabel = (item: NavItem) => item.feature ? user?.upgradePlans?.[item.feature] : undefined;
   const getInitials = (name: string) =>
     name.split(" ").map((n) => n[0]).join("").toUpperCase();
   const companyName = user?.companyName || "Aiforhomebuilder";
@@ -297,7 +306,7 @@ export default function PortalLayout({
             {filteredNav.map((item) => {
               const isActive = isNavActive(pathname, item.href);
               return (
-                <Link key={item.name} href={item.href}>
+                <Link key={item.name} data-menu-path={item.href} href={item.locked && upgradeLabel(item) ? billingHref : item.href} className="block rounded-md focus-visible:outline-2 focus-visible:outline-white" aria-label={item.locked && upgradeLabel(item) ? `${item.name}: Upgrade to ${upgradeLabel(item)}` : item.name}>
                   <motion.div
                     whileHover={{ x: 4 }}
                     transition={{ duration: 0.2 }}
@@ -305,10 +314,10 @@ export default function PortalLayout({
                       ? "border-l-4 border-l-secondary bg-white/5 pl-2 text-white font-semibold"
                       : "text-white/80 hover:bg-white/10 hover:text-white"
                       }`}
-                    title={sidebarExpanded ? undefined : item.name}
+                    title={item.locked && upgradeLabel(item) ? `Upgrade to ${upgradeLabel(item)}` : sidebarExpanded ? undefined : item.name}
                   >
                     <item.icon className={`h-5 w-5 shrink-0 ${item.locked ? "opacity-50" : ""}`} />
-                    {sidebarExpanded && <span className={item.locked ? "flex-1 opacity-60" : ""}>{item.name}</span>}
+                    {sidebarExpanded && <span className={item.locked ? "flex-1 opacity-60" : ""}>{item.name}{item.locked && upgradeLabel(item) && <span className="block text-[11px]">Upgrade to {upgradeLabel(item)}</span>}</span>}
                     {sidebarExpanded && item.locked && <Lock className="h-3.5 w-3.5 shrink-0 opacity-60" aria-label="Not included" />}
                   </motion.div>
                 </Link>
@@ -498,13 +507,13 @@ export default function PortalLayout({
 
                   <nav className="no-scrollbar flex-1 space-y-1 overflow-y-auto p-3">
                     {filteredNav.map((item) => (
-                      <Link key={item.name} href={item.href} onClick={closeMobileSidebar}>
+                      <Link key={item.name} data-menu-path={item.href} href={item.locked && upgradeLabel(item) ? billingHref : item.href} onClick={closeMobileSidebar} className="block rounded-md focus-visible:outline-2 focus-visible:outline-white">
                         <div className={`flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium transition-all ${isNavActive(pathname, item.href)
                           ? "bg-white/10 text-white font-semibold"
                           : "text-white/80 hover:bg-white/10 hover:text-white"
                           }`}>
                           <item.icon className={`h-5 w-5 ${item.locked ? "opacity-50" : ""}`} />
-                          <span className={item.locked ? "flex-1 opacity-60" : ""}>{item.name}</span>
+                          <span className={item.locked ? "flex-1 opacity-60" : ""}>{item.name}{item.locked && upgradeLabel(item) && <span className="block text-[11px]">Upgrade to {upgradeLabel(item)}</span>}</span>
                           {item.locked && <Lock className="h-3.5 w-3.5 opacity-60" aria-label="Not included" />}
                         </div>
                       </Link>
@@ -557,13 +566,22 @@ export default function PortalLayout({
           )}
         </AnimatePresence>
 
+        {user?.access?.locked && ["admin", "staff"].includes(user.role) && <div role="alert" className="border-b bg-muted px-5 py-3 text-sm">{user.access.reason === "credits_used" ? "Your free trial credits are used up." : "Your free trial has ended."} The portal is read-only until a plan is chosen; your data is kept. <Link className="underline" href={billingHref}>Choose a plan</Link></div>}
+        {user?.access?.inTrial && !user.access.locked && user.access.trialEndsAt && ["admin", "staff"].includes(user.role) && <div role="status" className="border-b bg-muted px-5 py-2 text-sm">Free trial: {Math.max(1, Math.ceil((Date.parse(user.access.trialEndsAt) - now) / 86_400_000))} days left. <Link className="underline" href={billingHref}>Choose a plan</Link></div>}
+        {user?.creditsExhausted && !user.access?.locked && ["admin", "staff"].includes(user.role) && <div role="status" className="border-b bg-muted px-5 py-3 text-sm">Your company has used all its credits. Email, SMS and AI replies are paused. <Link className="underline" href={billingHref}>View credits</Link></div>}
+        {workspace !== "trade" && !warrantyLocked && user?.role === "admin" && user.companyId && !user.isSuperAdmin && !user.access?.locked &&
+          (user.setupStep ?? 1) < TOUR_DONE && user.features?.["account.guidedTour"] !== false && (
+          <OnboardingTour home={WORKSPACE_HOME[workspace]} />
+        )}
         {/* Page content wrapper with padding */}
         <div className="relative flex-1">
           {/* Locked pages aren't mounted: their API calls would only get 403s. */}
           {warrantyLocked ? (
             <VerificationGate />
+          ) : analyticsLocked ? (
+            <FeatureLocked name="Campaign analytics" upgradePlan={user?.upgradePlans?.["sales.reportsLevel2"]} billingHref={billingHref} />
           ) : lockedHere ? (
-            <FeatureLocked name={lockedHere.name} />
+            <FeatureLocked name={lockedHere.name} upgradePlan={upgradeLabel(lockedHere)} billingHref={billingHref} />
           ) : (
             <div className="p-4 md:p-6">{children}</div>
           )}

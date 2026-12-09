@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +39,9 @@ const getPasswordStrength = (password: string) => {
 };
 
 function AuthContainer() {
-  const { login, verifySuperadminCode } = useAuth();
+  const { login, verifySuperadminCode, refreshUser } = useAuth();
+  const router = useRouter();
+  const verifying = useRef(false);
   const searchParams = useSearchParams();
 
   // Mode: login, signup, verify, forgot, code (Super Admin's emailed sign-in code)
@@ -120,6 +123,25 @@ function AuthContainer() {
     }
   }, [searchParams]);
 
+
+  // The signup verification email links here with a one-time token: trading it
+  // for a session confirms the email, signs the builder in and opens the dashboard.
+  useEffect(() => {
+    const tokenHash = searchParams.get("token_hash");
+    if (!tokenHash || searchParams.get("type") !== "signup" || verifying.current) return;
+    verifying.current = true;
+    void (async () => {
+      const { error: verifyError } = await createClient().auth.verifyOtp({ token_hash: tokenHash, type: "email" });
+      window.history.replaceState(null, "", "/login");
+      if (verifyError) {
+        setError("This verification link has expired or was already used. Sign in below.");
+        return;
+      }
+      setSuccess("Email verified. Opening your dashboard…");
+      await refreshUser();
+      router.replace("/");
+    })();
+  }, [searchParams, refreshUser, router]);
 
   const updatePassword = (pwd: string) => {
     setSignupPassword(pwd);
@@ -239,7 +261,7 @@ function AuthContainer() {
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-background">
       {/* Left Side: Clean, High-Contrast Minimalist Landing Experience */}
-      <div className="hidden md:flex md:w-[48%] lg:w-[55%] relative overflow-hidden bg-[#04060a] flex-col justify-between p-8 lg:p-12 text-white border-r border-white/5">
+      <div className="hidden md:flex md:w-[48%] lg:w-[55%] relative overflow-hidden bg-[#04060a] flex-col justify-between p-8 lg:p-12 [@media(max-height:960px)]:py-6 text-white border-r border-white/5">
         {/* Subtle radial-gradient glow */}
         <div className="absolute top-[30%] left-[-10%] w-100 h-100 bg-[#c59b4c]/10 rounded-full blur-[120px] pointer-events-none" />
         <div className="absolute bottom-[20%] right-[-10%] w-112.5 h-112.5 bg-emerald-500/10 rounded-full blur-[140px] pointer-events-none" />
@@ -253,12 +275,12 @@ function AuthContainer() {
         </div>
 
         {/* Core Deck - Clean & Minimalist */}
-        <div className="relative z-10 my-auto max-w-lg space-y-10">
+        <div className="relative z-10 my-auto max-w-lg space-y-10 [@media(max-height:960px)]:space-y-6">
           <div className="space-y-4">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#c59b4c]/10 border border-[#c59b4c]/20 px-3 py-0.5 text-[10px] font-bold tracking-wider text-[#c59b4c] uppercase">
               <Sparkles className="h-3 w-3" /> Homeowner & Builder Portal
             </div>
-            <h2 className="text-4xl lg:text-5xl font-bold tracking-tight leading-[1.15] text-zinc-100 font-serif">
+            <h2 className="text-4xl lg:text-5xl [@media(max-height:960px)]:lg:text-4xl font-bold tracking-tight leading-[1.15] text-zinc-100 font-serif">
               Your home system health, <span className="text-[#c59b4c]">digitally secured.</span>
             </h2>
             <p className="text-zinc-400 text-sm leading-relaxed max-w-md">
@@ -267,7 +289,7 @@ function AuthContainer() {
           </div>
 
           {/* Key Portal Features - Spacious & Clean */}
-          <div className="space-y-6 pt-2">
+          <div className="space-y-6 pt-2 [@media(max-height:960px)]:space-y-4">
             {/* Feature 1 */}
             <div className="flex gap-4 items-start">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/2 border border-white/10 text-[#c59b4c] shadow-sm">
@@ -319,7 +341,7 @@ function AuthContainer() {
       </div>
 
       {/* Right Side: Dynamic Glowing Auth Center */}
-      <div className="flex-1 flex items-center justify-center p-6 md:p-12 lg:p-16 bg-[#06080d] relative overflow-hidden">
+      <div className="flex-1 flex items-center justify-center p-6 md:p-12 lg:p-16 [@media(max-height:960px)]:md:py-6 bg-[#06080d] relative overflow-hidden">
         {/* Soft, beautiful ambient glowing radial blurs */}
         <div className="absolute top-[-10%] right-[-10%] w-125 h-125 bg-[#c59b4c]/10 rounded-full blur-[140px] pointer-events-none" />
         <div className="absolute bottom-[-10%] left-[-10%] w-125 h-125 bg-emerald-500/5 rounded-full blur-[140px] pointer-events-none" />

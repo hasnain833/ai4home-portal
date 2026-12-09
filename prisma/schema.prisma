@@ -15,6 +15,14 @@ enum Role {
   TRADE
 }
 
+enum CompanyPlan {
+  trial
+  basic
+  pro
+  premium
+  enterprise
+}
+
 enum TicketStatus {
   OPEN
   DISPATCHED
@@ -70,6 +78,25 @@ model User {
 model Company {
   id                      String                  @id @default(cuid())
   name                    String
+  creditBalanceMicros      Decimal @default(0) @db.Decimal(18,0)
+  creditPurchasedMicros    Decimal @default(0) @db.Decimal(18,0)
+  creditBudgetMicros       Decimal @default(0) @db.Decimal(18,0)
+  creditRenewedAt          DateTime?
+  stripeCustomerId         String? @unique
+  /// Stripe subscription state, refreshed from Stripe by the billing webhook.
+  stripeSubscriptionId     String? @unique
+  subscriptionStatus       String?
+  billingInterval          String?
+  currentPeriodEnd         DateTime?
+  cancelAtPeriodEnd        Boolean @default(false)
+  trialEndsAt              DateTime?
+  /// Premium one-time setup fee set by the Super Admin (cents); charged once at checkout.
+  setupFeeCents            Int?
+  setupFeePaidAt           DateTime?
+  creditLedger             CreditLedger[]
+  bookingNotificationEmail String?
+  setupStep                Int @default(1)
+  plan                    CompanyPlan             @default(trial)
   ticketCounter           Int                     @default(0)
   contractSignedAt        DateTime?
   goLiveAt                DateTime?
@@ -107,7 +134,7 @@ model Company {
   newsSources             Json?
   salesEnabled            Boolean                 @default(false)
   warrantyEnabled         Boolean                 @default(true)
-  /// Features the Super Admin switched off or on for this company ({ "sales.blog": false }); missing = on. See server/src/lib/features.js.
+  /// Explicit Super Admin overrides ({ "sales.blog": false }); missing keys use the plan defaults. See server/src/lib/features.js.
   features                Json?
   verificationStatus      String                  @default("PENDING")
   suspendedAt             DateTime?
@@ -824,7 +851,20 @@ model SchedulingConversation {
   @@index([leadId])
 }
 
+model CreditLedger {
+  id String @id @default(cuid())
+  companyId String
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  kind String
+  amountMicros Decimal @db.Decimal(18,0)
+  balanceMicros Decimal @db.Decimal(18,0)
+  reference String? @unique
+  createdAt DateTime @default(now())
+  @@index([companyId, createdAt])
+}
+
 model MessageUsage {
+  chargedMicros Int @default(0)
   id         String   @id @default(cuid())
   companyId  String?
   company    Company? @relation(fields: [companyId], references: [id])

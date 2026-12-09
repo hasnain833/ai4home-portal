@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { tourDone } from "@/lib/onboarding";
 import { fetchKey, invalidate, QUERY_KEYS } from "@/lib/use-query";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -57,7 +58,7 @@ export default function AIChatPage() {
 
   const copyToClipboard = (value = embedScriptCode) => {
     if (!companyId) return;
-    navigator.clipboard.writeText(value);
+    navigator.clipboard.writeText(value).then(() => tourDone("widget-copied"), () => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -81,6 +82,7 @@ export default function AIChatPage() {
               <Dialog>
                 <DialogTrigger asChild>
                   <Button
+                    data-tour="widget-embed"
                     className="gap-2 bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white font-medium"
                     size="sm"
                     // Unavailable until the company is known, so the snippet on

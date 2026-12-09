@@ -1,7 +1,32 @@
 import prisma from "../lib/prisma.js";
 import { PLAYBOOK_NAME, playbookSteps } from "../lib/nurture-playbook.js";
+import { resolveFeatures } from "../lib/features.js";
+import { withCompanyPlan, assertPlanCapacity, PlanLimitError } from "../lib/plan-limits.js";
 
 const AUTO_KIND = "AUTO_180";
+
+/** All automatic-nurture entry points use the same atomic company allowance. */
+export async function enrollAutomaticLead(campaign, lead) {
+  try {
+    return await withCompanyPlan(lead.companyId, async (tx, plan, company) => {
+      if (!resolveFeatures(company)["sales.nurture"]) return { skipped: "Automatic nurture is not included or is switched off." };
+      const existing = await tx.campaignEnrollment.findUnique({
+        where: { leadId_campaignId: { leadId: lead.id, campaignId: campaign.id } },
+      });
+      if (existing && ["ACTIVE", "PAUSED"].includes(existing.status)) return { skipped: "already enrolled" };
+      await assertPlanCapacity(tx, lead.companyId, plan, "nurturedLeads");
+      const enrollment = await tx.campaignEnrollment.upsert({
+        where: { leadId_campaignId: { leadId: lead.id, campaignId: campaign.id } },
+        create: { leadId: lead.id, campaignId: campaign.id, status: "ACTIVE", currentStepPosition: 1 },
+        update: { status: "ACTIVE", currentStepPosition: 1, exitedReason: null },
+      });
+      return { enrollment };
+    });
+  } catch (error) {
+    if (!(error instanceof PlanLimitError)) throw error;
+    return { skipped: error.message, code: error.code, limit: error.limit };
+  }
+}
 
 // Lead-creation triggers that start the 180-day nurture. A returning web-form
 // submitter is already a lead, and a Salesforce sync is the CRM's lead, not ours.

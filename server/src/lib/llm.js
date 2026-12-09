@@ -1,3 +1,4 @@
+import { hasCredits } from "../lib/credits.js";
 import {
   resolveAiConfig,
   recordAiUsage,
@@ -33,7 +34,7 @@ async function callAnthropic({ cfg, companyId, system, user, messages, maxTokens
     return null;
   }
   const data = await response.json();
-  recordAiUsage(companyId, cfg, data?.usage, source);
+  await recordAiUsage(companyId, cfg, data?.usage, source);
   // The first text block, not simply the first block: a reply can open with a
   // non-text block, and reading [0] alone returned null for a good answer.
   const text = data?.content?.find((b) => b.type === "text" && b.text)?.text || null;
@@ -46,6 +47,8 @@ async function callAnthropic({ cfg, companyId, system, user, messages, maxTokens
 }
 
 export async function chat({ companyId, system, user, messages, maxTokens = 700, source = null }) {
+  // Same as "no provider": callers already handle null. Customer chats send their own holding reply.
+  if (!(await hasCredits(companyId))) return null;
   const cfg = resolveAiConfig();
   if (!cfg.provider) {
     console.warn(`[LLM] No AI provider available for company=${companyId} (${cfg.reason}).`);
@@ -82,7 +85,7 @@ async function anthropicToolCall({ cfg, companyId, system, messages, tool, maxTo
     return null;
   }
   const data = await response.json();
-  recordAiUsage(companyId, cfg, data?.usage, source);
+  await recordAiUsage(companyId, cfg, data?.usage, source);
   if (data?.stop_reason === "max_tokens") {
     console.warn(
       `[LLM] Anthropic tool call "${tool.name}" hit max_tokens (${maxTokens}); arguments are truncated.`,
@@ -102,6 +105,7 @@ export async function toolCall({
   effort,
   source = null,
 }) {
+  if (!(await hasCredits(companyId))) return null;
   let cfg = resolveAiConfig();
   if (!cfg.provider) {
     console.warn(`[LLM] No AI provider available for company=${companyId} (${cfg.reason}).`);

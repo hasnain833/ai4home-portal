@@ -190,7 +190,7 @@ export const runNurtureCampaign = inngest.createFunction(
       // ponytail: one check a day; a run held for years would hit Inngest's step limit — fine for an on/off switch.
       for (let hold = 0; ; hold++) {
         const on = await step.run(`feature-check-${currentStep.position}-${hold}`, () =>
-          companyHasFeature(lead.companyId, "sales.campaigns"),
+          companyHasFeature(lead.companyId, campaign.kind === "AUTO_180" ? "sales.nurture" : "sales.campaigns"),
         );
         if (on) break;
         const until = await step.run(`feature-hold-${currentStep.position}-${hold}`, async () => {

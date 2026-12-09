@@ -1,0 +1,182 @@
+import prisma from "../lib/prisma.js";
+import { applyPayment } from "../lib/credits.js";
+import { PLANS, PLAN_PRICES, SELF_SERVE_PLANS, INTERVALS, getPlan, priceLookupKey } from "../lib/plans.js";
+import { LIVE_STATUSES, appUrl, ensureCustomer, stripe, stripeConfigured, syncSubscription } from "../lib/billing.js";
+
+export const CREDIT_PACKS = [25, 50, 100];
+
+const COMPANY_SELECT = {
+  id: true, name: true, email: true, plan: true, stripeCustomerId: true, stripeSubscriptionId: true,
+  subscriptionStatus: true, billingInterval: true, currentPeriodEnd: true, cancelAtPeriodEnd: true,
+  setupFeeCents: true, setupFeePaidAt: true,
+};
+const load = (id) => prisma.company.findUnique({ where: { id }, select: COMPANY_SELECT });
+const billingPath = (workspace) => (workspace === "warranty" ? "/warranty/billing" : "/sales/billing");
+const configured = () => stripeConfigured() && Boolean(process.env.STRIPE_WEBHOOK_SECRET);
+const NOT_CONFIGURED = { message: "Online billing is awaiting Stripe configuration." };
+
+/** The Premium setup fee still owed, in cents, or null. */
+const setupFeeOwed = (company) => (company.setupFeeCents && !company.setupFeePaidAt ? company.setupFeeCents : null);
+
+export async function getBilling(req, res) {
+  const company = await load(req.user.companyId);
+  if (!company) return res.status(404).json({ message: "Company not found." });
+  res.json({
+    plan: company.plan,
+    planName: getPlan(company.plan).name,
+    status: company.subscriptionStatus,
+    interval: company.billingInterval,
+    currentPeriodEnd: company.currentPeriodEnd,
+    cancelAtPeriodEnd: company.cancelAtPeriodEnd,
+    live: LIVE_STATUSES.has(company.subscriptionStatus),
+    hasCustomer: Boolean(company.stripeCustomerId),
+    setupFeeCents: setupFeeOwed(company),
+    configured: configured(),
+    canManage: req.user.role === "ADMIN",
+    prices: Object.entries(PLAN_PRICES).map(([id, cents]) => ({
+      id, name: PLANS[id].name, monthlyCents: cents, yearlyCents: cents * 10, selfServe: SELF_SERVE_PLANS.includes(id),
+    })),
+  });
+}
+
+export async function createCheckoutSession(req, res) {
+  const { plan, interval, workspace } = req.body || {};
+  if (!SELF_SERVE_PLANS.includes(plan) || !Object.hasOwn(INTERVALS, interval)) {
+    return res.status(400).json({ message: "Choose Basic, Pro or Premium, billed monthly or yearly." });
+  }
+  if (!configured()) return res.status(503).json(NOT_CONFIGURED);
+  const company = await load(req.user.companyId);
+  if (!company) return res.status(404).json({ message: "Company not found." });
+  if (LIVE_STATUSES.has(company.subscriptionStatus)) {
+    return res.status(409).json({ message: "You already have a subscription. Use Manage billing to change plans." });
+  }
+
+  const key = priceLookupKey(plan, interval);
+  const { data: [price] } = await stripe().prices.list({ lookup_keys: [key], active: true, limit: 1 });
+  if (!price) {
+    console.error(`[Billing] No active Stripe price with lookup key ${key}. Run server/scripts/stripe-setup.js.`);
+    return res.status(503).json({ message: "This plan isn't available for online checkout yet." });
+  }
+
+  const lineItems = [{ price: price.id, quantity: 1 }];
+  const setupFee = plan === "premium" ? setupFeeOwed(company) : null;
+  if (setupFee) {
+    // A one-time line item in subscription mode is charged once, on the first invoice.
+    lineItems.push({ quantity: 1, price_data: { currency: "usd", unit_amount: setupFee, product_data: { name: "Premium setup" } } });
+  }
+
+  const back = appUrl() + billingPath(workspace);
+  const session = await stripe().checkout.sessions.create({
+    mode: "subscription",
+    customer: await ensureCustomer(company),
+    client_reference_id: company.id,
+    line_items: lineItems,
+    subscription_data: { metadata: { companyId: company.id } },
+    metadata: { purpose: "subscription", companyId: company.id, ...(setupFee && { setupFeeCents: String(setupFee) }) },
+    allow_promotion_codes: true,
+    success_url: `${back}?checkout=success`,
+    cancel_url: `${back}?checkout=cancelled`,
+  });
+  res.json({ url: session.url });
+}
+
+export async function createPortalSession(req, res) {
+  if (!configured()) return res.status(503).json(NOT_CONFIGURED);
+  const company = await load(req.user.companyId);
+  if (!company?.stripeCustomerId) return res.status(400).json({ message: "No billing account yet. Choose a plan first." });
+  const session = await stripe().billingPortal.sessions.create({
+    customer: company.stripeCustomerId,
+    return_url: appUrl() + billingPath(req.body?.workspace),
+    // The portal configuration lists the plans builders may switch between (stripe-setup.js prints it).
+    ...(process.env.STRIPE_PORTAL_CONFIGURATION_ID && { configuration: process.env.STRIPE_PORTAL_CONFIGURATION_ID }),
+  });
+  res.json({ url: session.url });
+}
+
+export async function createCreditCheckout(req, res) {
+  const pack = req.body?.pack;
+  if (!CREDIT_PACKS.includes(pack)) return res.status(400).json({ message: "Choose a supported credit pack." });
+  if (!configured()) return res.status(503).json({ message: "Credit checkout is awaiting Stripe configuration." });
+  const company = await load(req.user.companyId);
+  if (!company) return res.status(404).json({ message: "Company not found." });
+  const back = appUrl() + billingPath(req.body?.workspace);
+  const session = await stripe().checkout.sessions.create({
+    mode: "payment",
+    customer: await ensureCustomer(company),
+    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: pack * 100, product_data: { name: "Portal credits — $" + pack } } }],
+    metadata: { purpose: "credit_pack", companyId: company.id, pack: String(pack) },
+    success_url: back,
+    cancel_url: back,
+  });
+  res.json({ url: session.url });
+}
+
+async function creditPackPaid(session) {
+  const pack = Number(session.metadata.pack);
+  if (!CREDIT_PACKS.includes(pack) || session.mode !== "payment" || session.currency !== "usd" || session.amount_total !== pack * 100) {
+    throw Object.assign(new Error("Credit pack does not match its payment."), { status: 400 });
+  }
+  const company = await prisma.company.findUnique({ where: { stripeCustomerId: session.customer }, select: { id: true } });
+  if (!company || company.id !== session.metadata.companyId) {
+    throw Object.assign(new Error("Credit pack customer does not match its company."), { status: 400 });
+  }
+  await applyPayment(company.id, "checkout:" + session.id, pack * 1_000_000, null);
+}
+
+async function subscriptionCheckoutDone(session) {
+  if (!session.subscription) return;
+  const companyId = await syncSubscription(session.subscription);
+  if (companyId && session.metadata?.setupFeeCents && session.payment_status === "paid") {
+    await prisma.company.updateMany({ where: { id: companyId, setupFeePaidAt: null }, data: { setupFeePaidAt: new Date() } });
+  }
+}
+
+/** One endpoint for every Stripe event: plan subscriptions and credit packs. */
+export async function stripeWebhook(req, res) {
+  if (!configured()) return res.status(503).json(NOT_CONFIGURED);
+  let event;
+  try {
+    event = stripe().webhooks.constructEvent(req.rawBody, req.headers["stripe-signature"], process.env.STRIPE_WEBHOOK_SECRET);
+  } catch (err) {
+    console.warn("[Billing] Rejected webhook with a bad signature:", err.message);
+    return res.status(400).json({ message: "Invalid signature" });
+  }
+
+  const obj = event.data.object;
+  try {
+    switch (event.type) {
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded":
+        if (obj.metadata?.purpose === "credit_pack" && obj.payment_status === "paid") await creditPackPaid(obj);
+        else if (obj.mode === "subscription") await subscriptionCheckoutDone(obj);
+        break;
+      case "customer.subscription.created":
+      case "customer.subscription.updated":
+      case "customer.subscription.deleted":
+      case "customer.subscription.paused":
+      case "customer.subscription.resumed":
+        await syncSubscription(obj.id);
+        break;
+      case "invoice.paid":
+      case "invoice.payment_failed": {
+        const subscriptionId = obj.subscription ?? obj.parent?.subscription_details?.subscription;
+        if (!subscriptionId) break;
+        // Sync first so the monthly grant uses the plan that was just paid for.
+        const companyId = await syncSubscription(subscriptionId);
+        if (companyId && event.type === "invoice.paid" && ["subscription_create", "subscription_cycle"].includes(obj.billing_reason)) {
+          await applyPayment(companyId, "invoice:" + obj.id, 0, new Date(obj.period_end * 1000));
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  } catch (err) {
+    if (err.status === 400) {
+      console.warn(`[Billing] ${event.type} ${event.id} refused:`, err.message);
+      return res.status(400).json({ message: err.message });
+    }
+    throw err; // 500: Stripe retries the event.
+  }
+  res.json({ received: true });
+}

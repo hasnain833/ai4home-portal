@@ -5,6 +5,23 @@ import { BUCKETS, resolveDownloadUrl, uploadObject } from "../lib/storage.js";
 import { Templates } from "../services/templates.js";
 import { hasSalesPermission } from "../lib/permissions.js";
 import { featureOn, resolveFeatures } from "../lib/features.js";
+import { PLANS, getPlan } from "../lib/plans.js";
+
+export const getCompanyPlan = async (req, res) => {
+  const company = await prisma.company.findUnique({ where: { id: req.user.companyId }, select: { plan: true } });
+  if (!company) return res.status(404).json({ message: "Company not found." });
+  const [teamSeats, warrantyDocs, salesDocs, nurturedLeads] = await Promise.all([
+    prisma.user.count({ where: { companyId: req.user.companyId, role: { in: ["ADMIN", "STAFF"] } } }),
+    prisma.warrantyKB.count({ where: { companyId: req.user.companyId, scope: "COMPANY", isActive: true } }),
+    prisma.salesKB.count({ where: { companyId: req.user.companyId, scope: "COMPANY", isDeleted: false } }),
+    prisma.campaignEnrollment.count({ where: { campaign: { companyId: req.user.companyId, kind: "AUTO_180" }, status: { in: ["ACTIVE", "PAUSED"] } } }),
+  ]);
+  return res.json({
+    plan: company.plan, name: getPlan(company.plan).name,
+    usage: { teamSeats, kbDocuments: warrantyDocs + salesDocs, nurturedLeads },
+    plans: Object.entries(PLANS).map(([id, plan]) => ({ id, name: plan.name, limits: plan.limits, initialCreditsMicros: plan.initialCreditsMicros })),
+  });
+};
 
 const AGREEMENT_VERSION = "1.0";
 const HOMEOWNER_COMPANY_SELECT = {
@@ -52,6 +69,8 @@ export const updateCompany = async (req, res) => {
     ];
 
     const COMPLIANCE_FIELDS = [
+      "bookingNotificationEmail",
+      "setupStep",
       "complianceOptInRequired",
       "smsQuietHoursEnabled",
       "quietHoursStart",
@@ -76,6 +95,8 @@ export const updateCompany = async (req, res) => {
     }
 
     const ALLOWED_FIELDS = [
+      "bookingNotificationEmail",
+      "setupStep",
       "name",
       "logo",
       "email",
@@ -96,6 +117,18 @@ export const updateCompany = async (req, res) => {
     const data = {};
     for (const key of ALLOWED_FIELDS) {
       if (req.body[key] !== undefined) data[key] = req.body[key];
+    }
+
+    if (data.bookingNotificationEmail !== undefined && data.bookingNotificationEmail !== null) {
+      const email = data.bookingNotificationEmail;
+      if (typeof email !== "string" || email.length > 254 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email.trim())) {
+        return res.status(400).json({ message: "Enter a valid booking email address." });
+      }
+      data.bookingNotificationEmail = email.trim().toLowerCase();
+    }
+    // Onboarding tour progress: 1..n = step to resume, 99 = finished or skipped (src/lib/onboarding.ts).
+    if (data.setupStep !== undefined && (!Number.isInteger(data.setupStep) || data.setupStep < 1 || data.setupStep > 99)) {
+      return res.status(400).json({ message: "Unknown setup step." });
     }
 
     const clampHour = (v, fallback) => {
@@ -158,6 +191,7 @@ export const getCompanyBranding = async (req, res) => {
       name: true,
       logo: true,
       botColor: true,
+      plan: true,
       features: true,
       warrantyEnabled: true,
       salesEnabled: true,

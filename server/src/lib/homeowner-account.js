@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { createClient } from "@supabase/supabase-js";
 import prisma from "./prisma.js";
+import { createWithPlanLimit, checkPlanCapacity } from "./plan-limits.js";
 import { MessagingService } from "../services/messaging-service.js";
 import { Templates } from "../services/templates.js";
 
@@ -30,6 +31,7 @@ export async function findSupabaseUserByEmail(supabaseAdmin, email) {
 }
 
 export async function createHomeownerAccount({ name, email, phone = null, companyId, password = null, role = "HOMEOWNER" }) {
+  if (["ADMIN", "STAFF"].includes(role)) await checkPlanCapacity(companyId, "teamSeats");
   const secret = password || randomBytes(24).toString("base64url");
   const supabaseAdmin = getSupabaseAdmin();
   const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
@@ -45,17 +47,21 @@ export async function createHomeownerAccount({ name, email, phone = null, compan
   }
 
   try {
-    return await prisma.user.create({
+    const hashedPassword = await bcrypt.hash(secret, 10);
+    const create = (db) => db.user.create({
       data: {
         name,
         email,
-        password: await bcrypt.hash(secret, 10),
+        password: hashedPassword,
         role,
         companyId,
         phone,
       },
       select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true, avatar: true },
     });
+    return await (["ADMIN", "STAFF"].includes(role)
+      ? createWithPlanLimit(companyId, "teamSeats", create)
+      : create(prisma));
   } catch (dbError) {
     // Roll back the auth account so the email is not left half-registered.
     await supabaseAdmin.auth.admin.deleteUser(authData.user.id);

@@ -1,7 +1,8 @@
 // Builder-side features the Super Admin can switch on or off per company.
-// Every feature is on by default; Company.features stores only the differences ({ "sales.blog": false }).
+// Plan entitlements are the defaults; Company.features stores explicit overrides.
 // Turning a feature off hides it and pauses its jobs; its data is kept.
 import prisma from "./prisma.js";
+import { getPlan } from "./plans.js";
 
 export const FEATURES = [
   { key: "warranty.aiAgent", workspace: "warranty", name: "Warranty AI agent", description: "The AI assistant chat and AI replies to homeowners." },
@@ -13,6 +14,7 @@ export const FEATURES = [
   { key: "warranty.scheduling", workspace: "warranty", name: "Repair scheduling", description: "Booking repair appointments with homeowners and trades." },
   { key: "warranty.reminders", workspace: "warranty", name: "Ticket reminders", description: "Automatic reminders about open tickets." },
   { key: "warranty.knowledgeBase", workspace: "warranty", name: "Warranty knowledge base", description: "Documents the warranty AI answers from." },
+  { key: "warranty.knowledgeBaseEdit", workspace: "warranty", name: "Edit warranty knowledge base", description: "Remove warranty documents; uploading is included in every plan." },
   { key: "warranty.integrations", workspace: "warranty", name: "Warranty integrations", description: "CRM/ERP connections and webhooks." },
   { key: "warranty.reports", workspace: "warranty", name: "Warranty reports", description: "Warranty reporting and exports." },
   { key: "sales.aiAgent", workspace: "sales", name: "Sales AI assistant & agent", description: "The sales AI chat and the AI sales agent that answers leads." },
@@ -21,6 +23,8 @@ export const FEATURES = [
   { key: "sales.homes", workspace: "sales", name: "Homes inventory", description: "Homes for sale." },
   { key: "sales.communities", workspace: "sales", name: "Sales communities", description: "Communities in the sales workspace." },
   { key: "sales.campaigns", workspace: "sales", name: "Email & SMS campaigns", description: "Campaigns and their analytics." },
+  { key: "sales.reportsLevel2", workspace: "sales", name: "Advanced sales reports", description: "Nurture and campaign delivery, reply and booking analytics." },
+  { key: "sales.reports", workspace: "sales", name: "Standard sales reports", description: "Company-wide sales report exports." },
   { key: "sales.nurture", workspace: "sales", name: "Automatic nurture", description: "Automatic follow-up of new leads." },
   { key: "sales.automations", workspace: "sales", name: "Automations", description: "Rules that act on new leads and events." },
   { key: "sales.calendar", workspace: "sales", name: "Content calendar", description: "The content calendar and its ideas." },
@@ -39,11 +43,13 @@ const WORKSPACE_ON = { warranty: (c) => c.warrantyEnabled !== false, sales: (c) 
 /** On/off for every feature. No company (Super Admin, platform jobs) means everything on. */
 export function resolveFeatures(company) {
   const overrides = company?.features && typeof company.features === "object" ? company.features : {};
+  const defaults = getPlan(company?.plan).features;
   return Object.fromEntries(
-    FEATURES.map((f) => {
-      if (!company) return [f.key, true];
-      const parentOn = f.workspace ? WORKSPACE_ON[f.workspace](company) : true;
-      return [f.key, parentOn && overrides[f.key] !== false];
+    Object.keys(defaults).map((key) => {
+      if (!company) return [key, true];
+      const workspace = key.split(".")[0];
+      const parentOn = WORKSPACE_ON[workspace] ? WORKSPACE_ON[workspace](company) : true;
+      return [key, parentOn && (typeof overrides[key] === "boolean" ? overrides[key] : defaults[key])];
     }),
   );
 }
@@ -56,9 +62,23 @@ export async function companyHasFeature(companyId, key) {
   if (!companyId) return true;
   const company = await prisma.company.findUnique({
     where: { id: companyId },
-    select: { features: true, warrantyEnabled: true, salesEnabled: true },
+    select: { plan: true, features: true, warrantyEnabled: true, salesEnabled: true },
   });
+  if (!company) return false;
   return featureOn(resolveFeatures(company), key);
+}
+
+/** Shared by protected API routes and the per-plan enforcement tests. */
+export function requireFeature(key) {
+  return (req, res, next) => {
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    if (req.user.isSuperAdmin || req.user.isSuperStaff || featureOn(req.user.features, key)) return next();
+    const upgradePlan = req.user.upgradePlans?.[key] || null;
+    return res.status(403).json({
+      code: "FEATURE_DISABLED", feature: key, upgradePlan,
+      message: upgradePlan ? `Upgrade to ${upgradePlan} to use this feature.` : "This feature isn't switched on for your company.",
+    });
+  };
 }
 
 /**

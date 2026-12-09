@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { companyHasFeature } from "../lib/features.js";
 import { isEncrypted } from "../lib/crypto.js";
 import { triggerAutomation } from "../lib/automation-events.js";
 import {
@@ -102,6 +103,9 @@ export const salesforceCallback = async (req, res) => {
     if (stateData.platform) return res.redirect(await finishPlatformSalesforceConnect(stateData, code));
 
     const { companyId, environment, codeVerifier } = stateData;
+    if (!(await companyHasFeature(companyId, "sales.salesforce"))) {
+      return res.redirect(`${baseUrl}/sales/settings?sf_error=Salesforce%20is%20not%20included%20or%20is%20switched%20off`);
+    }
     const { clientId, clientSecret } = appCredentials();
     const redirectUri = `${baseUrl}/api/sales/salesforce/callback`;
 

@@ -48,6 +48,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
+import { tourDone } from "@/lib/onboarding";
 
 type Status = "AVAILABLE" | "COMING_SOON" | "UNDER_CONTRACT" | "SOLD";
 
@@ -183,6 +184,7 @@ export default function SalesHomesPage() {
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importCommunity, setImportCommunity] = useState("none");
   const [importing, setImporting] = useState(false);
+  const [sfImport, setSfImport] = useState({ object: "", addressField: "", communityField: "" });
   const [importResult, setImportResult] = useState<{
     created: number;
     updated: number;
@@ -402,6 +404,23 @@ export default function SalesHomesPage() {
       const result = await api.post<NonNullable<typeof importResult>>("/api/sales/homes/import", body);
       setImportResult(result);
       toast.success(`Imported: ${result.created} added, ${result.updated} updated`);
+      tourDone("homes-imported");
+      await load();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const runSalesforceImport = async () => {
+    setImporting(true);
+    setImportResult(null);
+    try {
+      const result = await api.post<NonNullable<typeof importResult>>("/api/sales/homes/import-salesforce", sfImport);
+      setImportResult(result);
+      toast.success(`Imported from Salesforce: ${result.created} added, ${result.updated} updated`);
+      tourDone("homes-imported");
       await load();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -435,6 +454,7 @@ export default function SalesHomesPage() {
                     variant="outline"
                     size="sm"
                     className="gap-2 h-9"
+                    data-tour="homes-import"
                     onClick={() => {
                       setImportFile(null);
                       setImportResult(null);
@@ -528,6 +548,7 @@ export default function SalesHomesPage() {
                           <Button
                             size="sm"
                             variant="outline"
+                            data-tour="homes-import"
                             onClick={() => {
                               setImportFile(null);
                               setImportResult(null);
@@ -871,6 +892,24 @@ export default function SalesHomesPage() {
                   </SelectContent>
                 </Select>
               </div>
+
+              {user?.role === "admin" && user.features?.["sales.salesforce"] !== false && (
+                <div className="space-y-2 border-t pt-4">
+                  <Label className="text-xs font-semibold">Or import from Salesforce</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Enter the API names of the object that holds your inventory and its address and community text fields.
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <Input aria-label="Object API name" placeholder="Object, e.g. Lot__c" value={sfImport.object} onChange={(e) => setSfImport({ ...sfImport, object: e.target.value.trim() })} />
+                    <Input aria-label="Address field API name" placeholder="Address field" value={sfImport.addressField} onChange={(e) => setSfImport({ ...sfImport, addressField: e.target.value.trim() })} />
+                    <Input aria-label="Community field API name" placeholder="Community field" value={sfImport.communityField} onChange={(e) => setSfImport({ ...sfImport, communityField: e.target.value.trim() })} />
+                  </div>
+                  <Button variant="outline" size="sm" className="gap-2" onClick={runSalesforceImport} disabled={importing || !sfImport.object || !sfImport.addressField || !sfImport.communityField}>
+                    {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
+                    Import from Salesforce
+                  </Button>
+                </div>
+              )}
 
               {importResult && (
                 <div className="rounded-lg border bg-muted/40 p-3 text-xs space-y-1">

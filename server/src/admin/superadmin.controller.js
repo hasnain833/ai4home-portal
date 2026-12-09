@@ -4,6 +4,9 @@ import { resolveDownloadUrl } from "../lib/storage.js";
 import { Templates } from "../services/templates.js";
 import { writeAuditLog } from "../lib/audit.js";
 import { forgetCompanySuspension } from "../lib/company-suspension.js";
+import { PLANS, getPlan } from "../lib/plans.js";
+import { applyPayment } from "../lib/credits.js";
+import { LIVE_STATUSES } from "../lib/billing.js";
 import { FEATURES, cleanFeatureOverrides, resolveFeatures } from "../lib/features.js";
 import { SMS_STATUS, forgetCompanySender, toE164 } from "../services/sms.service.js";
 export const getCompanies = async (req, res) => {
@@ -181,11 +184,58 @@ export const updateCompanyWorkspaces = async (req, res) => {
 
 const featureState = (company) => ({
   catalog: FEATURES,
+  plan: company.plan,
+  plans: Object.entries(PLANS).map(([id, plan]) => ({ id, name: plan.name, limits: plan.limits })),
+  defaults: getPlan(company.plan).features,
   overrides: cleanFeatureOverrides(company.features),
   resolved: resolveFeatures(company),
   workspaces: { warranty: company.warrantyEnabled !== false, sales: company.salesEnabled !== false },
+  setupFee: { cents: company.setupFeeCents, paidAt: company.setupFeePaidAt },
 });
-const FEATURE_SELECT = { id: true, features: true, warrantyEnabled: true, salesEnabled: true };
+const FEATURE_SELECT = { id: true, plan: true, features: true, warrantyEnabled: true, salesEnabled: true, setupFeeCents: true, setupFeePaidAt: true };
+
+/** Premium setup fee in whole dollars ($500–$1,500), or null for none. Charged once at Premium checkout. */
+export const updateCompanySetupFee = async (req, res) => {
+  const dollars = req.body?.dollars;
+  if (dollars !== null && !(Number.isInteger(dollars) && dollars >= 500 && dollars <= 1500)) {
+    return res.status(400).json({ message: "Enter a setup fee from $500 to $1,500, or clear it." });
+  }
+  const { companyId } = req.params;
+  const before = await prisma.company.findUnique({ where: { id: companyId }, select: FEATURE_SELECT });
+  if (!before) return res.status(404).json({ message: "Company not found." });
+  if (before.setupFeePaidAt) return res.status(409).json({ message: "This company has already paid its setup fee." });
+  const company = await prisma.company.update({
+    where: { id: companyId }, data: { setupFeeCents: dollars === null ? null : dollars * 100 }, select: FEATURE_SELECT,
+  });
+  await writeAuditLog({
+    req, action: "company.setup_fee_updated", companyId, targetType: "Company", targetId: companyId,
+    metadata: { before: before.setupFeeCents, after: company.setupFeeCents },
+  });
+  return res.json(featureState(company));
+};
+
+export const updateCompanyPlan = async (req, res) => {
+  const plan = req.body?.plan;
+  if (typeof plan !== "string" || !Object.hasOwn(PLANS, plan)) {
+    return res.status(400).json({ message: "Choose a valid company plan." });
+  }
+  const { companyId } = req.params;
+  const before = await prisma.company.findUnique({ where: { id: companyId }, select: { ...FEATURE_SELECT, subscriptionStatus: true } });
+  if (!before) return res.status(404).json({ message: "Company not found." });
+  await prisma.company.update({ where: { id: companyId }, data: { plan } });
+  // Without a live Stripe subscription nothing else grants credits: start the plan's month now.
+  // The daily billing job renews it each month after.
+  if (plan !== before.plan && !LIVE_STATUSES.has(before.subscriptionStatus) && getPlan(plan).limits.monthlyCreditsMicros) {
+    const now = new Date();
+    await applyPayment(companyId, `plan:${companyId}:${now.toISOString()}`, 0, now);
+  }
+  const company = await prisma.company.findUnique({ where: { id: companyId }, select: FEATURE_SELECT });
+  await writeAuditLog({
+    req, action: "company.plan_updated", companyId, targetType: "Company", targetId: companyId,
+    metadata: { before: before.plan, after: plan },
+  });
+  return res.json(featureState(company));
+};
 
 export const getCompanyFeatures = async (req, res) => {
   const company = await prisma.company.findUnique({ where: { id: req.params.companyId }, select: FEATURE_SELECT });
@@ -193,13 +243,13 @@ export const getCompanyFeatures = async (req, res) => {
   return res.json(featureState(company));
 };
 
-/** Saves the switches the Super Admin changed. `overrides` replaces the stored set; {} resets to defaults (all on). */
+/** Replaces explicit overrides; {} returns to plan defaults. */
 export const updateCompanyFeatures = async (req, res) => {
   const { companyId } = req.params;
   const before = await prisma.company.findUnique({ where: { id: companyId }, select: FEATURE_SELECT });
   if (!before) return res.status(404).json({ message: "Company not found." });
-  // Only switches turned off need storing; "on" is the default.
-  const overrides = Object.fromEntries(Object.entries(cleanFeatureOverrides(req.body?.overrides)).filter(([, on]) => on === false));
+  // Keep explicit true and false overrides above the plan defaults.
+  const overrides = cleanFeatureOverrides(req.body?.overrides);
   const company = await prisma.company.update({
     where: { id: companyId },
     data: { features: Object.keys(overrides).length ? overrides : null },

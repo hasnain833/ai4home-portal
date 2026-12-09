@@ -8,7 +8,7 @@ import { deadLetterJob } from "../../lib/dead-letter.js";
 import { renderMergeFields, leadMergeVars, escapeHtml } from "../../lib/utils.js";
 import { Templates } from "../../services/templates.js";
 import { DEFAULT_LEAD_STATUSES, LEAD_STATUS } from "../../lib/lead-statuses.js";
-import { ensureAutoCampaign, isNewLeadEvent } from "../../services/auto-nurture.service.js";
+import { ensureAutoCampaign, isNewLeadEvent, enrollAutomaticLead } from "../../services/auto-nurture.service.js";
 import { companyHasFeature } from "../../lib/features.js";
 
 
@@ -102,11 +102,19 @@ export async function executeAction(action, lead, ctx = {}) {
       if (existing && (existing.status === "ACTIVE" || existing.status === "PAUSED")) {
         return { type, skipped: "already enrolled" };
       }
-      const enrollment = await prisma.campaignEnrollment.upsert({
-        where: { leadId_campaignId: { leadId: lead.id, campaignId } },
-        create: { leadId: lead.id, campaignId, status: "ACTIVE", currentStepPosition: 1 },
-        update: { status: "ACTIVE", currentStepPosition: 1, exitedReason: null },
-      });
+      let enrollment;
+      if (campaign.kind === "AUTO_180") {
+        const result = await enrollAutomaticLead(campaign, lead);
+        if (result.skipped) return { type, ...result };
+        enrollment = result.enrollment;
+      } else {
+        if (!(await companyHasFeature(lead.companyId, "sales.campaigns"))) return { type, skipped: "Campaigns are not included or are switched off." };
+        enrollment = await prisma.campaignEnrollment.upsert({
+          where: { leadId_campaignId: { leadId: lead.id, campaignId } },
+          create: { leadId: lead.id, campaignId, status: "ACTIVE", currentStepPosition: 1 },
+          update: { status: "ACTIVE", currentStepPosition: 1, exitedReason: null },
+        });
+      }
       if (lead.status === LEAD_STATUS.NEW) {
         await prisma.lead.update({
           where: { id: lead.id },

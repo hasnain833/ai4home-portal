@@ -1,3 +1,4 @@
+import { meterUsage } from "./credits.js";
 import prisma from "./prisma.js";
 
 export const PRICING_SETTING_KEY = "messaging.pricing";
@@ -97,8 +98,7 @@ export async function recordUsage({
       cost = rate * units;
     }
 
-    await prisma.messageUsage.create({
-      data: {
+    await meterUsage({
         companyId: companyId || null,
         channel,
         provider,
@@ -114,7 +114,6 @@ export async function recordUsage({
           providerMessageId: track.providerMessageId || null,
           fromNumber: track.fromNumber || null,
         }),
-      },
     });
   } catch (error) {
     console.error(`[Usage] Failed to record ${channel} usage:`, error.message);

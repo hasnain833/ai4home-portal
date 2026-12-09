@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { createWithPlanLimit, checkPlanCapacity, PlanLimitError, planLimitResponse } from "../lib/plan-limits.js";
 import { createClient } from "@supabase/supabase-js";
 import { inngest } from "../lib/inngest.js";
 import { formatFileSize } from "../lib/utils.js";
@@ -33,6 +34,7 @@ export const uploadKnowledgeBaseDoc = async (req, res) => {
     }
 
     const companyId = session.companyId;
+    await checkPlanCapacity(companyId, "kbDocuments");
 
     // 1. Initialize Supabase Admin Client
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -101,7 +103,7 @@ export const uploadKnowledgeBaseDoc = async (req, res) => {
         ? req.body.category.trim()
         : "General";
 
-    const doc = await prisma.warrantyKB.create({
+    const doc = await createWithPlanLimit(req.user.companyId, "kbDocuments", (tx) => tx.warrantyKB.create({
       data: {
         name: originalName,
         size,
@@ -112,6 +114,9 @@ export const uploadKnowledgeBaseDoc = async (req, res) => {
         category,
         status: "PENDING",
       },
+    })).catch(async (error) => {
+      await supabase.storage.from(bucketName).remove([fileName]).catch(() => {});
+      throw error;
     });
 
     try {
@@ -135,6 +140,7 @@ export const uploadKnowledgeBaseDoc = async (req, res) => {
 
     return res.json(doc);
   } catch (error) {
+    if (error instanceof PlanLimitError) return res.status(403).json(planLimitResponse(error));
     console.error("Error creating knowledge-base doc:", error);
     return res.status(500).json({ message: "Error creating document" });
   }

@@ -25,6 +25,7 @@ import {
 import { motion } from "framer-motion";
 import { fetchKey, invalidate, QUERY_KEYS } from "@/lib/use-query";
 import { api, errorMessage } from "@/lib/api";
+import { tourDone } from "@/lib/onboarding";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { SignInEmailField } from "@/components/auth/SignInEmailField";
 
@@ -150,6 +151,7 @@ export default function CompanyPage() {
       invalidate(QUERY_KEYS.company);
       setSaved((s) => s && { ...s, name: company.name, email: company.email, phone: company.phone, address: company.address });
       showToast("success", "Company information saved successfully");
+      tourDone("company-info");
       return true;
     } catch (error) {
       showToast("error", errorMessage(error));
@@ -205,6 +207,7 @@ export default function CompanyPage() {
       const data = await api.post<{ url: string }>("/api/company/logo", formData);
       setCompany({ ...company, logo: data.url });
       showToast("success", "Logo uploaded successfully");
+      tourDone("company-logo");
     } catch (error) {
       showToast("error", errorMessage(error));
     } finally {
@@ -251,6 +254,7 @@ export default function CompanyPage() {
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
                       className="relative group cursor-pointer"
+                      data-tour="company-logo"
                       onClick={() => document.getElementById("logo-upload")?.click()}
                     >
                       <Avatar className={`h-24 w-24 ring-2 ring-primary/20 transition-all group-hover:ring-primary/40 ${uploadingLogo ? "opacity-50" : ""}`}>
@@ -349,6 +353,8 @@ export default function CompanyPage() {
                         <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
                           className="pl-9"
+                          data-tour="company-phone"
+                          aria-label="Phone"
                           value={company.phone}
                           onChange={(e) => {
                             const sanitized = e.target.value.replace(/[^0-9+\-()\s]/g, "");
@@ -391,6 +397,7 @@ export default function CompanyPage() {
                     whileHover="hover"
                   >
                     <Button
+                      data-tour="company-save"
                       onClick={handleSaveInfo}
                       disabled={savingInfo}
                       className="w-full gap-2"

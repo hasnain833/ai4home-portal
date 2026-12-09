@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireAuth, requirePermission } from "../middlewares/auth.js";
+import { requireAuth, requirePermission, requireFeature } from "../middlewares/auth.js";
 import {
   getCampaigns,
   getCampaignDetail,
@@ -25,11 +25,11 @@ const canManage = requirePermission("campaigns.manage");
 
 router.get("/", requireAuth, getCampaigns);
 // The built-in 180-day workflow; registered before "/:id" so "auto" is not an id.
-router.get("/auto", requireAuth, getAutoNurture);
-router.put("/auto", requireAuth, canManage, setAutoNurtureActive);
-router.patch("/auto/steps/:stepId", requireAuth, canManage, updateAutoNurtureStep);
+router.get("/auto", requireAuth, requireFeature("sales.nurture"), getAutoNurture);
+router.put("/auto", requireAuth, requireFeature("sales.nurture"), canManage, setAutoNurtureActive);
+router.patch("/auto/steps/:stepId", requireAuth, requireFeature("sales.nurture"), canManage, updateAutoNurtureStep);
 router.get("/:id", requireAuth, getCampaignDetail);
-router.get("/:id/analytics", requireAuth, getCampaignAnalytics);
+router.get("/:id/analytics", requireAuth, requireFeature("sales.reportsLevel2"), getCampaignAnalytics);
 
 router.post("/generate-copy", requireAuth, canManage, generateCampaignCopy);
 router.post("/from-news", requireAuth, canManage, createCampaignFromNews);

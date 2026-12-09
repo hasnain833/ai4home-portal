@@ -89,3 +89,15 @@ Done 2026-11-09: conversation lock (marketing texts wait while another sender te
 - [ ] B2B: can you send 3–5 case studies or articles about AI4Home for the agent's knowledge base?
 - [x] Super Staff: what can they do? Built as a tick-box list per person (default; confirm with the client)
 - [ ] Super Staff: which actions stay Super Admin-only regardless (e.g. suspending companies, Prompt Lab "Set Live", messaging pricing)?
+
+## Salesforce app: other orgs can't connect (research Dec 4, 2026)
+Our app (`SALESFORCE_CLIENT_ID/SECRET`) is an External Client App set to **Local**, so only our own org can sign in. Any other org gets "Cross-org OAuth flows are not supported". Builders and the Super Admin share these keys.
+- [ ] Confirm the setting in our org: Setup → External Client App Manager → our app → Distribution State
+- [ ] Option A: switch it to **Packaged**, add it to a Salesforce package, check what each builder must install
+- [ ] Option B: check whether our org can still create a classic **Connected App** (any org can sign in)
+- [ ] Decide how Steven's own app (AI4Home org) and the builders' app live side by side: optional `PLATFORM_SALESFORCE_CLIENT_ID/SECRET` for the Super Admin connection, `SALESFORCE_CLIENT_ID/SECRET` stays for builders
+- [ ] Before swapping keys on production: check which builders are connected to Salesforce (they would have to reconnect)
+- [ ] Test a connection from a second Salesforce org (Developer Edition) end to end
+
+## SaaS plans
+See `saas-todo.md` (plans, credits, Stripe, wizard).

@@ -3,6 +3,7 @@ import { requireAuth, requireCompany, requireRoles } from "../middlewares/auth.j
 import multer from "multer";
 import {
   getCompany,
+  getCompanyPlan,
   updateCompany,
   getCompanyBranding,
   uploadCompanyLogo,
@@ -20,6 +21,7 @@ const upload = multer({
 const uploadFile = handleUploadErrors(upload.single("file"));
 
 router.get("/", requireAuth, getCompany);
+router.get("/plan", requireAuth, requireCompany, requireRoles(["ADMIN", "STAFF"]), getCompanyPlan);
 router.put("/", requireAuth, requireCompany, requireRoles(["ADMIN", "STAFF"]), updateCompany);
 
 router.get("/branding", getCompanyBranding);

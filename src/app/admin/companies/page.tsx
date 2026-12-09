@@ -393,6 +393,7 @@ export default function AdminCompaniesPage() {
 
                 <Section title="Features">
                   <CompanyFeatures
+                    key={managing.id}
                     companyId={managing.id}
                     canManage={canManage}
                     workspacesKey={`${managing.warrantyEnabled}-${managing.salesEnabled}`}

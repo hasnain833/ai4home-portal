@@ -1,6 +1,6 @@
 import express from "express";
 import multer from "multer";
-import { requirePermission } from "../middlewares/auth.js";
+import { requirePermission, requireFeature, requireRoles } from "../middlewares/auth.js";
 import { handleUploadErrors } from "../middlewares/upload.js";
 import {
   listHomes,
@@ -8,6 +8,7 @@ import {
   updateHome,
   deleteHome,
   importHomes,
+  importSalesforceHomes,
   uploadPhotos,
   deletePhoto,
   makeCover,
@@ -24,6 +25,7 @@ router.post("/", canManage, createHome);
 router.post("/import", canManage, importFile, importHomes);
 router.patch("/:id", canManage, updateHome);
 router.delete("/:id", canManage, deleteHome);
+router.post("/import-salesforce", requireRoles(["ADMIN"]), requireFeature("sales.salesforce"), requireFeature("sales.communities"), canManage, importSalesforceHomes);
 router.post("/:id/photos", canManage, photoFiles, uploadPhotos);
 router.post("/:id/photos/:photoId/cover", canManage, makeCover);
 router.delete("/:id/photos/:photoId", canManage, deletePhoto);

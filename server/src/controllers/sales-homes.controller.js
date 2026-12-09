@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { getAuthenticatedClient } from "../services/salesforce-service.js";
 import { parseCsv } from "../lib/kb-chunking.js";
 import { readSheets, isSpreadsheetFile } from "../lib/spreadsheet.js";
 import { assertUploadSafe, buildStorageKey, UploadRejected } from "../lib/file-security.js";
@@ -307,24 +308,63 @@ export const importHomes = async (req, res) => {
     await assertUploadSafe(file, "kbDocument");
 
     const table = readTable(file).filter((r) => r.some((c) => String(c || "").trim()));
-    if (table.length < 2) return res.status(400).json({ message: "The file has no rows under its header" });
-    if (table.length - 1 > MAX_IMPORT_ROWS) {
-      return res.status(400).json({ message: `Import up to ${MAX_IMPORT_ROWS} homes at a time` });
-    }
+    return await importHomeTable(companyId, table, req.body?.communityId, res);
+  } catch (error) {
+    return sendError(res, error, "Failed to import homes");
+  }
+};
 
-    const headers = table[0].map((h) => COLUMN_ALIASES[squash(h)] || null);
-    if (!headers.includes("address")) {
-      return res.status(400).json({ message: "The file needs an Address column" });
+export async function importSalesforceHomes(req, res) {
+  const { object, addressField, communityField } = req.body || {};
+  const fields = [addressField, communityField];
+  const identifier = /^[A-Za-z][A-Za-z0-9_]{0,79}$/;
+  if (![object, ...fields].every(name => typeof name === "string" && identifier.test(name)) || addressField === communityField) {
+    return res.status(400).json({ message: "Enter an object API name and two distinct text field API names." });
+  }
+  try {
+    const auth = await getAuthenticatedClient(req.user.companyId);
+    if (!auth) return res.status(400).json({ message: "Connect Salesforce in Integrations first." });
+    const query = `SELECT ${fields.join(", ")} FROM ${object} WHERE ${addressField} != null AND ${communityField} != null LIMIT ${MAX_IMPORT_ROWS + 1}`;
+    let page = await auth.client.query(query);
+    if (page.totalSize > MAX_IMPORT_ROWS) return res.status(400).json({ message: "Use CSV batches for inventories over 2,000 homes." });
+    const table = [["Address", "Community"]];
+    while (true) {
+      for (const record of page.records) {
+        if (!fields.every(field => typeof record[field] === "string")) return res.status(400).json({ message: "Select text fields for the address and community name." });
+        table.push(fields.map(field => record[field]));
+      }
+      if (!page.nextRecordsUrl) break;
+      page = await auth.client.queryMore(page.nextRecordsUrl);
     }
+    return await importHomeTable(req.user.companyId, table, null, res);
+  } catch (error) {
+    return sendError(res, error, "Could not import Salesforce homes. Check the connection and field API names.");
+  }
+}
 
-    const defaultCommunity = await assertCommunity(companyId, req.body?.communityId);
-    if (!headers.includes("community") && !defaultCommunity) {
-      return res.status(400).json({
-        message: "The file has no Community column — choose a community to import into",
-      });
-    }
+async function importHomeTable(companyId, table, communityId, res) {
+  if (table.length < 2) return res.status(400).json({ message: "No inventory rows found." });
+  if (table.length - 1 > MAX_IMPORT_ROWS) {
+    return res.status(400).json({ message: `Import up to ${MAX_IMPORT_ROWS} homes at a time` });
+  }
 
-    const communities = await prisma.community.findMany({
+  const headers = table[0].map((h) => COLUMN_ALIASES[squash(h)] || null);
+  const communitiesOnly = !headers.includes("address") && headers.includes("community");
+  if (!headers.includes("address") && !communitiesOnly) {
+    return res.status(400).json({ message: "Include an Address column for homes or a Community column for communities." });
+  }
+
+  const defaultCommunity = await assertCommunity(companyId, communityId);
+  if (!headers.includes("community") && !defaultCommunity) {
+    return res.status(400).json({
+      message: "The file has no Community column — choose a community to import into",
+    });
+  }
+
+  const result = await prisma.$transaction(async tx => {
+    // Serialise imports per company without holding the Company row that credits and plan limits lock.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`homes-import:${companyId}`}))`;
+    const communities = await tx.community.findMany({
       where: { companyId },
       select: { id: true, name: true, _count: { select: COUNTED_HOMES } },
     });
@@ -339,7 +379,7 @@ export const importHomes = async (req, res) => {
       if (!clean) return defaultCommunity?.id || null;
       const hit = byName.get(clean.toLowerCase());
       if (hit) return hit;
-      const created = await prisma.community.create({ data: { companyId, name: clean }, select: { id: true } });
+      const created = await tx.community.create({ data: { companyId, name: clean }, select: { id: true } });
       byName.set(clean.toLowerCase(), created.id);
       roomLeft.set(created.id, MAX_HOMES_PER_COMMUNITY);
       communitiesCreated++;
@@ -356,6 +396,10 @@ export const importHomes = async (req, res) => {
         if (field && raw[field] === undefined) raw[field] = table[i][col];
       });
 
+      if (communitiesOnly) {
+        if (!await communityIdFor(raw.community)) rowErrors.push({ row: i + 1, message: "Community name is required" });
+        continue;
+      }
       const { data, errors } = readHomeFields({ ...raw, status: raw.status || "AVAILABLE" });
       const communityId = await communityIdFor(raw.community);
       if (!communityId) errors.push("No community");
@@ -364,7 +408,7 @@ export const importHomes = async (req, res) => {
         continue;
       }
 
-      const match = await prisma.salesHome.findFirst({
+      const match = await tx.salesHome.findFirst({
         where: {
           companyId,
           communityId,
@@ -374,6 +418,7 @@ export const importHomes = async (req, res) => {
         select: { id: true, status: true },
       });
 
+      if (match && !raw.status) data.status = match.status;
       if (data.status !== "SOLD" && (!match || match.status === "SOLD")) {
         if ((roomLeft.get(communityId) ?? 0) <= 0) {
           rowErrors.push({ row: i + 1, message: FULL_MESSAGE });
@@ -384,23 +429,16 @@ export const importHomes = async (req, res) => {
 
       if (match) {
         const changes = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== null));
-        await prisma.salesHome.update({ where: { id: match.id }, data: changes });
+        await tx.salesHome.update({ where: { id: match.id }, data: changes });
         updated++;
       } else {
-        await prisma.salesHome.create({ data: { ...data, companyId, communityId } });
+        await tx.salesHome.create({ data: { ...data, companyId, communityId } });
         created++;
       }
     }
 
-    invalidateSalesSuggestions(companyId);
-    return res.json({
-      created,
-      updated,
-      skipped: rowErrors.length,
-      communitiesCreated,
-      errors: rowErrors.slice(0, 50),
-    });
-  } catch (error) {
-    return sendError(res, error, "Failed to import homes");
-  }
-};
+    return { created, updated, skipped: rowErrors.length, communitiesCreated, errors: rowErrors.slice(0, 50) };
+  }, { timeout: 120_000 });
+  invalidateSalesSuggestions(companyId);
+  return res.json(result);
+}

@@ -173,7 +173,7 @@ export default function SalesDashboardPage() {
   const [syncing, setSyncing] = useState(false);
   const [period, setPeriod] = useState<"7d" | "30d" | "90d">("30d");
   const { data: perf } = useQuery<AgentPerformance>(
-    isHomeowner ? null : `/api/sales/dashboard/agent-performance?period=${period}`,
+    isHomeowner || user?.features?.["sales.reportsLevel2"] === false ? null : `/api/sales/dashboard/agent-performance?period=${period}`,
   );
 
   async function fetchData() {
@@ -311,7 +311,7 @@ export default function SalesDashboardPage() {
                   </button>
                 ))}
               </div>
-              {!isHomeowner && (<Button
+              {!isHomeowner && user?.features?.["sales.salesforce"] !== false && (<Button
                 variant="outline"
                 size="sm"
                 onClick={handleSync}
@@ -323,7 +323,7 @@ export default function SalesDashboardPage() {
                 {syncing ? "Syncing CRM..." : "Sync Salesforce"}
               </Button>)}
               {/* SW-DSH-002: every reporting view is exportable, not just leads. */}
-              {!isHomeowner && (<DropdownMenu>
+              {!isHomeowner && user?.features?.["sales.reports"] !== false && (<DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="outline"

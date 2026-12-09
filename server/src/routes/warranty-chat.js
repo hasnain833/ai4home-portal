@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import prisma from "../lib/prisma.js";
+import { canSpend } from "../lib/billing.js";
 import { handleUploadErrors } from "../middlewares/upload.js";
 import { UploadRejected } from "../lib/file-security.js";
 import {
@@ -115,6 +116,7 @@ async function postMessage(req, res) {
       });
     }
 
+    if (!canSpend(company)) return res.json({ conversationId: convo.id, reply: "Thanks for your message. We'll get back to you.", phase: convo.phase, options: [] });
     const result = await processWarrantyTurn({ company, convo, newMsg: message, photoStepDone });
 
     return res.json({

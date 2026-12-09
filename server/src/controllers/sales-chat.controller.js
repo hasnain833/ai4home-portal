@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { canSpend } from "../lib/billing.js";
 import { isLeadPhoneError } from "../lib/lead-phone.js";
 import { runClaudeTurn } from "../inngest/functions/appointment.js";
 import { queryDetailed as kbQueryDetailed } from "../services/vector-store.service.js";
@@ -99,6 +100,8 @@ export const postMessage = async (req, res) => {
     const companyId = req.user.companyId;
     const company = await prisma.company.findUnique({ where: { id: companyId } });
     if (!company) return res.status(404).json({ message: "Company not found" });
+
+    if (!canSpend(company)) return res.json({ reply: "Thanks for your message. We'll get back to you.", action: "reply", slots: [], homes: [], pendingBooking: null });
 
     // Only a homeowner is chatting as themselves; for staff the buyer is unknown
     // until they fill in the booking form.
