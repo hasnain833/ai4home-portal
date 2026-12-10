@@ -38,6 +38,7 @@ import ticketsRouter from "./routes/tickets.js";
 import propertiesRouter from "./routes/properties.js";
 import creditsRouter from "./routes/credits.js";
 import billingRouter from "./routes/billing.js";
+import { publicPlans } from "./controllers/billing.controller.js";
 import { yearlyMonthlyCredits } from "./inngest/functions/billing.js";
 import companyRouter from "./routes/company.js";
 import knowledgeBaseRouter from "./routes/knowledge-base.js";
@@ -170,6 +171,7 @@ app.use(
   scopeNotifications("SALES"),
   notificationsRouter,
 );
+app.get("/api/public/plans", publicPlans);
 app.use("/api/public/blog", publicBlogRouter);
 app.use("/api/public/lead-form", leadFormRouter);
 app.use("/api/public/sales-agent", salesAgentRouter);

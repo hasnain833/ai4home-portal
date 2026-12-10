@@ -269,6 +269,7 @@ export default function LeadsPage() {
   const [csvMapping, setCsvMapping] = useState<Record<string, string>>({});
   const [mergeStrategy, setMergeStrategy] = useState<"skip" | "update" | "create">("update");
   const [consentAttested, setConsentAttested] = useState(false);
+  const [olderLeads, setOlderLeads] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importResults, setImportResults] = useState<ImportResults | null>(null);
   const [importJobStatus, setImportJobStatus] = useState<ImportJob | null>(null);
@@ -554,6 +555,7 @@ export default function LeadsPage() {
         ...csvImportBody(),
         mergeStrategy,
         attested: consentAttested,
+        olderLeads,
       });
       setImportResults(data);
       setImportJobStatus({
@@ -583,6 +585,7 @@ export default function LeadsPage() {
     setCsvRows([]);
     setCsvMapping({});
     setConsentAttested(false);
+    setOlderLeads(false);
     setImportResults(null);
     setImportJobStatus(null);
     setValidation(null);
@@ -1364,6 +1367,21 @@ export default function LeadsPage() {
                       </SelectContent>
                     </Select>
                   </div>
+                  {user?.features?.["sales.nurture"] !== false && user?.features?.["sales.nurtureReactivation"] !== false && (
+                    <div className="flex items-start gap-2 pt-3 border-t">
+                      <input
+                        type="checkbox"
+                        id="csvOlderLeads"
+                        checked={olderLeads}
+                        onChange={(e) => setOlderLeads(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded"
+                      />
+                      <label htmlFor="csvOlderLeads" className="text-xs cursor-pointer">
+                        <span className="font-semibold">These are older leads from another CRM</span>
+                        <span className="block text-muted-foreground">New leads skip ahead to the nurture&apos;s reactivation phase (days 91–180) instead of the welcome messages.</span>
+                      </label>
+                    </div>
+                  )}
                 </div>
 
                 <DialogFooter>

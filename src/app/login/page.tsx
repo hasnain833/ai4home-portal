@@ -767,6 +767,8 @@ function AuthContainer() {
                     >
                       Create account
                     </button>
+                    <span className="mx-2 text-zinc-600">·</span>
+                    <Link href="/pricing" className="font-bold text-[#c59b4c] hover:text-[#d4ae62] hover:underline">Plans &amp; pricing</Link>
                   </>
                 ) : mode === "forgot" || mode === "code" ? (
                   <button

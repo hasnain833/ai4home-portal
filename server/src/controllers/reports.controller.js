@@ -90,7 +90,9 @@ export const getAnalytics = async (req, res) => {
       }
     });
 
-    const agentMetrics = await warrantyAgentMetrics(session.companyId, sinceDate, untilDate);
+    // Level 2 reporting: AI agent metrics (plan feature warranty.reportsLevel2).
+    const level2 = session.features?.["warranty.reportsLevel2"] !== false;
+    const agentMetrics = level2 ? await warrantyAgentMetrics(session.companyId, sinceDate, untilDate) : null;
 
     // NFR 6.5: ERP sync health — success rate + recent failure log for the dashboard.
     const companyId = session.companyId;
@@ -194,7 +196,7 @@ export const getAnalytics = async (req, res) => {
       erpSyncedCount,
       erpFailedCount,
       erpFailureLog,
-      agentMetrics: {
+      agentMetrics: agentMetrics && {
         ...agentMetrics,
         claimsDispatched: dispatched.length,
         ticketsWrittenToErp: erpSyncedCount,

@@ -144,3 +144,6 @@ export function playbookSteps() {
 }
 
 export const touchByKey = Object.fromEntries(TOUCHES.map((t) => [t.key, t]));
+
+/** First touch of phase 5 (aged-lead reactivation): where leads from an older CRM start. */
+export const REACTIVATION_START_KEY = TOUCHES.find((t) => t.phase === 5).key;

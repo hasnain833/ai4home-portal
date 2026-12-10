@@ -133,6 +133,11 @@ export const deleteMappingTemplate = async (req, res) => {
 
 export const handleCsvUpload = async (req, res) => {
   const { attested, mergeStrategy = "update" } = req.body;
+  // Leads from an older CRM skip ahead to the nurture's reactivation phase (Premium and up).
+  const olderLeads = req.body.olderLeads === true || req.body.olderLeads === "true";
+  if (olderLeads && req.user.features?.["sales.nurtureReactivation"] === false) {
+    return res.status(403).json({ code: "FEATURE_DISABLED", message: "Starting older leads in the reactivation phase is not included in your plan." });
+  }
   const leadsList = leadsFromBody(req.body);
 
   if (leadsList.length === 0) {
@@ -189,6 +194,7 @@ export const handleCsvUpload = async (req, res) => {
     data: {
       jobId: job.id,
       companyId: req.user.companyId,
+      olderLeads,
       userRole: req.user.role,
       userName: req.user.name || req.user.email,
     },

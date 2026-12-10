@@ -38,7 +38,6 @@ const BASIC_FEATURES = Object.freeze({
   "sales.reports": false,
   "sales.reportsLevel2": false,
   "messaging.sms": true,
-  "account.setupWizard": true,
   "account.guidedTour": true,
   "account.creditTopUp": true,
   "account.multipleDivisions": false,

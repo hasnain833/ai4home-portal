@@ -19,6 +19,7 @@ const publicRoutes = [
   "/terms",
   "/privacy",
   "/blog",
+  "/pricing",
 ];
 
 const EXPECTED_AUTH_ERRORS = new Set([

@@ -73,16 +73,17 @@ Verify uploads and booking email delivery with staging services.
 ## Phase 6: Missing features the plans promise
 - [x] Community CSV import through Company setup (Community column, optionally Address for homes)
 - [x] Booking notification email to an address the builder sets in Company setup
-- [ ] Reporting levels: L1 (dashboards + standard reports) and L2 (agent metrics, nurture/campaign analytics, usage)
-- [ ] Nurture "old CRM" import: put imported older leads straight into the reactivation phase (Premium)
+- [x] Reporting levels: L1 (dashboards + standard reports) and L2 (agent metrics, nurture/campaign analytics, usage) — Dec 10: warranty L2 (Warranty Agent performance) now gated by `warranty.reportsLevel2`; sales L1/L2 were already gated; both switches are in Super Admin > Features
+- [x] Nurture "old CRM" import: put imported older leads straight into the reactivation phase (Premium) — Dec 10: Leads → Import CSV → "These are older leads from another CRM" starts new leads at the first phase-5 touch (`sales.nurtureReactivation`)
 
 ## Phase 7: Public side
-- [ ] Pricing page with the 4 plans, monthly/yearly switch
-- [ ] "Start free trial" button to sign-up
+- [x] Pricing page with the 4 plans, monthly/yearly switch — Dec 10: public `/pricing`, prices and features from `GET /api/public/plans` (`server/src/lib/plans.js`)
+- [x] "Start free trial" button to sign-up — opens `/login?mode=signup`; the login page links to Plans & pricing
 
 ## Phase 8: Clean-up
-- [ ] Delete old builder accounts (when the client says)
-- [ ] Archive `warranty-care-mini`
+- [ ] Delete old builder accounts (when the client says) — waiting on the client
+- [x] Removed the unused `account.setupWizard` plan key (the wizard was replaced by the tour)
+- [ ] Archive `warranty-care-mini` (separate repo: archive it on GitHub)
 
 ## Questions for the client
 - [ ] Trial credit: $5 or $10? Also limited to 14 days?

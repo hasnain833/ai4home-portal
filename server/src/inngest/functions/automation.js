@@ -104,7 +104,7 @@ export async function executeAction(action, lead, ctx = {}) {
       }
       let enrollment;
       if (campaign.kind === "AUTO_180") {
-        const result = await enrollAutomaticLead(campaign, lead);
+        const result = await enrollAutomaticLead(campaign, lead, { olderLeads: !!params.olderLeads });
         if (result.skipped) return { type, ...result };
         enrollment = result.enrollment;
       } else {
@@ -346,7 +346,7 @@ export const runAutomationRules = inngest.createFunction(
         if (campaign.status !== "Active") return { skipped: "180-day nurture is switched off" };
         const lead = await prisma.lead.findUnique({ where: { id: leadId } });
         if (!lead) return { skipped: "lead not found" };
-        return executeAction({ type: "ENROLL_CAMPAIGN", params: { campaignId: campaign.id } }, lead);
+        return executeAction({ type: "ENROLL_CAMPAIGN", params: { campaignId: campaign.id, olderLeads: !!context?.olderLeads } }, lead);
       });
     }
 

@@ -1,9 +1,41 @@
 import prisma from "../lib/prisma.js";
 import { applyPayment } from "../lib/credits.js";
-import { PLANS, PLAN_PRICES, SELF_SERVE_PLANS, INTERVALS, getPlan, priceLookupKey } from "../lib/plans.js";
+import { PLANS, PLAN_PRICES, SELF_SERVE_PLANS, INTERVALS, TRIAL_DAYS, getPlan, priceLookupKey } from "../lib/plans.js";
+import { FEATURES } from "../lib/features.js";
 import { LIVE_STATUSES, appUrl, ensureCustomer, stripe, stripeConfigured, syncSubscription } from "../lib/billing.js";
 
 export const CREDIT_PACKS = [25, 50, 100];
+
+// Plan extras that are not per-company switches.
+const EXTRA_FEATURE_NAMES = {
+  "account.creditTopUp": "Buy extra credits",
+  "account.multipleDivisions": "Multiple divisions",
+  "account.fullService": "Full-service setup and support",
+  "warranty.customPrompts": "Custom AI prompts",
+};
+
+/** Public price list for the pricing page: no company, no auth. Each plan lists what it adds to the one before. */
+export const publicPlans = (req, res) => {
+  const names = Object.fromEntries([...FEATURES.map((f) => [f.key, f.name]), ...Object.entries(EXTRA_FEATURE_NAMES)]);
+  const order = ["basic", "pro", "premium", "enterprise"];
+  const plans = order.map((id, i) => {
+    const plan = PLANS[id];
+    const before = i ? PLANS[order[i - 1]].features : {};
+    return {
+      id, name: plan.name,
+      monthlyCents: PLAN_PRICES[id], yearlyCents: PLAN_PRICES[id] * 10,
+      selfServe: SELF_SERVE_PLANS.includes(id),
+      limits: plan.limits,
+      adds: Object.keys(plan.features).filter((key) => plan.features[key] && !before[key] && names[key]).map((key) => names[key]),
+    };
+  });
+  res.set("Cache-Control", "public, max-age=300");
+  res.json({
+    trial: { days: TRIAL_DAYS, creditsMicros: PLANS.trial.initialCreditsMicros },
+    setupFee: { minCents: 50_000, maxCents: 150_000 },
+    plans,
+  });
+};
 
 const COMPANY_SELECT = {
   id: true, name: true, email: true, plan: true, stripeCustomerId: true, stripeSubscriptionId: true,

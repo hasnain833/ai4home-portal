@@ -22,9 +22,11 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AgentMetricsGrid } from "@/components/reports/AgentMetricsGrid";
-import { Bot } from "lucide-react";
+import { Bot, Lock } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import Link from "next/link";
 
 // Types
 type Period = "7d" | "30d" | "90d" | "custom";
@@ -152,6 +154,7 @@ function agentMetricRows(m: WarrantyAgentMetrics, erpAvailable: boolean) {
 }
 
 export default function ReportsPage() {
+  const { user } = useAuth();
   const [period, setPeriod] = useState<Period>("7d");
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
@@ -513,6 +516,15 @@ export default function ReportsPage() {
               icon={<Bot className="h-5 w-5 text-primary" />}
               metrics={agentMetricRows(metrics.agentMetrics, metrics.erpAvailable)}
             />
+          )}
+          {!loading && user?.features?.["warranty.reportsLevel2"] === false && (
+            <Card className="shadow-sm">
+              <CardContent className="flex flex-wrap items-center gap-3 p-5 text-sm">
+                <Lock className="h-4 w-4 text-muted-foreground" />
+                <span className="flex-1">Warranty Agent performance is part of advanced reports{user.upgradePlans?.["warranty.reportsLevel2"] ? ` on ${user.upgradePlans["warranty.reportsLevel2"]}` : ""}.</span>
+                <Button asChild size="sm" variant="outline"><Link href="/warranty/billing">View plans</Link></Button>
+              </CardContent>
+            </Card>
           )}
 
           {/* Detailed Charts Row */}
