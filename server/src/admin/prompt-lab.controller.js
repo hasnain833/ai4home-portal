@@ -1,4 +1,5 @@
 import { WEBSITE_PROMPT_KEY, WEBSITE_DEFAULT_PROMPT } from "../prompts/content.js";
+import { VISITOR_HELP_KEY, VISITOR_HELP_DEFAULT } from "../prompts/warranty-agent.js";
 import { WEBSITE_PRODUCT_GUIDE } from "../prompts/help-agent.js";
 import { deliverWebsiteInquiry } from "../services/website-inquiry-mail.js";
 import prisma from "../lib/prisma.js";
@@ -471,26 +472,34 @@ export const promptLabChat = async (req, res) => {
 export async function getWebsiteAgent(req, res) {
   if (denyUnlessAdminAccess(req, res)) return;
   try {
-    const [saved, conversations, inquiries, events] = await Promise.all([
+    const [saved, savedWarranty, conversations, inquiries, events] = await Promise.all([
       prisma.platformSetting.findUnique({ where: { key: WEBSITE_PROMPT_KEY } }),
+      prisma.platformSetting.findUnique({ where: { key: VISITOR_HELP_KEY } }),
       prisma.websiteConversation.findMany({ orderBy: { updatedAt: "desc" }, take: 40, select: { id: true, page: true, messages: true, draft: true, collecting: true, submittedAt: true, lastError: true, updatedAt: true } }),
       prisma.b2BInquiry.findMany({ orderBy: { createdAt: "desc" }, take: 40, select: { id: true, type: true, adminSentAt: true, visitorSentAt: true, adminSmsSentAt: true, visitorSmsSentAt: true, attempts: true, nextAttemptAt: true, processingUntil: true, lastError: true, createdAt: true, payload: true } }),
       prisma.auditLog.findMany({ where: { action: { startsWith: "website_agent." } }, orderBy: { createdAt: "desc" }, take: 60, select: { action: true, targetId: true, metadata: true, createdAt: true } }),
     ]);
-    res.json({ prompt: saved?.value?.prompt || WEBSITE_DEFAULT_PROMPT, defaultPrompt: WEBSITE_DEFAULT_PROMPT, productGuide: WEBSITE_PRODUCT_GUIDE, conversations, inquiries, events, configuration: { ai: !!process.env.ANTHROPIC_API_KEY, smtp: !!(process.env.SMTP_USER && process.env.SMTP_PASS), sms: !!(process.env.TELNYX_API_KEY && (process.env.TELNYX_FROM_NUMBER || process.env.TELNYX_MESSAGING_PROFILE_ID)), teamEmail: !!process.env.SUPERADMIN_EMAIL, teamPhone: !!process.env.SUPERADMIN_PHONE, integration: (process.env.WEBSITE_B2B_INTAKE_SECRET || "").length >= 32, retryWorker: !!(process.env.INNGEST_EVENT_KEY && process.env.INNGEST_SIGNING_KEY) } });
+    res.json({ prompt: saved?.value?.prompt || WEBSITE_DEFAULT_PROMPT, defaultPrompt: WEBSITE_DEFAULT_PROMPT, warrantyPrompt: savedWarranty?.value?.prompt || VISITOR_HELP_DEFAULT, warrantyDefaultPrompt: VISITOR_HELP_DEFAULT, productGuide: WEBSITE_PRODUCT_GUIDE, conversations, inquiries, events, configuration: { ai: !!process.env.ANTHROPIC_API_KEY, smtp: !!(process.env.SMTP_USER && process.env.SMTP_PASS), sms: !!(process.env.TELNYX_API_KEY && (process.env.TELNYX_FROM_NUMBER || process.env.TELNYX_MESSAGING_PROFILE_ID)), teamEmail: !!process.env.SUPERADMIN_EMAIL, teamPhone: !!process.env.SUPERADMIN_PHONE, integration: (process.env.WEBSITE_B2B_INTAKE_SECRET || "").length >= 32, retryWorker: !!(process.env.INNGEST_EVENT_KEY && process.env.INNGEST_SIGNING_KEY) } });
   } catch (error) {
     console.error("[Website Agent Admin] Load failed", error.message);
     res.status(503).json({ message: "Cannot load Website Agent activity. Check the WebsiteConversation migration and server database logs." });
   }
 }
 
+// Saves one prompt: { prompt } is the website Sales agent, { warrantyPrompt } the website Warranty agent.
 export async function saveWebsiteAgent(req, res) {
   if (denyUnlessAdminAccess(req, res)) return;
-  const prompt = req.body?.prompt;
+  if (req.body?.warrantyPrompt !== undefined && req.body?.prompt !== undefined) {
+    return res.status(400).json({ message: "Save one prompt at a time." });
+  }
+  const warranty = req.body?.warrantyPrompt !== undefined;
+  const prompt = warranty ? req.body.warrantyPrompt : req.body?.prompt;
   if (typeof prompt !== "string" || prompt.length > 20000) return res.status(400).json({ message: "Prompt must be text, at most 20,000 characters." });
+  const key = warranty ? VISITOR_HELP_KEY : WEBSITE_PROMPT_KEY;
+  const value = { prompt: prompt.trim() || (warranty ? VISITOR_HELP_DEFAULT : WEBSITE_DEFAULT_PROMPT) };
   try {
-    await prisma.platformSetting.upsert({ where: { key: WEBSITE_PROMPT_KEY }, create: { key: WEBSITE_PROMPT_KEY, value: { prompt: prompt.trim() || WEBSITE_DEFAULT_PROMPT } }, update: { value: { prompt: prompt.trim() || WEBSITE_DEFAULT_PROMPT } } });
-    await writeAuditLog({ req, action: "website_agent.prompt_saved", targetType: "PlatformSetting", targetId: WEBSITE_PROMPT_KEY });
+    await prisma.platformSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
+    await writeAuditLog({ req, action: warranty ? "website_agent.warranty_prompt_saved" : "website_agent.prompt_saved", targetType: "PlatformSetting", targetId: key });
     res.json({ success: true });
   } catch { res.status(503).json({ message: "Unable to save the Website Agent prompt." }); }
 }

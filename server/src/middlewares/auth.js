@@ -254,9 +254,10 @@ export async function requireAuth(req, res, next) {
       : !isTrade &&
         (isAdmin || isStaff || dbUser.hasWarrantyAccess) &&
         companyWarrantyEnabled;
+    // Homeowners only ever use Warranty Care: the Sales Hub is for the builder's team.
     const hasSalesAccess = isSuperAdmin
       ? true
-      : !isTrade &&
+      : !isTrade && dbUser.role !== "HOMEOWNER" &&
         (isAdmin || isStaff || dbUser.hasSalesAccess) && companySalesEnabled;
 
     req.user = {

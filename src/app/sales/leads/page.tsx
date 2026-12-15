@@ -161,6 +161,9 @@ export default function LeadsPage() {
   const latestLeadsRequest = useRef(0);
   const [statusFilter, setStatusFilter] = useState("all");
   const [tagFilter, setTagFilter] = useState("all");
+  // "My leads": staff start on the leads they own; admins start on everyone's.
+  const [ownerChoice, setOwnerFilter] = useState("default");
+  const ownerFilter = ownerChoice === "default" ? (user?.role === "staff" ? "me" : "all") : ownerChoice;
   const [segments, setSegments] = useState<Segment[]>([]);
   const [segmentCounts, setSegmentCounts] = useState<Record<string, number>>({});
   const [saveSegmentOpen, setSaveSegmentOpen] = useState(false);
@@ -311,6 +314,7 @@ export default function LeadsPage() {
         page: String(currentPage),
         pageSize: String(ITEMS_PER_PAGE),
       });
+      if (ownerFilter === "me") params.set("owner", "me");
       const data = await api.get<{ leads?: Lead[]; total?: number; totalPages?: number; availableTags?: string[] }>(
         `/api/sales/leads?${params.toString()}`,
       );
@@ -329,7 +333,7 @@ export default function LeadsPage() {
     } finally {
       if (!isStale()) setLoading(false);
     }
-  }, [debouncedSearch, statusFilter, tagFilter, currentPage]);
+  }, [debouncedSearch, statusFilter, tagFilter, currentPage, ownerFilter]);
 
   const changeSearch = (value: string) => { setSearch(value); setCurrentPage(1); };
   const changeStatusFilter = (value: string) => { setStatusFilter(value); setCurrentPage(1); };
@@ -672,7 +676,7 @@ export default function LeadsPage() {
           {/* Filtering bar */}
           <Card className="border border-border/60 shadow-xs bg-white/70 dark:bg-slate-900/60 backdrop-blur-md">
             <CardContent className="p-4 md:p-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+              <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 items-end ${isHomeowner ? "md:grid-cols-4" : "md:grid-cols-5"}`}>
                 <div className="sm:col-span-2">
                   <Label className="text-xs font-semibold text-muted-foreground mb-1 block">Search Prospects</Label>
                   <div className="relative">
@@ -700,6 +704,21 @@ export default function LeadsPage() {
                     </SelectContent>
                   </Select>
                 </div>
+
+                {!isHomeowner && (
+                  <div>
+                    <Label className="text-xs font-semibold text-muted-foreground mb-1 block">Owner</Label>
+                    <Select value={ownerFilter} onValueChange={(v) => { setOwnerFilter(v); setCurrentPage(1); }}>
+                      <SelectTrigger className="h-9">
+                        <SelectValue placeholder="Owner" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="me">My leads</SelectItem>
+                        <SelectItem value="all">Everyone&apos;s leads</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
 
                 <div>
                   <Label className="text-xs font-semibold text-muted-foreground mb-1 block">Lead Tag</Label>
@@ -731,10 +750,13 @@ export default function LeadsPage() {
                     variant="outline"
                     size="sm"
                     className="h-8 text-xs gap-1.5"
-                    disabled={activeSegmentFilters.length === 0}
+                    // A segment can't hold an owner, so one saved from "My leads" would reach everyone's leads.
+                    disabled={activeSegmentFilters.length === 0 || (!isHomeowner && ownerFilter === "me")}
                     onClick={() => setSaveSegmentOpen(true)}
                     title={
-                      activeSegmentFilters.length === 0
+                      !isHomeowner && ownerFilter === "me"
+                        ? "Switch Owner to Everyone's leads to save a segment"
+                        : activeSegmentFilters.length === 0
                         ? "Pick a status or tag filter first"
                         : "Save the current filters as a segment"
                     }
@@ -992,7 +1014,7 @@ export default function LeadsPage() {
                     </div>
                   )}
                 </>
-              ) : search || statusFilter !== "all" || tagFilter !== "all" ? (
+              ) : search || statusFilter !== "all" || tagFilter !== "all" || (!isHomeowner && ownerFilter === "me") ? (
                 <EmptyState
                   icon={SearchX}
                   title="No leads match these filters"
@@ -1005,6 +1027,7 @@ export default function LeadsPage() {
                         setSearch("");
                         setStatusFilter("all");
                         setTagFilter("all");
+                        setOwnerFilter("all");
                       }}
                     >
                       Clear filters

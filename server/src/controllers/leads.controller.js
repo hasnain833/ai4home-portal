@@ -59,8 +59,9 @@ export const getLeads = async (req, res) => {
     where.archived = false;
   }
 
+  // Homeowners only ever see their own leads; builders can ask for theirs with owner=me ("My leads").
   const ownerId =
-    req.user.role.toUpperCase() === "HOMEOWNER" ? req.user.id : null;
+    req.user.role.toUpperCase() === "HOMEOWNER" || qs(req.query.owner) === "me" ? req.user.id : null;
   if (ownerId) {
     where.ownerId = ownerId;
   }

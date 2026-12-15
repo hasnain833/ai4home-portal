@@ -105,9 +105,10 @@ export const getMe = async (req, res) => {
     : !isTrade &&
       (isAdmin || isStaff || dbUser.hasWarrantyAccess) &&
       companyWarrantyEnabled;
+  // Homeowners only ever use Warranty Care: the Sales Hub is for the builder's team.
   const hasSalesAccess = isSuperAdmin
     ? true
-    : !isTrade &&
+    : !isTrade && dbUser.role !== "HOMEOWNER" &&
       (isAdmin || isStaff || dbUser.hasSalesAccess) && companySalesEnabled;
 
   const verificationStatus = isSuperAdmin
@@ -210,6 +211,42 @@ export const updateProfile = async (req, res) => {
     ...updatedDbUser,
     role: updatedDbUser.role.toLowerCase(),
   });
+};
+
+// Homeowner alert settings (Profile page). Stored in User.alertPrefs; missing keys fall back to these.
+// Saved only for now: the senders do not read them yet.
+const ALERT_DEFAULTS = {
+  announcements: { email: true, text: false },
+  schedule: { email: true, text: false },
+  maintenance: { email: true, text: false },
+  replies: { email: true, text: true },
+};
+
+const withAlertDefaults = (saved) =>
+  Object.fromEntries(
+    Object.entries(ALERT_DEFAULTS).map(([key, def]) => [key, { ...def, ...(saved?.[key] || {}) }]),
+  );
+
+export const getAlertPrefs = async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { alertPrefs: true } });
+  return res.json(withAlertDefaults(user?.alertPrefs));
+};
+
+export const updateAlertPrefs = async (req, res) => {
+  // Keep only known alerts and channels with true/false values.
+  const prefs = {};
+  for (const [key, def] of Object.entries(ALERT_DEFAULTS)) {
+    const sent = req.body?.[key];
+    if (!sent || typeof sent !== "object") continue;
+    for (const channel of Object.keys(def)) {
+      if (typeof sent[channel] === "boolean") (prefs[key] ||= {})[channel] = sent[channel];
+    }
+  }
+  const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { alertPrefs: true } });
+  const merged = withAlertDefaults(user?.alertPrefs);
+  for (const [key, value] of Object.entries(prefs)) merged[key] = { ...merged[key], ...value };
+  await prisma.user.update({ where: { id: req.user.id }, data: { alertPrefs: merged } });
+  return res.json(merged);
 };
 
 const EMAIL_CHANGE_TTL_HOURS = 24;
@@ -545,7 +582,6 @@ export const signup = async (req, res) => {
     const newCompany = await prisma.company.create({
       data: {
         name: companyName,
-        // The trial ends after TRIAL_DAYS or when its credits run out, whichever is first.
         trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
         creditBalanceMicros: trialGrant,
         creditBudgetMicros: trialGrant,
@@ -555,7 +591,6 @@ export const signup = async (req, res) => {
         address: companyAddress || null,
         warrantyEnabled: true,
         salesEnabled: false,
-        // Self-serve SaaS: no manual approval; the verified email is the gate (saas-todo Phase 4).
         verificationStatus: "VERIFIED",
       },
     });

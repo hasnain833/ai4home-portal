@@ -25,7 +25,6 @@ import {
   Route,
   ArrowRightLeft,
   UserCog,
-  GraduationCap,
   PenSquare,
   Cloud,
   type LucideIcon,
@@ -55,7 +54,6 @@ const adminNavItems: { name: string; href: string; icon: LucideIcon; perm: Admin
   },
   { name: "Usage & Costs", href: "/admin/costs", icon: Receipt, perm: ["costs"] },
   { name: "Prompt Lab", href: "/admin/prompt-lab", icon: FlaskConical, perm: ["prompt-lab"] },
-  { name: "Sales Coach", href: "/admin/sales-coach", icon: GraduationCap, perm: ["sales-coach"] },
   { name: "Staff", href: "/admin/staff", icon: UserCog, perm: null },
 ];
 

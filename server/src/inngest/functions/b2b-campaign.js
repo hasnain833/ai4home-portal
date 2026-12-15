@@ -19,6 +19,7 @@ import {
 } from "../../lib/b2b.js";
 
 import { B2B_AUTO_ID } from "../../services/b2b-auto-nurture.js";
+import { b2bEmailCapWait } from "../../lib/email-warmup.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SENDER = "AI for Homebuilders";
@@ -203,6 +204,16 @@ export const runB2BCampaign = inngest.createFunction(
           await prisma.b2BEnrollment.update({
             where: { id: e.id },
             data: { nextRunAt: new Date(Date.now() + DAY_MS), lastError: `Step ${state.stepIndex + 1} waiting: the weekly ${current.channel === "SMS" ? "SMS" : "email"} limit was reached` },
+          });
+          return { next: true };
+        }
+
+        // Platform-wide email limit and warm-up (lib/email-warmup.js): wait for a free slot.
+        const capped = !blocked && !off && current.channel === "EMAIL" ? await b2bEmailCapWait() : null;
+        if (capped) {
+          await prisma.b2BEnrollment.update({
+            where: { id: e.id },
+            data: { nextRunAt: capped.until, lastError: `Step ${state.stepIndex + 1} waiting: ${capped.reason}` },
           });
           return { next: true };
         }

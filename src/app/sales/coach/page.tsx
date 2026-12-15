@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Clock, Eye, GraduationCap, Loader2, Send, Shuffle, Users } from "lucide-react";
+import { ArrowLeft, Clock, Eye, GraduationCap, Loader2, Send, Shuffle, Users, X } from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,8 +12,12 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import PortalLayout from "@/components/layout/PortalLayout";
+import FeatureLocked from "@/components/layout/FeatureLocked";
 import { Rich } from "@/components/layout/HelpChat";
-import { DifficultyBadge, RolePlay, ScorecardView } from "@/components/admin/sales-coach/RolePlay";
+import { DifficultyBadge, RolePlay, ScorecardView } from "@/components/sales/coach/RolePlay";
+import { CoachHome } from "@/components/sales/coach/CoachHome";
 import {
   AREAS,
   ASK_SUGGESTIONS,
@@ -21,24 +27,45 @@ import {
   coachApi,
   type Area,
   type Difficulty,
+  type LeadPick,
   type Scenario,
   type Session,
   type SessionSummary,
   type TeamRow,
-} from "@/components/admin/sales-coach/coach";
+} from "@/components/sales/coach/coach";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 const spinner = <Loader2 className="mx-auto my-10 h-5 w-5 animate-spin text-muted-foreground" />;
 
-/** Sales Coach, Track B: AI4Home's own team practises selling the platform to builders. */
+/** Sales Coach: the builder's sales team practises selling homes to buyers. */
 export default function SalesCoachPage() {
+  return (
+    <ProtectedRoute allowedRoles={["admin", "staff"]}>
+      <PortalLayout workspace="sales">
+        {/* The menu hides it when the plan lacks it; this covers a typed URL. */}
+        <CoachGate />
+      </PortalLayout>
+    </ProtectedRoute>
+  );
+}
+
+function CoachGate() {
   const { user } = useAuth();
-  const [tab, setTab] = useState("practice");
+  if (user?.features?.["sales.coach"] === false) {
+    return <FeatureLocked name="Sales Coach" upgradePlan={user?.upgradePlans?.["sales.coach"]} billingHref={user?.role === "admin" ? "/sales/billing" : null} />;
+  }
+  return <SalesCoach />;
+}
+
+function SalesCoach() {
+  const { user } = useAuth();
+  const isManager = user?.role === "admin";
+  const [tab, setTab] = useState("coach");
   const [scenarios, setScenarios] = useState<Scenario[] | null>(null);
   const [active, setActive] = useState<Scenario | null>(null);
   const [viewing, setViewing] = useState<Session | null>(null);
-  const [askSeed, setAskSeed] = useState<string | null>(null);
+  const [askSeed, setAskSeed] = useState<{ text: string; lead?: LeadPick; n: number } | null>(null);
   const [member, setMember] = useState<TeamRow | null>(null);
   const [scoring, setScoring] = useState(false);
   const [mine, setMine] = useState<SessionSummary[]>([]);
@@ -62,10 +89,10 @@ export default function SalesCoachPage() {
       });
   }, []);
 
-  const ask = (question: string) => {
+  const ask = (question: string, lead?: LeadPick) => {
     setActive(null);
     setViewing(null);
-    setAskSeed(question);
+    setAskSeed((prev) => ({ text: question, lead, n: (prev?.n ?? 0) + 1 }));
     setTab("ask");
   };
 
@@ -156,32 +183,36 @@ export default function SalesCoachPage() {
             Sales Coach
           </h1>
           <TabsList className="justify-self-center">
+            <TabsTrigger value="coach">Coach</TabsTrigger>
             <TabsTrigger value="practice">Practice</TabsTrigger>
             <TabsTrigger value="ask">Ask the Coach</TabsTrigger>
             <TabsTrigger value="history">My history</TabsTrigger>
-            {user?.isSuperAdmin && <TabsTrigger value="team">Team</TabsTrigger>}
+            {isManager && <TabsTrigger value="team">Team</TabsTrigger>}
           </TabsList>
           <div aria-hidden className="hidden lg:block" />
         </div>
         {/* FR-MG-05 */}
         <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-          Practise selling AI4Home to builders with an AI role-play partner, then get scored feedback.
+          Prep for your appointments, debrief after them, and practise the skills that need work.
           <span className="inline-flex items-center gap-1">
-            <Eye className="h-3.5 w-3.5" /> Your manager can see your practice sessions and scores.
+            <Eye className="h-3.5 w-3.5" /> Your manager can see your practice scores. Briefs and debriefs are yours.
           </span>
         </p>
       </div>
 
+        <TabsContent value="coach" className="mt-4">
+          <CoachHome firstName={(user?.name || "there").split(" ")[0]} onStart={setActive} onAsk={ask} />
+        </TabsContent>
         <TabsContent value="practice" className="mt-4">
           {scenarios ? <Library scenarios={scenarios} sessions={mine} onStart={setActive} /> : spinner}
         </TabsContent>
         <TabsContent value="ask" className="mt-4">
-          <AskCoach key={askSeed ?? ""} seed={askSeed} />
+          <AskCoach key={askSeed?.n ?? 0} seed={askSeed?.text ?? null} seedLead={askSeed?.lead ?? null} />
         </TabsContent>
         <TabsContent value="history" className="mt-4">
           <History scenarios={scenarios ?? []} onOpen={open} />
         </TabsContent>
-        {user?.isSuperAdmin && (
+        {isManager && (
           <TabsContent value="team" className="mt-4">
             {member ? (
               <div className="space-y-3">
@@ -314,11 +345,78 @@ function Library({
   );
 }
 
+type ApiLead = { id: string; firstName?: string; lastName?: string; email?: string | null };
+
+/** Optional: the buyer a question is about. Uses the normal leads list. */
+function LeadPicker({ lead, onPick }: { lead: LeadPick | null; onPick: (l: LeadPick | null) => void }) {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<LeadPick[]>([]);
+
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) return;
+    const t = setTimeout(() => {
+      apiFetch<ApiLead[] | { leads?: ApiLead[] }>(`/api/sales/leads?search=${encodeURIComponent(term)}&pageSize=6`)
+        .then((r) => {
+          const rows = Array.isArray(r) ? r : r.leads ?? [];
+          setResults(rows.map((l) => ({ id: l.id, name: [l.firstName, l.lastName].filter(Boolean).join(" ") || l.email || "Unnamed lead" })));
+        })
+        .catch(() => setResults([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  if (lead) {
+    return (
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        About
+        <span className="inline-flex items-center gap-1 rounded-full border border-[#0F3B3D]/30 bg-[#0F3B3D]/5 px-2.5 py-1 font-medium text-foreground">
+          {lead.name}
+          <button type="button" aria-label={`Stop asking about ${lead.name}`} onClick={() => onPick(null)} className="rounded-full p-0.5 hover:bg-muted">
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="relative max-w-sm">
+      <Input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="About a buyer? Search your leads (optional)"
+        aria-label="Search leads"
+        className="h-8 text-xs"
+      />
+      {q.trim().length >= 2 && results.length > 0 && (
+        <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-md border border-border bg-popover shadow-md">
+          {results.map((r) => (
+            <li key={r.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  onPick(r);
+                  setQ("");
+                  setResults([]);
+                }}
+                className="w-full px-3 py-2 text-left text-xs hover:bg-muted"
+              >
+                {r.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 type AskMsg = { role: "user" | "assistant"; content: string };
 
-function AskCoach({ seed }: { seed: string | null }) {
+function AskCoach({ seed, seedLead }: { seed: string | null; seedLead: LeadPick | null }) {
   const [messages, setMessages] = useState<AskMsg[]>([]);
   const [input, setInput] = useState(seed ?? "");
+  const [lead, setLead] = useState<LeadPick | null>(seedLead);
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -334,7 +432,7 @@ function AskCoach({ seed }: { seed: string | null }) {
     setInput("");
     setBusy(true);
     try {
-      const { reply } = await coachApi.ask(next);
+      const { reply } = await coachApi.ask(next, lead?.id);
       setMessages([...next, { role: "assistant", content: reply }]);
     } catch (e) {
       setMessages(messages);
@@ -348,11 +446,12 @@ function AskCoach({ seed }: { seed: string | null }) {
   return (
     <Card className="border-border bg-card shadow-sm">
       <CardContent className="flex h-[60vh] flex-col p-4">
-        <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+        <LeadPicker lead={lead} onPick={setLead} />
+        <div className="mt-3 flex-1 space-y-3 overflow-y-auto pr-1">
           {messages.length === 0 && (
             <div className="space-y-3 py-2">
               <p className="text-sm text-muted-foreground">
-                Ask about our products, AI, the homebuilding business or executive selling. Try:
+                Ask anything about selling homes. Pick a buyer above and the coach also reads their record and messages. Try:
               </p>
               <div className="flex flex-wrap gap-2">
                 {ASK_SUGGESTIONS.map((s) => (

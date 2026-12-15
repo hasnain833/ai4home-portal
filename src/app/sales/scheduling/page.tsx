@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 
 const TIMEZONES = [
@@ -65,6 +66,7 @@ type Appointment = {
   time: string;
   status: string;
   locationType?: string;
+  agentId?: string;
   lead?: { firstName?: string; lastName?: string; email?: string };
   agent?: { name?: string; email?: string };
 };
@@ -142,6 +144,11 @@ export default function AppointmentsPage() {
   }, []);
 
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  // "My appointments": staff start on the ones booked with them; admins start on everyone's.
+  const { user } = useAuth();
+  const [agentChoice, setAgentChoice] = useState("default");
+  const agentFilter = agentChoice === "default" ? (user?.role === "staff" ? "me" : "all") : agentChoice;
+  const shownAppointments = agentFilter === "me" ? appointments.filter((a) => a.agentId === user?.id) : appointments;
   const [loadingAppts, setLoadingAppts] = useState(true);
 
   const [reschedule, setReschedule] = useState<{
@@ -352,13 +359,24 @@ export default function AppointmentsPage() {
                 <CardTitle className="text-sm font-bold">
                   Scheduled Visits
                 </CardTitle>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={loadAppointments}
-                  className="h-7 text-xs gap-1">
-                  <RefreshCw className="h-3.5 w-3.5" /> Refresh
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Select value={agentFilter} onValueChange={setAgentChoice}>
+                    <SelectTrigger className="h-7 w-44 text-xs" aria-label="Whose appointments">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="me">My appointments</SelectItem>
+                      <SelectItem value="all">Everyone&apos;s appointments</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={loadAppointments}
+                    className="h-7 text-xs gap-1">
+                    <RefreshCw className="h-3.5 w-3.5" /> Refresh
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="p-0 overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -381,16 +399,18 @@ export default function AppointmentsPage() {
                           Loading appointments…
                         </td>
                       </tr>
-                    ) : appointments.length === 0 ? (
+                    ) : shownAppointments.length === 0 ? (
                       <tr>
                         <td
                           colSpan={6}
                           className="py-10 text-center text-slate-400 text-xs">
-                          No appointments booked yet.
+                          {agentFilter === "me" && appointments.length > 0
+                            ? "No appointments are booked with you."
+                            : "No appointments booked yet."}
                         </td>
                       </tr>
                     ) : (
-                      appointments.map((appt) => (
+                      shownAppointments.map((appt) => (
                         <tr
                           key={appt.id}
                           className="border-b dark:border-slate-800 hover:bg-slate-50/20 dark:hover:bg-slate-900/10 transition">

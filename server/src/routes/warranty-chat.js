@@ -117,7 +117,9 @@ async function postMessage(req, res) {
     }
 
     if (!canSpend(company)) return res.json({ conversationId: convo.id, reply: "Thanks for your message. We'll get back to you.", phase: convo.phase, options: [] });
-    const result = await processWarrantyTurn({ company, convo, newMsg: message, photoStepDone });
+    // A homeowner signed in to the portal can open their Home Manual, so the agent may link to it.
+    const portalHomeowner = Boolean(actor.viaSession && homeownerId && homeownerId === req.user?.id);
+    const result = await processWarrantyTurn({ company, convo, newMsg: message, photoStepDone, portalHomeowner });
 
     return res.json({
       conversationId: convo.id,

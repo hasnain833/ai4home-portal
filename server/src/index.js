@@ -51,6 +51,7 @@ import notificationsRouter from "./routes/notifications.js";
 import { scopeNotifications } from "./controllers/notifications.controller.js";
 import salesHomesRouter from "./routes/sales-homes.js";
 import salesChatRouter from "./routes/sales-chat.js";
+import salesCoachRouter from "./routes/sales-coach.js";
 import ticketAppointmentsRouter from "./routes/ticket-appointments.js";
 import { tradesRouter, tradePortalRouter } from "./routes/trades.js";
 import { calendlyCallback } from "./controllers/trades.controller.js";
@@ -164,6 +165,7 @@ app.use("/api/sales/blog", ...salesGuard, requireFeature("sales.blog"), blogRout
 app.use("/api/sales/privacy", ...salesGuard, privacyRouter);
 app.use("/api/sales/homes", ...salesGuard, requireFeature("sales.homes"), salesHomesRouter);
 app.use("/api/sales/chat", ...salesGuard, requireFeature("sales.aiAgent"), salesChatRouter);
+app.use("/api/sales/coach", ...salesGuard, requireFeature("sales.coach"), salesCoachRouter);
 app.use("/api/sales/communities", ...salesGuard, requireFeature("sales.communities"), communitiesRouter);
 app.use(
   "/api/sales/notifications",

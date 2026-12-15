@@ -96,7 +96,7 @@ export function detectTiming(text) {
 
 // "I already did that", "it's off", "I reset it but it's still broken".
 const STEP_DONE_RE =
-  /\b(?:already\s+(?:did|done|tried|have|turned|shut|switched|checked|reset|cleaned|replaced|closed|unplugged)|i\s+(?:did|have|tried)\s+(?:that|it|this|already)|(?:did|done|tried)\s+(?:that|it|this)\s+already|i(?:'ve|\s+have)\s+(?:already\s+)?(?:done|tried|turned|shut|switched|reset|checked|closed)|(?:it'?s|it\s+is|water\s+is|valve\s+is|breaker\s+is)\s+(?:already\s+|now\s+)?(?:off|shut(?:\s*off)?|closed|turned\s*off)|i\s+(?:reset|replaced|cleaned|checked|unplugged|flipped|closed|turned|shut|switched|tightened)\s+(?:it|that|this|the|them)\b|yes,?\s+(?:i\s+)?(?:did|done|have)\b|as\s+i\s+(?:said|told\s+you|mentioned))/i;
+  /\b(?:already\s+(?:did|done|tried|have|turned|shut|switched|checked|reset|cleaned|replaced|closed|unplugged)|i\s+(?:did|have|tried)\s+(?:that|it|this|already)|(?:did|done|tried)\s+(?:that|it|this)\s+already|i(?:'ve|\s+have)\s+(?:already\s+)?(?:done|tried|turned|shut|switched|reset|checked|closed)|(?:it'?s|it\s+is|water\s+is|valve\s+is|breaker\s+is)\s+(?:already\s+|now\s+)?(?:off|shut(?:\s*off)?|closed|turned\s*off)|i\s+(?:reset|replaced|cleaned|checked|unplugged|flipped|closed|turned|shut|switched|tightened|swapped|changed|tried|tested)\s+(?:it|that|this|the|them)\b|yes,?\s+(?:i\s+)?(?:did|done|have)\b|as\s+i\s+(?:said|told\s+you|mentioned))/i;
 // "I can't find the valve", "I don't know where it is".
 const STEP_BLOCKED_RE =
   /\b(?:i\s+(?:can'?t|cannot|couldn'?t)\s+(?:find|reach|do|get\s+to|turn|open|close|see|tell|access|locate)|(?:don'?t|do\s+not)\s+know\s+(?:how|where)|unable\s+to)\b/i;
@@ -120,7 +120,7 @@ export function reportsProblemStillPresent(text) {
 
 export function reportsProblemFixed(text) {
   const reply = normalizedReply(text);
-  return !reportsProblemStillPresent(reply) && !/\b(?:not|isn't|is not|hasn't|has not|never)\b.{0,20}\b(?:fixed|resolved|working|stopped)\b/i.test(reply) && /\b(?:it's fixed|it is fixed|problem is fixed|issue is resolved|(?:it|everything) (?:is )?work(?:s|ing)(?: fine)? now|(?:leak|leaking|drip|dripping) (?:has )?stopped)\b/i.test(reply);
+  return !reportsProblemStillPresent(reply) && !/\b(?:not|isn't|is not|hasn't|has not|never)\b.{0,20}\b(?:fixed|resolved|working|stopped)\b/i.test(reply) && /\b(?:it's fixed|it is fixed|problem is fixed|issue is resolved|(?:it|everything) (?:is )?work(?:s|ing)(?: fine)? now|(?:it|everything) works (?:great|fine|again)|(?:it's|it is) working (?:again|fine|great)|that (?:did it|did the trick|worked|fixed it)|(?:leak|leaking|drip|dripping) (?:has )?stopped)\b/i.test(reply);
 }
 
 export function isPhotoStepReply(text) {

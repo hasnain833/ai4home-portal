@@ -83,6 +83,22 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
   ).sort((a, b) => b[1] - a[1]);
   const usedTotal = byChannel.reduce((sum, [, micros]) => sum + micros, 0);
 
+  // Billing is the company admin's. Staff reach here only from an old link or a locked menu item.
+  if (user && user.role !== "admin") {
+    return (
+      <PortalLayout workspace={workspace}>
+        <div className="mx-auto max-w-xl p-4 sm:p-6">
+          <div className="rounded-xl border bg-card p-6 shadow-xs">
+            <h1 className="text-xl font-bold text-foreground">Billing</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Your company admin manages the plan, payments and credits. Ask them if you need a feature that is locked.
+            </p>
+          </div>
+        </div>
+      </PortalLayout>
+    );
+  }
+
   return (
     <PortalLayout workspace={workspace}>
       <div className="mx-auto max-w-6xl space-y-8 p-4 sm:p-6">

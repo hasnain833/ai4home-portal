@@ -42,6 +42,7 @@ import VerificationGate from "@/components/layout/VerificationGate";
 import OnboardingTour from "@/components/onboarding/OnboardingTour";
 import { TOUR_DONE } from "@/lib/onboarding";
 import { BrandLogo } from "@/components/BrandLogo";
+import { BuilderHeader } from "@/components/layout/BuilderHeader";
 import { NotificationBell } from "@/components/warranty/NotificationBell";
 import { HelpMenu } from "@/components/layout/HelpMenu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -54,7 +55,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Circle, Lock, MapPinned, Wrench } from "lucide-react";
+import { BookOpen, CalendarCheck, Circle, FileText, GraduationCap, Package, Lock, MapPin, MapPinned, Wrench } from "lucide-react";
 import FeatureLocked from "@/components/layout/FeatureLocked";
 import type { LucideIcon } from "lucide-react";
 import { SALES_PERMISSION, hasSalesPermission, type SalesPermission } from "@/lib/sales-permissions";
@@ -72,7 +73,14 @@ type NavItem = {
 const warrantyNavItems: NavItem[] = [
   { name: "Dashboard", href: "/warranty/dashboard", icon: LayoutDashboard, roles: ["admin", "staff", "homeowner"] },
   { name: "AI Assistant", href: "/warranty/chat", icon: Bot, roles: ["admin", "staff", "homeowner"], feature: "warranty.aiAgent" },
-  { name: "Maintenance", href: "/warranty/properties", icon: Building2, roles: ["admin", "staff", "homeowner"], feature: "warranty.properties" },
+  { name: "Maintenance", href: "/warranty/properties", icon: Building2, roles: ["admin", "staff"], feature: "warranty.properties" },
+  // Homeowners get their maintenance schedule instead of the properties list.
+  { name: "Maintenance", href: "/warranty/maintenance", icon: CalendarCheck, roles: ["homeowner"], feature: "warranty.properties" },
+  { name: "Home Manual", href: "/warranty/manual", icon: BookOpen, roles: ["homeowner"] },
+  { name: "Products", href: "/warranty/products", icon: Package, roles: ["homeowner"] },
+  { name: "Documents", href: "/warranty/documents", icon: FileText, roles: ["homeowner"] },
+  { name: "Announcements", href: "/warranty/announcements", icon: Megaphone, roles: ["homeowner"] },
+  { name: "Local Information", href: "/warranty/local", icon: MapPin, roles: ["homeowner"] },
   { name: "Communities", href: "/warranty/communities", icon: MapPinned, roles: ["admin", "staff"], feature: "warranty.communities" },
   { name: "Tickets", href: "/warranty/tickets", icon: Ticket, roles: ["admin", "staff", "homeowner"] },
   { name: "Team", href: "/warranty/team", icon: Users, roles: ["admin"] },
@@ -81,7 +89,7 @@ const warrantyNavItems: NavItem[] = [
   { name: "Integrations", href: "/warranty/integrations", icon: Plug, roles: ["admin"], feature: "warranty.integrations" },
   { name: "Knowledge Base", href: "/warranty/knowledge-base", icon: Database, roles: ["admin", "staff"], feature: "warranty.knowledgeBase" },
   { name: "Company", href: "/warranty/company", icon: Briefcase, roles: ["admin", "staff"] },
-  { name: "Billing", href: "/warranty/billing", icon: CreditCard, roles: ["admin", "staff"] },
+  { name: "Billing", href: "/warranty/billing", icon: CreditCard, roles: ["admin"] },
   { name: "Reports", href: "/warranty/reports", icon: BarChart3, roles: ["admin", "staff"], feature: "warranty.reports" },
   { name: "Profile", href: "/warranty/profile", icon: User, roles: ["staff", "homeowner"] },
 ];
@@ -100,7 +108,8 @@ const salesNavItems: NavItem[] = [
   { name: "Blog Posts", href: "/sales/blog", icon: Pencil, roles: ["admin", "staff"], permission: SALES_PERMISSION.blogManage, feature: "sales.blog" },
   { name: "Knowledge Base", href: "/sales/knowledge-base", icon: Database, roles: ["admin", "staff"], permission: SALES_PERMISSION.kbManage, feature: "sales.knowledgeBase" },
   { name: "Automations", href: "/sales/automations", icon: Plug, roles: ["admin", "staff"], permission: SALES_PERMISSION.automationsManage, feature: "sales.automations" },
-  { name: "Billing", href: "/sales/billing", icon: CreditCard, roles: ["admin", "staff"] },
+  { name: "Sales Coach", href: "/sales/coach", icon: GraduationCap, roles: ["admin", "staff"], feature: "sales.coach" },
+  { name: "Billing", href: "/sales/billing", icon: CreditCard, roles: ["admin"] },
   { name: "Integrations", href: "/sales/settings", icon: Settings, roles: ["admin", "staff"], permission: SALES_PERMISSION.settingsManage },
 ];
 
@@ -168,6 +177,10 @@ export default function PortalLayout({
       const ticketId = pathname.match(/^\/warranty\/tickets\/([^/]+)/)?.[1];
       router.replace(ticketId ? `/trade/jobs/${ticketId}` : "/trade");
     }
+    // Homeowners only use Warranty Care; an old link or saved workspace can't open the Sales Hub.
+    if (mounted && user?.role === "homeowner" && workspace === "sales") {
+      router.replace("/warranty/dashboard");
+    }
   }, [user, mounted, router, pathname, workspace]);
 
   const warrantyLocked =
@@ -188,8 +201,18 @@ export default function PortalLayout({
       // Items without a permission key are open to anyone holding the role.
       return !item.permission || hasSalesPermission(user, item.permission);
     })
-    .map((item) => ({ ...item, locked: featureOff(item) }));
+    .map((item) => ({
+      ...item,
+      // Homeowners know the warranty chat as the Warranty Assistant.
+      name: user?.role === "homeowner" && item.href === "/warranty/chat" ? "Warranty Assistant" : item.name,
+      locked: featureOff(item),
+    }));
   const billingHref = workspace === "warranty" ? "/warranty/billing" : "/sales/billing";
+  // Only the company admin can change the plan; everyone else just sees what's locked.
+  const upgradeHref = user?.role === "admin" ? billingHref : null;
+  // Only the admin can pay; staff are told who to ask instead of being sent to Billing.
+  const billingLink = (label: string) =>
+    user?.role === "admin" ? <Link className="underline" href={billingHref}>{label}</Link> : "Ask your company admin.";
   const lockedHere = filteredNav.find((item) => item.locked && isNavActive(pathname, item.href));
   const analyticsLocked = /\/sales\/campaigns\/[^/]+\/analytics/.test(pathname) && user?.features?.["sales.reportsLevel2"] === false;
   const upgradeLabel = (item: NavItem) => item.feature ? user?.upgradePlans?.[item.feature] : undefined;
@@ -259,8 +282,8 @@ export default function PortalLayout({
           </div>
           <Separator className="bg-white/10" />
 
-          {/* Workspace Switcher */}
-          {user && (user?.hasWarrantyAccess || user?.hasSalesAccess) && (
+          {/* Workspace Switcher (homeowners have only Warranty Care, so they get none) */}
+          {user && user.role !== "homeowner" && (user?.hasWarrantyAccess || user?.hasSalesAccess) && (
             <div className="px-3 py-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -306,7 +329,7 @@ export default function PortalLayout({
             {filteredNav.map((item) => {
               const isActive = isNavActive(pathname, item.href);
               return (
-                <Link key={item.name} data-menu-path={item.href} href={item.locked && upgradeLabel(item) ? billingHref : item.href} className="block rounded-md focus-visible:outline-2 focus-visible:outline-white" aria-label={item.locked && upgradeLabel(item) ? `${item.name}: Upgrade to ${upgradeLabel(item)}` : item.name}>
+                <Link key={item.name} data-menu-path={item.href} href={item.locked && upgradeLabel(item) && upgradeHref ? upgradeHref : item.href} className="block rounded-md focus-visible:outline-2 focus-visible:outline-white" aria-label={item.locked && upgradeLabel(item) ? `${item.name}: Upgrade to ${upgradeLabel(item)}` : item.name}>
                   <motion.div
                     whileHover={{ x: 4 }}
                     transition={{ duration: 0.2 }}
@@ -471,7 +494,7 @@ export default function PortalLayout({
                   <Separator className="bg-white/10" />
 
                   {/* Mobile Workspace Switcher — mirrors the desktop one above. */}
-                  {user && (user?.hasWarrantyAccess || user?.hasSalesAccess) && (
+                  {user && user.role !== "homeowner" && (user?.hasWarrantyAccess || user?.hasSalesAccess) && (
                     <div className="px-3 py-2">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -507,7 +530,7 @@ export default function PortalLayout({
 
                   <nav className="no-scrollbar flex-1 space-y-1 overflow-y-auto p-3">
                     {filteredNav.map((item) => (
-                      <Link key={item.name} data-menu-path={item.href} href={item.locked && upgradeLabel(item) ? billingHref : item.href} onClick={closeMobileSidebar} className="block rounded-md focus-visible:outline-2 focus-visible:outline-white">
+                      <Link key={item.name} data-menu-path={item.href} href={item.locked && upgradeLabel(item) && upgradeHref ? upgradeHref : item.href} onClick={closeMobileSidebar} className="block rounded-md focus-visible:outline-2 focus-visible:outline-white">
                         <div className={`flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium transition-all ${isNavActive(pathname, item.href)
                           ? "bg-white/10 text-white font-semibold"
                           : "text-white/80 hover:bg-white/10 hover:text-white"
@@ -566,9 +589,9 @@ export default function PortalLayout({
           )}
         </AnimatePresence>
 
-        {user?.access?.locked && ["admin", "staff"].includes(user.role) && <div role="alert" className="border-b bg-muted px-5 py-3 text-sm">{user.access.reason === "credits_used" ? "Your free trial credits are used up." : "Your free trial has ended."} The portal is read-only until a plan is chosen; your data is kept. <Link className="underline" href={billingHref}>Choose a plan</Link></div>}
-        {user?.access?.inTrial && !user.access.locked && user.access.trialEndsAt && ["admin", "staff"].includes(user.role) && <div role="status" className="border-b bg-muted px-5 py-2 text-sm">Free trial: {Math.max(1, Math.ceil((Date.parse(user.access.trialEndsAt) - now) / 86_400_000))} days left. <Link className="underline" href={billingHref}>Choose a plan</Link></div>}
-        {user?.creditsExhausted && !user.access?.locked && ["admin", "staff"].includes(user.role) && <div role="status" className="border-b bg-muted px-5 py-3 text-sm">Your company has used all its credits. Email, SMS and AI replies are paused. <Link className="underline" href={billingHref}>View credits</Link></div>}
+        {user?.access?.locked && ["admin", "staff"].includes(user.role) && <div role="alert" className="border-b bg-muted px-5 py-3 text-sm">{user.access.reason === "credits_used" ? "Your free trial credits are used up." : "Your free trial has ended."} The portal is read-only until a plan is chosen; your data is kept. {billingLink("Choose a plan")}</div>}
+        {user?.access?.inTrial && !user.access.locked && user.access.trialEndsAt && ["admin", "staff"].includes(user.role) && <div role="status" className="border-b bg-muted px-5 py-2 text-sm">Free trial: {Math.max(1, Math.ceil((Date.parse(user.access.trialEndsAt) - now) / 86_400_000))} days left. {billingLink("Choose a plan")}</div>}
+        {user?.creditsExhausted && !user.access?.locked && ["admin", "staff"].includes(user.role) && <div role="status" className="border-b bg-muted px-5 py-3 text-sm">Your company has used all its credits. Email, SMS and AI replies are paused. {billingLink("View credits")}</div>}
         {workspace !== "trade" && !warrantyLocked && user?.role === "admin" && user.companyId && !user.isSuperAdmin && !user.access?.locked &&
           (user.setupStep ?? 1) < TOUR_DONE && user.features?.["account.guidedTour"] !== false && (
           <OnboardingTour home={WORKSPACE_HOME[workspace]} />
@@ -579,11 +602,16 @@ export default function PortalLayout({
           {warrantyLocked ? (
             <VerificationGate />
           ) : analyticsLocked ? (
-            <FeatureLocked name="Campaign analytics" upgradePlan={user?.upgradePlans?.["sales.reportsLevel2"]} billingHref={billingHref} />
+            <FeatureLocked name="Campaign analytics" upgradePlan={user?.upgradePlans?.["sales.reportsLevel2"]} billingHref={upgradeHref} />
           ) : lockedHere ? (
-            <FeatureLocked name={lockedHere.name} upgradePlan={upgradeLabel(lockedHere)} billingHref={billingHref} />
+            <FeatureLocked name={lockedHere.name} upgradePlan={upgradeLabel(lockedHere)} billingHref={upgradeHref} />
           ) : (
-            <div className="p-4 md:p-6">{children}</div>
+            <div className="p-4 md:p-6">
+              {workspace === "warranty" && user?.role === "homeowner" && (
+                <BuilderHeader name={user.companyName} logo={user.companyLogo} />
+              )}
+              {children}
+            </div>
           )}
         </div>
       </main>

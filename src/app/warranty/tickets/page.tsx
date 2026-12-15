@@ -217,7 +217,8 @@ function TicketsPageInner() {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<string>("all");
+  // "default" = homeowners see open tickets (ACTIVE), everyone else sees all; resolved stay one filter away.
+  const [statusChoice, setStatus] = useState<string>("default");
   const [priority, setPriority] = useState<string>("all");
   const [dateRange, setDateRange] = useState<string>("all");
   const [page, setPage] = useState(1);
@@ -229,6 +230,7 @@ function TicketsPageInner() {
 
   // Role-based filtering
   const isHomeowner = user?.role === "homeowner";
+  const status = statusChoice === "default" ? (isHomeowner ? "ACTIVE" : "all") : statusChoice;
   const canManage = user?.role === "admin" || user?.role === "staff";
 
   // Create-ticket modal
@@ -304,7 +306,7 @@ function TicketsPageInner() {
 
   const handleResetFilters = () => {
     setSearch("");
-    setStatus("all");
+    setStatus("default");
     setPriority("all");
     setDateRange("all");
     showToast("success", "Filters reset");
@@ -554,6 +556,7 @@ function TicketsPageInner() {
                         <SelectValue placeholder="Status" />
                       </SelectTrigger>
                       <SelectContent>
+                        {isHomeowner && <SelectItem value="ACTIVE">Open &amp; in progress</SelectItem>}
                         <SelectItem value="all">All Statuses</SelectItem>
                         <SelectItem value="OPEN">Open</SelectItem>
                         <SelectItem value="DISPATCHED">Dispatched</SelectItem>
@@ -623,7 +626,7 @@ function TicketsPageInner() {
                 {loadError && tickets.length === 0 ? (
                   <ErrorState error={loadError} title="Tickets couldn't be loaded" onRetry={fetchTickets} />
                 ) : tickets.length === 0 ? (
-                  search || status !== "all" || priority !== "all" || dateRange !== "all" ? (
+                  search || statusChoice !== "default" || priority !== "all" || dateRange !== "all" ? (
                     <EmptyState
                       icon={SearchX}
                       title="No tickets match these filters"

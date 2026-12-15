@@ -1,6 +1,7 @@
 import { requireWebsiteIntakeSecret, websiteVisitorKey } from "../middlewares/website-intake-auth.js";
 import { websiteIntake } from "../controllers/website-intake.controller.js";
 import { websiteSales } from "../controllers/website-sales.controller.js";
+import { websiteWarranty } from "../controllers/website-warranty.controller.js";
 import { Router } from "express";
 import { websiteGuard } from "../controllers/website-guard.controller.js";
 import { createRateLimiter } from "../middlewares/rate-limit.js";
@@ -16,6 +17,10 @@ router.post("/sales", requireWebsiteIntakeSecret,
   createRateLimiter({ max: 150, windowMs: 60_000, failClosed: true, keyFn: () => "website-sales-global" }),
   createRateLimiter({ max: 20, windowMs: 60_000, failClosed: true, keyFn: websiteVisitorKey }),
   (req, res, next) => req.body?.action === "book" ? bookingLimit(req, res, () => phoneBookingLimit(req, res, next)) : next(), websiteSales);
+router.post("/warranty", requireWebsiteIntakeSecret,
+  createRateLimiter({ max: 150, windowMs: 60_000, failClosed: true, keyFn: () => "website-warranty-global" }),
+  createRateLimiter({ max: 20, windowMs: 60_000, failClosed: true, keyFn: websiteVisitorKey }),
+  websiteWarranty);
 
 router.post("/intake", requireWebsiteIntakeSecret, createRateLimiter({ max: 100, windowMs: 60_000, label: "B2B intake global", failClosed: true, keyFn: () => "website" }), createRateLimiter({ max: 5, windowMs: 60_000, label: "B2B website intake", failClosed: true, keyFn: websiteVisitorKey }), websiteIntake);
 const limit = (label) => createRateLimiter({ max: 20, windowMs: 60_000, label });

@@ -570,7 +570,7 @@ function SettingsPageContent() {
               <PrivacyRequestsTab />
             </TabsContent>
             <TabsContent value="crm" className="space-y-6 focus-visible:outline-hidden">
-              {!crmAllowed ? <FeatureLocked name="CRM integrations" upgradePlan={user?.upgradePlans?.["sales.salesforce"]} billingHref="/sales/billing" /> : <>
+              {!crmAllowed ? <FeatureLocked name="CRM integrations" upgradePlan={user?.upgradePlans?.["sales.salesforce"]} billingHref={user?.role === "admin" ? "/sales/billing" : null} /> : <>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-6">
                   <Card className="border border-border/80 shadow-xs">

@@ -9,8 +9,7 @@ export type AdminPermission =
   | "support"
   | "costs"
   | "prompt-lab"
-  | "salesforce"
-  | "sales-coach";
+  | "salesforce";
 
 type AdminUser = {
   isSuperAdmin?: boolean;

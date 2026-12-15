@@ -70,6 +70,8 @@ const buttonVariants = {
 
 export default function CompanyPage() {
   const { user, updateProfile } = useAuth();
+  // Staff can view the company profile; only the admin can change it (enforced on the server too).
+  const readOnly = user?.role !== "admin";
 
   const [company, setCompany] = useState<CompanyData & { id?: string }>({
     name: "",
@@ -238,7 +240,14 @@ export default function CompanyPage() {
             </p>
           </motion.div>
 
-          <div className="grid md:grid-cols-2 gap-6">
+          {readOnly && (
+            <p role="status" className="rounded-lg border bg-muted px-4 py-3 text-sm text-muted-foreground">
+              View only. Your company admin can change these details and the warranty policy.
+            </p>
+          )}
+
+          {/* A disabled fieldset turns off every field and button inside it for staff. */}
+          <fieldset disabled={readOnly} className="grid md:grid-cols-2 gap-6 min-w-0">
             {/* Company Information Card */}
             <motion.div variants={cardVariants} whileHover="hover">
               <Card className="shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
@@ -255,7 +264,7 @@ export default function CompanyPage() {
                       whileTap={{ scale: 0.95 }}
                       className="relative group cursor-pointer"
                       data-tour="company-logo"
-                      onClick={() => document.getElementById("logo-upload")?.click()}
+                      onClick={() => !readOnly && document.getElementById("logo-upload")?.click()}
                     >
                       <Avatar className={`h-24 w-24 ring-2 ring-primary/20 transition-all group-hover:ring-primary/40 ${uploadingLogo ? "opacity-50" : ""}`}>
                         <AvatarImage src={company.logo} />
@@ -263,7 +272,7 @@ export default function CompanyPage() {
                           {company.name.charAt(0) || "C"}
                         </AvatarFallback>
                       </Avatar>
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className={`absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 transition-opacity ${readOnly ? "hidden" : "group-hover:opacity-100"}`}>
                         {uploadingLogo ? (
                           <Loader2 className="h-6 w-6 text-white animate-spin" />
                         ) : (
@@ -280,7 +289,7 @@ export default function CompanyPage() {
                       disabled={uploadingLogo}
                     />
                     <p className="text-xs text-muted-foreground">
-                      {uploadingLogo ? "Uploading..." : "Click to upload logo"}
+                      {readOnly ? "Company logo" : uploadingLogo ? "Uploading..." : "Click to upload logo"}
                     </p>
                   </div>
 
@@ -472,7 +481,7 @@ export default function CompanyPage() {
                 </CardContent>
               </Card>
             </motion.div>
-          </div>
+          </fieldset>
 
           {/* Help Card */}
           <motion.div

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { BookOpen, ExternalLink, FlaskConical, Loader2, RotateCcw } from "lucide-react";
+import { BookOpen, FlaskConical, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,7 +23,7 @@ type CoachPrompt = {
 
 const API = "/api/admin/sales-coach/prompts";
 
-/** Prompt Lab tab for the Sales Coach: four prompts (save = live) and its own knowledge base. */
+/** Prompt Lab tab for the builders' Sales Coach: four prompts (save = live for every builder) and its shared knowledge base. */
 export default function SalesCoachLab() {
   const [saved, setSaved] = useState<CoachPrompt[] | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -88,19 +87,16 @@ export default function SalesCoachLab() {
             <BookOpen className="h-3.5 w-3.5" /> Knowledge base
           </button>
         </div>
-        <Button asChild variant="ghost" size="sm" className="gap-1.5">
-          <Link href="/admin/sales-coach" target="_blank">
-            Try it in Sales Coach <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
-        </Button>
+        <p className="text-[11px] text-muted-foreground">Builders on Premium use it in Sales Hub, Sales Coach.</p>
       </CardHeader>
 
       <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-3">
         {tab === "kb" ? (
           <>
             <p className="text-[11px] text-muted-foreground">
-              Training material for the team: pricing, competitor notes, objection scripts. Only the Sales Coach reads
-              these. It also reads the B2B agent&apos;s knowledge base for product facts.
+              General home-selling material for every builder: objection scripts, discovery guides, fair-housing
+              basics. Only the Sales Coach reads these. Each builder&apos;s own sales knowledge base supplies their
+              homes, prices and incentives.
             </p>
             <KnowledgeBasePanel agent="coach" />
           </>

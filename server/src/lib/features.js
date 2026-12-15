@@ -36,6 +36,7 @@ export const FEATURES = [
   { key: "sales.blog", workspace: "sales", name: "Blog", description: "Blog posts and the public blog." },
   { key: "sales.knowledgeBase", workspace: "sales", name: "Sales knowledge base", description: "Documents the sales AI answers from." },
   { key: "sales.salesforce", workspace: "sales", name: "Salesforce", description: "Connecting and syncing the builder's own Salesforce." },
+  { key: "sales.coach", workspace: "sales", name: "Sales Coach", description: "Role-play practice selling homes to buyers, with scored feedback and Ask the Coach." },
   { key: "messaging.sms", workspace: null, name: "Text messages", description: "Sending SMS from either workspace." },
 ];
 

@@ -34,9 +34,9 @@ import {
   CalendarDays,
   ArrowRight,
   CheckCircle2,
-  Building2,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { HomeownerDashboard } from "@/components/warranty/HomeownerDashboard";
 
 // Types
 type Period = "7d" | "30d" | "90d";
@@ -69,13 +69,6 @@ interface Ticket {
   createdAt: string;
   warrantyYear: number;
 }
-
-const statusColors: Record<string, string> = {
-  OPEN: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-  DISPATCHED:
-    "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
-  RESOLVED: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-};
 
 const statusStyles: Record<
   TicketStatus,
@@ -149,7 +142,6 @@ export default function DashboardPage() {
   const [period, setPeriod] = useState<Period>("7d");
   const [kpis, setKpis] = useState<KPIs | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [claimCounts, setClaimCounts] = useState({ total: 0, active: 0, resolved: 0 });
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [systemHealth, setSystemHealth] = useState({
@@ -186,51 +178,12 @@ export default function DashboardPage() {
     }
   }, []);
 
-  // Fetch Homeowner Tickets & Stats
-  const fetchHomeownerData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await api.get<{ totalClaims: number; activeClaims: number; resolvedClaims: number; recentTickets: Partial<Ticket>[] }>(
-        "/api/dashboard/homeowner",
-      );
-      setClaimCounts({
-        total: data.totalClaims,
-        active: data.activeClaims,
-        resolved: data.resolvedClaims,
-      });
-      setTickets(
-        data.recentTickets.map((t, index) => ({
-          id: t.id ?? `ticket-${index}`,
-          homeowner: {
-            name: t.homeowner?.name || user?.name || "Me",
-            email: t.homeowner?.email || "",
-          },
-          property: t.property ? { address: t.property.address } : undefined,
-          issueType: t.issueType ?? "Unknown issue",
-          ticketType: t.ticketType ?? undefined,
-          warrantyYear: t.warrantyYear ?? 1,
-          priority: (t.priority ?? "MEDIUM") as TicketPriority,
-          status: (t.status ?? "OPEN") as TicketStatus,
-          createdAt: t.createdAt ?? new Date().toISOString(),
-        })),
-      );
-    } catch (error) {
-      console.error("Error fetching homeowner tickets:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [user?.name]);
-
+  // The homeowner view (HomeownerDashboard) loads its own data.
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      if (isHomeowner) {
-        fetchHomeownerData();
-      } else {
-        fetchAdminStats(period);
-      }
-    }, 0);
+    if (isHomeowner) return;
+    const timeout = window.setTimeout(() => fetchAdminStats(period), 0);
     return () => window.clearTimeout(timeout);
-  }, [period, isHomeowner, fetchAdminStats, fetchHomeownerData]);
+  }, [period, isHomeowner, fetchAdminStats]);
 
   const handlePeriodChange = (newPeriod: Period) => {
     if (newPeriod === period) return;
@@ -252,189 +205,11 @@ export default function DashboardPage() {
     }
   };
 
-  const homeownerStats = {
-    totalProperties: user?.properties?.length || 0,
-    activeClaims: claimCounts.active,
-    resolvedClaims: claimCounts.resolved,
-  };
-
   return (
     <ProtectedRoute allowedRoles={["admin", "staff", "homeowner"]}>
       <PortalLayout>
         {isHomeowner ? (
-          <motion.div
-            variants={staggerContainer}
-            initial="hidden"
-            animate="visible"
-            className="space-y-6 p-4 sm:p-6 md:p-8 max-w-7xl mx-auto">
-            {/* Header */}
-            <div className="pb-2">
-              <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[#0F3B3D] dark:text-slate-100">
-                Welcome, {user?.name}!
-              </h1>
-              <p className="text-muted-foreground mt-1 text-sm">
-                Manage your registered properties and track warranty claims.
-              </p>
-            </div>
-
-            {/* KPI Cards Grid */}
-            <motion.div
-              variants={fadeInUp}
-              className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-              <Card className="hover:shadow-md transition-all">
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-gray-500 dark:text-slate-400">
-                    Registered Properties
-                  </CardTitle>
-                  <Building2 className="h-4 w-4 text-[#0F3B3D] dark:text-[#a0c5c7]" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-[#0F3B3D] dark:text-slate-100">
-                    {homeownerStats.totalProperties}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Properties registered to your account
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="hover:shadow-md transition-all">
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-gray-500 dark:text-slate-400">
-                    Total Claims
-                  </CardTitle>
-                  <TicketCheck className="h-4 w-4 text-blue-500" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-[#0F3B3D] dark:text-slate-100">
-                    {claimCounts.total}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Claims submitted to builders
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="hover:shadow-md transition-all">
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-gray-500 dark:text-slate-400">
-                    Active Claims
-                  </CardTitle>
-                  <AlertCircle className="h-4 w-4 text-yellow-500" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-[#0F3B3D] dark:text-slate-100">
-                    {homeownerStats.activeClaims}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Pending maintenance issues
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="hover:shadow-md transition-all">
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-gray-500 dark:text-slate-400">
-                    Resolved Claims
-                  </CardTitle>
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-[#0F3B3D] dark:text-slate-100">
-                    {homeownerStats.resolvedClaims}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Fully resolved issues
-                  </p>
-                </CardContent>
-              </Card>
-            </motion.div>
-
-            {/* Recent Claims (Homeowner specific) */}
-            <motion.div variants={fadeInUp}>
-              <Card className="overflow-hidden">
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle className="text-lg font-bold text-[#0F3B3D] dark:text-slate-100">
-                      My Recent Claims
-                    </CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                      Detailed status of your submitted warranty requests
-                    </p>
-                  </div>
-                </CardHeader>
-                <CardContent className="p-0 overflow-x-auto">
-                  {loading ? (
-                    <div className="p-8 text-center">
-                      <Skeleton className="h-20 w-full" />
-                    </div>
-                  ) : tickets.length > 0 ? (
-                    <Table className="min-w-150 md:min-w-full">
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="pl-4">
-                            Property Address
-                          </TableHead>
-                          <TableHead>Issue Type</TableHead>
-                          <TableHead>Priority</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead className="text-right pr-4">
-                            Actions
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {tickets.slice(0, 5).map((ticket) => (
-                          <TableRow key={ticket.id}>
-                            <TableCell className="text-gray-500 dark:text-slate-400 pl-4">
-                              {ticket.property?.address}
-                            </TableCell>
-                            <TableCell className="font-medium text-gray-700 dark:text-slate-200">
-                              {ticket.issueType}
-                            </TableCell>
-                            <TableCell>
-                              <Badge
-                                variant="outline"
-                                className="capitalize text-xs">
-                                {ticket.priority.toLowerCase()}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Badge className={statusColors[ticket.status]}>
-                                {ticket.status.replace("_", " ")}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-right pr-4">
-                              <Link href={`/warranty/tickets/${ticket.id}`}>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="text-[#0F3B3D] dark:text-[#a0c5c7] hover:bg-[#0F3B3D]/10 dark:hover:bg-[#0F3B3D]/20">
-                                  View
-                                </Button>
-                              </Link>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  ) : (
-                    <div className="text-center py-12 text-gray-400 dark:text-slate-500">
-                      <TicketCheck className="h-12 w-12 mx-auto opacity-20 text-[#0F3B3D] dark:text-[#a0c5c7] mb-2" />
-                      <p className="text-sm font-medium">
-                        You haven&apos;t filed any warranty claims yet.
-                      </p>
-                      <Link
-                        href="/warranty/chat"
-                        className="text-xs text-[#0F3B3D] dark:text-[#a0c5c7] underline mt-1 block">
-                        Ask the AI assistant to file a claim for you!
-                      </Link>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </motion.div>
-          </motion.div>
+          <HomeownerDashboard />
         ) : (
           <motion.div
             variants={staggerContainer}

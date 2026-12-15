@@ -37,6 +37,7 @@ const BASIC_FEATURES = Object.freeze({
   "sales.salesforce": false,
   "sales.reports": false,
   "sales.reportsLevel2": false,
+  "sales.coach": false,
   "messaging.sms": true,
   "account.guidedTour": true,
   "account.creditTopUp": true,
@@ -112,6 +113,7 @@ const PREMIUM_FEATURES = Object.freeze({
   "sales.blog": true,
   "sales.news": true,
   "sales.reportsLevel2": true,
+  "sales.coach": true,
 });
 
 // Credits are USD integer micros: $1 = 1,000,000. Trial credits are a one-time

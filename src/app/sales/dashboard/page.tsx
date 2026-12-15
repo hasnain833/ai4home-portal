@@ -38,6 +38,7 @@ import {
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
+import { MyWork } from "@/components/sales/MyWork";
 
 const statusColors: Record<string, string> = {
   New: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 border-blue-200/50",
@@ -172,6 +173,10 @@ export default function SalesDashboardPage() {
   });
   const [syncing, setSyncing] = useState(false);
   const [period, setPeriod] = useState<"7d" | "30d" | "90d">("30d");
+  // One view at a time: "My work" (own leads and appointments) or the company numbers.
+  // Staff start on their own work; admins start on the company.
+  const [viewChoice, setView] = useState<"default" | "mine" | "company">("default");
+  const view = viewChoice === "default" ? (user?.role === "staff" ? "mine" : "company") : viewChoice;
   const { data: perf } = useQuery<AgentPerformance>(
     isHomeowner || user?.features?.["sales.reportsLevel2"] === false ? null : `/api/sales/dashboard/agent-performance?period=${period}`,
   );
@@ -298,7 +303,21 @@ export default function SalesDashboardPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="flex gap-1 rounded-lg bg-muted p-0.5">
+              <div role="group" aria-label="Dashboard view" className="flex gap-1 rounded-lg bg-muted p-0.5">
+                {([["mine", "My work"], ["company", "Company"]] as const).map(([v, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setView(v)}
+                    aria-pressed={view === v}
+                    className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                      view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+                    }`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {view === "company" && (<div className="flex gap-1 rounded-lg bg-muted p-0.5">
                 {(["7d", "30d", "90d"] as const).map((p) => (
                   <button
                     key={p}
@@ -310,7 +329,7 @@ export default function SalesDashboardPage() {
                     {p.replace("d", " days")}
                   </button>
                 ))}
-              </div>
+              </div>)}
               {!isHomeowner && user?.features?.["sales.salesforce"] !== false && (<Button
                 variant="outline"
                 size="sm"
@@ -347,6 +366,10 @@ export default function SalesDashboardPage() {
               </DropdownMenu>)}
             </div>
           </motion.div>
+
+          {view === "mine" && <MyWork />}
+
+          {view === "company" && (<>
 
           {/* Key numbers: one row, one period (set in the header). Closed Won has
               no won-on date, so it is all-time and says so. */}
@@ -668,6 +691,7 @@ export default function SalesDashboardPage() {
               </Card>
             </div>
           </motion.div>
+          </>)}
         </motion.div>
       </PortalLayout>
     </ProtectedRoute>

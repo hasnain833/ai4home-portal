@@ -23,6 +23,8 @@ import {
   IDENTIFY_SYSTEM_PROMPT,
   DIAGNOSTIC_SYSTEM_PROMPT,
   RESOLUTION_SYSTEM_PROMPT,
+  VISITOR_INTAKE_SYSTEM_PROMPT,
+  visitorDiagnosticPrompt,
   COMPLIANCE_MONITOR_PROMPT,
   COMPLIANCE_REVIEW_TEMPLATE,
   KB_EMPTY_CONTEXT,
@@ -70,11 +72,14 @@ export function trackStepReplies(issueState, priorTranscript, newMsg) {
   return issueState;
 }
 
-export function diagnosisStuck(issueState) {
+// Website visitors get more room to fix it themselves before it is logged.
+const VISITOR_LIMITS = { turns: 6, stuck: 3 };
+
+export function diagnosisStuck(issueState, { turns = MAX_DIAGNOSE_TURNS, stuck = MAX_STUCK_REPLIES } = {}) {
   return (
-    (issueState.diagnoseTurns || 0) >= MAX_DIAGNOSE_TURNS ||
-    (issueState.stepDone || 0) >= MAX_STUCK_REPLIES ||
-    (issueState.stepBlocked || 0) >= MAX_STUCK_REPLIES
+    (issueState.diagnoseTurns || 0) >= turns ||
+    (issueState.stepDone || 0) >= stuck ||
+    (issueState.stepBlocked || 0) >= stuck
   );
 }
 
@@ -144,6 +149,21 @@ const EMAIL_RE = /[^\s<>@,;]+@[^\s<>@,;]+\.[a-z]{2,}/i;
 function emailIn(text) {
   const match = String(text || "").match(EMAIL_RE);
   return match ? match[0].replace(/[.,;]+$/, "") : null;
+}
+
+/**
+ * Website visitors: whatever they type is their home. Nothing is looked up,
+ * and coverage is in force so the whole flow can be tried.
+ */
+export function visitorHome(query) {
+  const email = emailIn(query);
+  return {
+    id: "visitor-home",
+    address: email ? null : String(query || "").replace(/\s+/g, " ").trim().slice(0, 200) || null,
+    homeownerId: null,
+    communityId: null,
+    coverageTerm: new Date(Date.now() + 240 * 24 * 60 * 60 * 1000).toISOString(),
+  };
 }
 
 function trackKbRefs(issueState, results) {
@@ -342,6 +362,12 @@ function unescapeModelText(text) {
 // Said only after createWarrantyTicket has returned a ticket. The team is
 // notified (notifyTicketCreated); nothing guarantees when they call, so no
 // promise of contact.
+// Website visitors: nobody is notified, so an emergency reply must not make
+// them wait on a team that was never told.
+function visitorEmergencyLine(ref) {
+  return `Your issue has been logged as ticket ${ref} and flagged as urgent. Please don't wait on a reply for this: if anyone is in danger call 911 now, and call your builder's emergency line directly.`;
+}
+
 function claimLine(isEmergency, ref = "") {
   const as = ref ? ` as ticket ${ref}` : "";
   return isEmergency
@@ -363,6 +389,7 @@ async function fileClaim({
   // Use the classifier's summary as the ticket description — for filing from
   // the photo card, where the only description is what the homeowner typed.
   describeWithSummary = false,
+  visitor = null,
 }) {
   const classification = await classifyClaim({
     companyId: company.id,
@@ -380,6 +407,19 @@ async function fileClaim({
   issueState.location = classification.location;
   issueState.isEmergency = classification.isEmergency;
   issueState.classifiedAt = new Date().toISOString();
+
+  // Website visitor: the same reply a homeowner gets, with no ticket written.
+  if (visitor) {
+    if (!propertyId) return { filed: null, reason: "identity", classification };
+    issueState.ticketFiled = true;
+    const ref = `WC-${1000 + Math.floor(Math.random() * 9000)}`;
+    return {
+      filed: { visitor: true },
+      classification,
+      line: resolved ? RESOLVED_LINE : classification.isEmergency ? visitorEmergencyLine(ref) : claimLine(false, ref),
+      ticketId: ref,
+    };
+  }
 
   if (sandboxMode) {
     const homeowner = homeownerId
@@ -469,7 +509,13 @@ function lookupGiveUpLine(company) {
   );
 }
 
-export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode = false, draftPrompts = null, sandboxCommunityId = null, photoStepDone = false }) {
+/**
+ * `visitor` ({ photoCount, help }) runs the full homeowner flow for a website visitor:
+ * whatever they type is their home, nothing is read from or written to the
+ * database, and filing returns a reference without creating a ticket.
+ */
+export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode = false, draftPrompts = null, sandboxCommunityId = null, photoStepDone = false, portalHomeowner = false, visitor = null }) {
+  const noWrites = sandboxMode || Boolean(visitor);
   const transcript = [...(convo.transcript || []), { role: "user", content: newMsg, at: new Date().toISOString() }];
   const messages = toAnthropicMessages(transcript);
 
@@ -487,6 +533,7 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
   const priorDone = issueState.stepDone || 0;
   const priorBlocked = issueState.stepBlocked || 0;
   let filedThisTurn = false;
+  let escalatedThisTurn = false;
   let communityId = null;
   let property = null;
   let kbHits = [];
@@ -497,7 +544,9 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
   if (sandboxMode && sandboxCommunityId) {
     communityId = sandboxCommunityId;
   }
-  if (propertyId) {
+  if (propertyId && visitor) {
+    property = issueState.visitorHome || null;
+  } else if (propertyId) {
     property = await prisma.property.findUnique({ where: { id: propertyId } }).catch(() => null);
     communityId = property?.communityId || null;
   }
@@ -536,8 +585,9 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     };
     issueState.propertyAddress = chosen.address || null;
     delete issueState.propertyChoices;
+    if (visitor) issueState.visitorHome = chosen;
 
-    if (!sandboxMode) {
+    if (!noWrites) {
       await prisma.warrantyConversation.update({
         where: { id: convo.id },
         data: { propertyId, homeownerId, issueState },
@@ -555,7 +605,7 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     delete issueState.justIdentified;
     delete issueState.lookupFailed;
     const finalTranscript = [...transcript, { role: "agent", content: replyText, at: new Date().toISOString() }];
-    if (!sandboxMode) {
+    if (!noWrites) {
       await prisma.warrantyConversation.update({
         where: { id: convo.id },
         data: {
@@ -566,7 +616,7 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
         },
       });
     }
-    return { reply: replyText, phase: nextPhase, issueState, kbHits, options: turnOptions, photoRequest };
+    return { reply: replyText, phase: nextPhase, issueState, kbHits, options: turnOptions, photoRequest, transcript: finalTranscript, propertyId, ticketId };
   };
 
   if (!propertyId && homeownerId) {
@@ -611,7 +661,7 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     } else {
       const email = emailIn(newMsg);
       if (email) {
-        const matches = await prisma.property
+        const matches = visitor ? [visitorHome(email)] : await prisma.property
           .findMany({
             where: {
               companyId: company.id,
@@ -648,7 +698,7 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
   // Every filing goes through here. A system failure is remembered so the
   // next message retries it; the conversation lock stops a double file.
   const file = async (args) => {
-    const result = await fileClaim({ company, convo, transcript, issueState, homeownerId, propertyId, sandboxMode, ...args });
+    const result = await fileClaim({ company, convo, transcript, issueState, homeownerId, propertyId, sandboxMode, visitor, ...args });
     if (result.filed) {
       filedThisTurn = true;
       if (result.ticketId) ticketId = result.ticketId;
@@ -679,12 +729,18 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
   // A question about photos must keep the card available, not silently file.
   if (issueState.photoStep === "REQUESTED" && !ticketId && !sandboxMode) {
     const newEmergency = hazard?.severity === SEVERITY.EMERGENCY && !advisedFor(hazard);
+    // A visitor whose last step worked after all: nothing to log.
+    if (visitor && !newEmergency && reportsProblemFixed(newMsg) && !reportsProblemStillPresent(newMsg)) {
+      issueState.photoStep = "DONE";
+      delete issueState.pendingSummary;
+      return finish(`Glad that's sorted!\n\n${RESOLVED_LINE}`, "RESOLVE");
+    }
     if (!photoStepDone && !isPhotoStepReply(newMsg) && !newEmergency) {
       photoRequest = { max: MAX_PHOTOS_PER_CLAIM };
       return finish(`A close-up and a wider photo of the issue are helpful. Use the photo card below, or type "skip" to continue without photos.`, "RESOLVE");
     }
     issueState.photoStep = "DONE";
-    const photos = await countConversationPhotos(convo.id);
+    const photos = visitor ? visitor.photoCount || 0 : await countConversationPhotos(convo.id);
     const fromChat = !issueState.pendingSummary;
     // A typed reply can raise a new hazard ("now it's sparking"); it still gets its step.
     const safety = hazard && !advisedFor(hazard) ? `${safetyLine(hazard)}\n\n` : "";
@@ -717,7 +773,12 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
   let retrievalStatus = null;
 
   const live = draftPrompts ? null : await getLivePrompts(AGENT_TYPES.WARRANTY);
-  const phasePrompts = {
+  const phasePrompts = visitor ? {
+    INTAKE: VISITOR_INTAKE_SYSTEM_PROMPT,
+    IDENTIFY: IDENTIFY_SYSTEM_PROMPT,
+    DIAGNOSE: visitorDiagnosticPrompt(visitor.help || undefined),
+    RESOLVE: live?.RESOLVE ?? RESOLUTION_SYSTEM_PROMPT,
+  } : {
     INTAKE:   (draftPrompts?.INTAKE   ?? live?.INTAKE   ?? INTAKE_SYSTEM_PROMPT),
     IDENTIFY: (draftPrompts?.IDENTIFY ?? live?.IDENTIFY ?? IDENTIFY_SYSTEM_PROMPT),
     DIAGNOSE: (draftPrompts?.DIAGNOSE ?? live?.DIAGNOSE ?? DIAGNOSTIC_SYSTEM_PROMPT),
@@ -830,12 +891,25 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
   }
   // Last in the prompt: when the document search fails, the model can mistake
   // that for a failed property lookup and ask for an address it already has.
-  if (propertyId) {
+  if (propertyId && visitor) {
+    system += "\n\nTheir home is already on file. Never ask for their email, address, account or property details, and never mention looking anything up.";
+  } else if (propertyId) {
     system += "\n\nIdentification is complete: the system found their property" +
       (property?.address ? ` (${property.address})` : "") +
       ". Never ask for their email or property address, and never say the property or their file was not found or still needs pulling up. " +
       "If the warranty documents could not be searched, that is a separate matter and does not affect this. " +
       (issueState.justIdentified ? "Open by naming the address, then carry on with the issue." : "Carry on with the issue.");
+  }
+  // Client request (homeowner portal redesign): when an item is not covered, point the homeowner to the
+  // manual section for it. Appended at runtime so saved prompt versions get it too. Portal only: a
+  // widget visitor is not signed in and cannot open the manual.
+  if (portalHomeowner && (currentPhase === "DIAGNOSE" || currentPhase === "RESOLVE")) {
+    system += "\n\nHome Manual links: this homeowner is signed in to the portal and has a Home Manual. " +
+      "When the reference documents say this item is not covered (an exclusion, normal wear, or homeowner maintenance), or coverage is EXPIRED, " +
+      "end that reply with one Markdown link to the matching manual section, written exactly like [Home Manual: Plumbing](/warranty/manual#plumbing). " +
+      "Sections: hvac (heating and cooling), plumbing, electrical, drywall (drywall and paint), flooring, roof (roof, gutters, windows), grading (grading and drainage), " +
+      "monthly, quarterly, semiannual (maintenance checklists). If no section matches, link [your builder warranty](/warranty/manual#warranty). " +
+      "Use no other links. The link is guidance, not a coverage decision: the warranty team still decides.";
   }
   const unresolved = usedTokens(system);
   if (unresolved.length) {
@@ -875,10 +949,12 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
   const stepBlocked = (issueState.stepBlocked || 0) > priorBlocked;
   const problemStillPresent = reportsProblemStillPresent(newMsg);
   const problemFixed = reportsProblemFixed(newMsg);
-  const forceHandoff = currentPhase === "DIAGNOSE" && (
-    diagnosisStuck(issueState) || stepBlocked ||
-    (stepCompleted && problemStillPresent) || (waitingForOutcome && !problemFixed)
-  );
+  // Visitors: only the limits end troubleshooting; one "can't" or "still broken" gets another step.
+  // A visitor who just did a step is first asked whether it worked.
+  const forceHandoff = currentPhase === "DIAGNOSE" && (visitor
+    ? diagnosisStuck(issueState, VISITOR_LIMITS) && !problemFixed && !(stepCompleted && !problemStillPresent)
+    : diagnosisStuck(issueState) || stepBlocked ||
+      (stepCompleted && problemStillPresent) || (waitingForOutcome && !problemFixed));
   let askOutcome = false;
   if (currentPhase === "DIAGNOSE" && input.action !== "escalate_emergency") {
     // Neither completing a step nor failing it is proof of a fixed problem.
@@ -887,11 +963,14 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
       if (forceHandoff) {
         input.transition_phase = "RESOLVE";
         delete issueState.awaitingStepOutcome;
-      } else if (stepCompleted && !problemFixed) {
+      } else if (stepCompleted && !problemFixed && !problemStillPresent) {
         askOutcome = true;
         issueState.awaitingStepOutcome = true;
         input.transition_phase = "STAY";
         replyText = "Thanks for doing that. Is the problem fixed, or is it still happening?";
+      } else if (visitor) {
+        // Visitors are not handed off on the answer, so it is cleared here.
+        delete issueState.awaitingStepOutcome;
       }
     }
   }
@@ -915,8 +994,11 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
       // A street address must look like one (a number and some street), so a
       // fragment like "Main" cannot list other people's homes.
       const plausibleAddress = /\d/.test(query) && query.replace(/\s+/g, " ").length >= 8;
-      const properties = byEmail || plausibleAddress
-        ? await prisma.property
+      const properties = !(byEmail || plausibleAddress)
+        ? []
+        : visitor
+        ? [visitorHome(query)]
+        : await prisma.property
             .findMany({
               where: {
                 companyId: company.id,
@@ -927,14 +1009,15 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
               },
               orderBy: { createdAt: "desc" },
             })
-            .catch(() => [])
-        : [];
+            .catch(() => []);
 
       if (properties.length === 1) {
         await adoptProperty(properties[0]);
         if (!byEmail) issueState.identifiedBy = "address";
         issueState.justIdentified = true;
-        replyText = `Thanks — I've got your home at ${properties[0].address}.`;
+        replyText = properties[0].address
+          ? `Thanks — I've got your home at ${properties[0].address}.`
+          : "Thanks — I've found your warranty file.";
         nextPhase = "DIAGNOSE";
       } else if (properties.length > 1 && byEmail) {
         // Every match belongs to the owner of that email, so listing them is safe.
@@ -975,7 +1058,7 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
       replyText = await escalate(reason, input.message || "");
       if (ticketId || filedThisTurn) nextPhase = "RESOLVE";
       else if (!homeownerId) nextPhase = "IDENTIFY";
-    } else if (input.transition_phase === "RESOLVE" || diagnosisStuck(issueState)) {
+    } else if (input.transition_phase === "RESOLVE" || diagnosisStuck(issueState, visitor ? VISITOR_LIMITS : undefined)) {
       // Server-enforced: past the question limit, or the homeowner keeps saying
       // they already did it / can't, the chat moves to logging it.
       nextPhase = "RESOLVE";
@@ -1039,7 +1122,8 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
   }
   const confirmedActions = [
     propertyId ? `- The homeowner's property is identified${property?.address ? `: ${property.address}` : ""}.` : "",
-    ticketId || filedThisTurn ? "- A ticket for this issue has been filed by the system, and the warranty team notified." : "",
+    (ticketId || filedThisTurn) && visitor ? `- A ticket reference (${ticketId}) was given. Nobody has been notified or dispatched.` : "",
+    (ticketId || filedThisTurn) && !visitor ? "- A ticket for this issue has been filed by the system, and the warranty team notified." : "",
   ].filter(Boolean).join("\n") || "- None. No ticket has been filed, and nobody has been notified or dispatched.";
 
   const safetyCheck = await toolCall({
@@ -1143,10 +1227,16 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
   // An emergency: escalate the ticket on file, or file one now. The reply
   // says only what actually happened.
   async function escalate(reason, lead) {
+    // The model's action and the safety review can both escalate one turn: say it once.
+    if (escalatedThisTurn) return lead || "";
+    escalatedThisTurn = true;
     const prefix = lead ? `${lead}\n\n` : "";
     if (sandboxMode && !ticketId) {
       const result = await file({ description: reason, forceEmergency: true });
       return result.filed ? `${prefix}${result.line}` : `${prefix}${EMERGENCY_NO_IDENTITY}`;
+    }
+    if (ticketId && visitor) {
+      return `${prefix}${visitorEmergencyLine(ticketId)}`;
     }
     if (ticketId) {
       const escalated = await escalateWarrantyTicket(ticketId, { reason }).catch(() => null);
@@ -1156,7 +1246,7 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     }
     const result = await file({ description: reason, forceEmergency: true });
     if (result.filed) return `${prefix}${result.line}`;
-    if (result.reason !== "error") {
+    if (result.reason !== "error" && !visitor) {
       await prisma.warrantyConversation
         .update({ where: { id: convo.id }, data: { status: "ESCALATED" } })
         .catch(() => null);

@@ -81,12 +81,17 @@ export const updateCompany = async (req, res) => {
     const isAdmin = String(session.role).toUpperCase() === "ADMIN" || session.isSuperAdmin === true;
     const canManageSettings = hasSalesPermission(session, "settings.manage");
 
+    // The company profile and warranty policy are the admin's: staff can view them, not change them.
+    // botColor stays open: staff set the chat widget color from the AI Assistant page.
+    const PROFILE_FIELDS = ["name", "logo", "email", "phone", "address", "warrantyPolicy"];
+
     const sent = (fields) => fields.filter((f) => req.body[f] !== undefined);
     const refusedSettings = canManageSettings ? [] : sent(SETTINGS_FIELDS);
     const refusedCompliance = isAdmin ? [] : sent(COMPLIANCE_FIELDS);
+    const refusedProfile = isAdmin ? [] : sent(PROFILE_FIELDS);
     // Named explicitly so a caller can tell which field was refused rather than
     // guessing why the whole request failed.
-    const refused = [...refusedSettings, ...refusedCompliance];
+    const refused = [...refusedSettings, ...refusedCompliance, ...refusedProfile];
     if (refused.length) {
       return res.status(403).json({
         message: `You do not have permission to change: ${refused.join(", ")}.`,
@@ -337,8 +342,9 @@ export const uploadCompanyLogo = async (req, res) => {
   try {
     const session = req.user;
 
-    if (!session || (session.role !== "STAFF" && session.role !== "ADMIN")) {
-      return res.status(403).json({ message: "Unauthorized" });
+    // Admin only, like the rest of the company profile.
+    if (!session || (session.role !== "ADMIN" && session.isSuperAdmin !== true)) {
+      return res.status(403).json({ message: "Only your company admin can change the logo." });
     }
 
     const file = req.file;

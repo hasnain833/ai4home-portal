@@ -81,7 +81,7 @@ const PROBE_EXAMPLES: Record<string, string> = {
   sales: "do you have move-in ready homes?",
   help: "how do I import leads?",
   b2b: "does it sync with Salesforce?",
-  coach: "how do I answer \"we already have Salesforce\"?",
+  coach: "how do I answer \"rates are too high, we'll wait\"?",
 };
 
 const POLL_MS = 4000;

@@ -13,6 +13,27 @@ import { Send, Bot, User, Loader2, Plus } from "lucide-react";
 import PromptSuggestions from "./PromptSuggestions";
 import PhotoRequestCard from "./PhotoRequestCard";
 
+// The portal assistant may point to the homeowner's manual as [label](/warranty/manual#section).
+// Only that path becomes a link; any other Markdown link stays plain text.
+const MANUAL_LINK_RE = /\[([^\]\n]{1,80})\]\((\/warranty\/manual(?:#[a-z-]{1,30})?)\)/g;
+
+function withManualLinks(text: string) {
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(MANUAL_LINK_RE)) {
+    parts.push(text.slice(last, m.index));
+    parts.push(
+      <a key={m.index} href={m[2]} target="_blank" rel="noopener" className="font-medium underline underline-offset-2">
+        {m[1]}
+      </a>,
+    );
+    last = m.index + m[0].length;
+  }
+  if (!parts.length) return text;
+  parts.push(text.slice(last));
+  return parts;
+}
+
 interface Message {
   id: string;
   role: "user" | "agent";
@@ -26,6 +47,8 @@ interface WarrantyChatProps {
   themeColor?: string;
   botName?: string;
   logoUrl?: string;
+  /** A person avatar for the assistant; shown instead of the logo when set. */
+  avatarUrl?: string;
   tagline?: string;
   homeownerId?: string;
   isWidget?: boolean;
@@ -33,15 +56,27 @@ interface WarrantyChatProps {
 
 function AgentAvatar({
   logoUrl,
+  avatarUrl,
   botName,
   themeColor,
   size = 24,
 }: {
   logoUrl?: string;
+  avatarUrl?: string;
   botName: string;
   themeColor: string;
   size?: number;
 }) {
+  if (avatarUrl) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={botName}
+        className="rounded-full object-cover shrink-0"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   if (logoUrl) {
     return (
       <img
@@ -67,6 +102,7 @@ export default function WarrantyChat({
   themeColor = "#0F3B3D",
   botName = "Warranty Assistant",
   logoUrl,
+  avatarUrl,
   tagline = "Tell me what's going on with your home, and I'll help you resolve it or submit a warranty request.",
   homeownerId,
   isWidget = false,
@@ -166,7 +202,9 @@ export default function WarrantyChat({
         style={{ backgroundColor: themeColor }}
       >
         <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center overflow-hidden shrink-0">
-          {logoUrl ? (
+          {avatarUrl ? (
+            <img src={avatarUrl} alt={botName} className="w-full h-full object-cover" />
+          ) : logoUrl ? (
             <img src={logoUrl} alt={botName} className="w-full h-full object-contain bg-white" />
           ) : (
             <Bot className="w-5 h-5 text-white" />
@@ -205,7 +243,7 @@ export default function WarrantyChat({
               hasUserMessages ? "pb-2" : "my-auto"
             }`}
           >
-            <AgentAvatar logoUrl={logoUrl} botName={botName} themeColor={themeColor} size={56} />
+            <AgentAvatar logoUrl={logoUrl} avatarUrl={avatarUrl} botName={botName} themeColor={themeColor} size={56} />
             <h3 className="mt-3 text-base font-semibold text-slate-800 dark:text-slate-100">
               {botName}
             </h3>
@@ -225,7 +263,7 @@ export default function WarrantyChat({
                     <User size={14} />
                   </div>
                 ) : (
-                  <AgentAvatar logoUrl={logoUrl} botName={botName} themeColor={themeColor} />
+                  <AgentAvatar logoUrl={logoUrl} avatarUrl={avatarUrl} botName={botName} themeColor={themeColor} />
                 )}
                 <div
                   className={`px-4 py-2 rounded-2xl text-sm whitespace-pre-wrap ${
@@ -234,7 +272,7 @@ export default function WarrantyChat({
                       : "bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200 shadow-sm rounded-bl-sm"
                   }`}
                 >
-                  {msg.content}
+                  {msg.role === "agent" ? withManualLinks(msg.content) : msg.content}
                 </div>
               </div>
             </div>
@@ -263,7 +301,7 @@ export default function WarrantyChat({
           {isLoading && (
             <div className="flex justify-start">
               <div className="flex items-end gap-2">
-                <AgentAvatar logoUrl={logoUrl} botName={botName} themeColor={themeColor} />
+                <AgentAvatar logoUrl={logoUrl} avatarUrl={avatarUrl} botName={botName} themeColor={themeColor} />
                 <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-bl-sm shadow-sm flex gap-1">
                   <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
                   <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce [animation-delay:-0.15s]"></span>

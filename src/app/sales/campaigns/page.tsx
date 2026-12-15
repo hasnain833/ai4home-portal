@@ -462,7 +462,7 @@ export default function CampaignsPage() {
           </div>
 
           {mode === "auto" ? (
-            user?.features?.["sales.nurture"] === false ? <FeatureLocked name="Automatic nurture" upgradePlan={user?.upgradePlans?.["sales.nurture"]} billingHref="/sales/billing" /> : <AutoNurtureWorkflow />
+            user?.features?.["sales.nurture"] === false ? <FeatureLocked name="Automatic nurture" upgradePlan={user?.upgradePlans?.["sales.nurture"]} billingHref={user?.role === "admin" ? "/sales/billing" : null} /> : <AutoNurtureWorkflow />
           ) : (
           <>
           {/* Header */}

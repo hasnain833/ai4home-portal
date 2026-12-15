@@ -36,6 +36,51 @@ function buildCampaignMetrics(campaigns, enrollmentGroups, convertedGroups) {
 
 const PERIOD_DAYS = { "7d": 7, "30d": 30, "90d": 90 };
 
+// "My work" on the sales dashboard: the signed-in team member's own leads and appointments.
+// Engaged = the lead replied, so it is the one waiting on a follow-up.
+export const getMyWork = async (req, res) => {
+  try {
+    const me = req.user.id;
+    const companyId = req.user.companyId;
+    const now = new Date();
+    // "Today" is the user's day: the browser sends its local midnight. Anything odd falls back to the server's day.
+    const sentFrom = new Date(String(req.query.from || ""));
+    const startOfToday = Math.abs(sentFrom.getTime() - now.getTime()) <= 36 * 3_600_000
+      ? sentFrom
+      : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const endOfToday = new Date(startOfToday.getTime() + 86_400_000);
+    const weekAhead = new Date(startOfToday.getTime() + 7 * 86_400_000);
+    const closed = [LEAD_STATUS.CLOSED_WON, LEAD_STATUS.CLOSED_LOST, "Unsubscribed"];
+    const myLeads = { companyId, ownerId: me, archived: false };
+    const myAppointments = { agentId: me, lead: { companyId }, status: { not: "CANCELLED" } };
+
+    const [openLeads, newLeads, engagedLeads, todayCount, leads, appointments] = await Promise.all([
+      prisma.lead.count({ where: { ...myLeads, status: { notIn: closed } } }),
+      prisma.lead.count({ where: { ...myLeads, status: LEAD_STATUS.NEW } }),
+      prisma.lead.count({ where: { ...myLeads, status: LEAD_STATUS.ENGAGED } }),
+      prisma.salesAppointment.count({ where: { ...myAppointments, time: { gte: startOfToday, lt: endOfToday } } }),
+      prisma.lead.findMany({
+        where: { ...myLeads, status: { in: [LEAD_STATUS.ENGAGED, LEAD_STATUS.NEW] } },
+        // Engaged sorts before New, so replies waiting on you come first.
+        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+        take: 6,
+        select: { id: true, firstName: true, lastName: true, status: true, createdAt: true },
+      }),
+      prisma.salesAppointment.findMany({
+        where: { ...myAppointments, time: { gte: now, lt: weekAhead } },
+        orderBy: { time: "asc" },
+        take: 6,
+        select: { id: true, time: true, title: true, lead: { select: { id: true, firstName: true, lastName: true } } },
+      }),
+    ]);
+
+    return res.json({ openLeads, newLeads, engagedLeads, todayCount, leads, appointments });
+  } catch (error) {
+    console.error("Error fetching my sales work:", error);
+    return res.status(500).json({ message: "Error fetching your work" });
+  }
+};
+
 export const getAgentPerformance = async (req, res) => {
   const companyId = req.user.companyId;
   const days = PERIOD_DAYS[req.query.period] || 30;

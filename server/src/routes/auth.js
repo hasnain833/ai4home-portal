@@ -4,6 +4,8 @@ import { createRateLimiter } from "../middlewares/rate-limit.js";
 import {
   getMe,
   updateProfile,
+  getAlertPrefs,
+  updateAlertPrefs,
   requestEmailChange,
   confirmEmailChange,
   cancelEmailChange,
@@ -52,6 +54,8 @@ const router = Router();
 
 router.get("/me", requireAuth, getMe);
 router.patch("/profile", requireAuth, updateProfile);
+router.get("/alert-prefs", requireAuth, getAlertPrefs);
+router.put("/alert-prefs", requireAuth, updateAlertPrefs);
 router.post("/email-change", requireAuth, emailChangeLimit, requestEmailChange);
 router.post("/email-change/cancel", requireAuth, cancelEmailChange);
 // Opened from a link in an email, so this one cannot require a session.

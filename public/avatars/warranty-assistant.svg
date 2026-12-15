@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Warranty Assistant">
+  <!-- Placeholder avatar for the homeowner Warranty Assistant; replace with the final artwork. -->
+  <circle cx="48" cy="48" r="48" fill="#E3EEEE"/>
+  <clipPath id="c"><circle cx="48" cy="48" r="48"/></clipPath>
+  <g clip-path="url(#c)">
+    <path d="M14 96c2-18 15-28 34-28s32 10 34 28z" fill="#0F3B3D"/>
+    <path d="M40 66h16l-2 9h-12z" fill="#E9B98F"/>
+    <path d="M38 70l10 10 10-10" fill="none" stroke="#F6F1E7" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="48" cy="44" rx="16" ry="18" fill="#F2C9A0"/>
+    <path d="M31 42c0-14 8-21 17-21s18 6 17 21c-3-6-8-9-13-10-5 4-13 7-21 10z" fill="#3B2A20"/>
+    <circle cx="42" cy="45" r="1.8" fill="#2B2B2B"/>
+    <circle cx="54" cy="45" r="1.8" fill="#2B2B2B"/>
+    <path d="M42.5 52.5c3 2.6 8 2.6 11 0" fill="none" stroke="#9C5B3C" stroke-width="2" stroke-linecap="round"/>
+    <path d="M29 44c0-12 8-20 19-20s19 8 19 20" fill="none" stroke="#B48C3C" stroke-width="3" stroke-linecap="round"/>
+    <rect x="25" y="40" width="7" height="12" rx="3" fill="#B48C3C"/>
+    <rect x="64" y="40" width="7" height="12" rx="3" fill="#B48C3C"/>
+    <path d="M28 52c0 7 6 10 13 10" fill="none" stroke="#B48C3C" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="42" cy="62" r="2.5" fill="#B48C3C"/>
+  </g>
+</svg>

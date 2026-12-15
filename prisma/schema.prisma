@@ -54,6 +54,8 @@ model User {
   salesPermissions      String[]               @default([])
   adminPermissions      String[]               @default([])
   lastActiveWorkspace   String?                @default("warranty")
+  /// Homeowner alert settings: { [alert]: { email: boolean, text: boolean } }. Null = defaults (auth.controller.js ALERT_DEFAULTS).
+  alertPrefs            Json?
    pendingEmail          String?
   emailChangeTokenHash  String?
   emailChangeExpiresAt  DateTime?

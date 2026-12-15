@@ -27,7 +27,8 @@ export default function AIChatPage() {
   const [themeColor, setThemeColor] = useState("#0F3B3D");
 
   const companyName = user?.companyName || "Aiforhomebuilder";
-  const botName = `${companyName} Assistant`;
+  const botName = `${companyName} Warranty Assistant`;
+  const isHomeowner = user?.role === "homeowner";
 
   useEffect(() => {
     if (isLoading || !user) return;
@@ -66,13 +67,14 @@ export default function AIChatPage() {
   return (
     <ProtectedRoute allowedRoles={["admin", "staff", "homeowner"]}>
       <PortalLayout>
-        <div className="flex flex-col h-[calc(100dvh-96px)] md:h-[calc(100dvh-48px)] max-w-6xl mx-auto px-2 sm:px-4 w-full gap-4 pb-4">
+        {/* Fills the screen; homeowners also have the builder header (about 94px) above the chat. */}
+        <div className={`flex flex-col ${isHomeowner ? "h-[calc(100dvh-190px)] md:h-[calc(100dvh-142px)]" : "h-[calc(100dvh-96px)] md:h-[calc(100dvh-48px)]"} max-w-6xl mx-auto px-2 sm:px-4 w-full gap-4 pb-4`}>
           <div className="flex flex-row items-center justify-between gap-4 shrink-0">
             <div>
               <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-3">
                 <Bot className="h-7 w-7 md:h-8 md:w-8 text-[#0F3B3D] dark:text-[#b48c3c]" />
                 <span className="bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
-                  AI Assistant
+                  {isHomeowner ? "Warranty Assistant" : "AI Assistant"}
                 </span>
               </h1>
             </div>
@@ -247,6 +249,7 @@ export default function AIChatPage() {
                 themeColor={themeColor}
                 botName={botName}
                 logoUrl={user?.companyLogo}
+                avatarUrl="/avatars/warranty-assistant.svg"
                 homeownerId={user?.id}
               />
             </div>

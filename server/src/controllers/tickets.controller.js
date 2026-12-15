@@ -53,6 +53,8 @@ const contains = (value) => ({ contains: value, mode: "insensitive" });
 export function ticketFilterConditions({ search, status, priority, dateRange } = {}, now = Date.now()) {
   const conditions = [];
   if (TICKET_STATUSES.includes(status)) conditions.push({ status });
+  // "ACTIVE" = everything not resolved (the homeowner's default view).
+  else if (status === "ACTIVE") conditions.push({ status: { not: "RESOLVED" } });
   if (TICKET_PRIORITIES.includes(priority)) conditions.push({ priority });
   if (DATE_RANGE_DAYS[dateRange]) {
     conditions.push({ createdAt: { gte: new Date(now - DATE_RANGE_DAYS[dateRange] * 86_400_000) } });
