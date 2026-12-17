@@ -59,5 +59,10 @@ export const ingestWarrantyKbDocument = inngest.createFunction(
     onFailure: async ({ event, error }) =>
       deadLetterJob({ functionId: "warranty-kb-ingest", event, error }),
   },
-  async ({ event }) => runWarrantyKbIngestion(event.data.documentId, event.data.companyId),
+  // A failed run throws, so Inngest retries it and, past the retries, the dead letter records it.
+  async ({ event }) => {
+    const result = await runWarrantyKbIngestion(event.data.documentId, event.data.companyId);
+    if (result?.status === "failed") throw new Error(result.error || "Ingestion failed");
+    return result;
+  },
 );

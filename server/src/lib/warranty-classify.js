@@ -46,6 +46,8 @@ const WATER_LEAK_PATTERNS = [
 ];
 
 const ISSUE_TYPE_HINTS = [
+  // Equipment words only: "a pool of water" is a leak, not the pool.
+  [/\b(?:(?:pool|spa)\s*(?:pumps?|heaters?|equipment|gates?|fences?|filters?|lights?|timers?)|hot\s*tubs?)\b/i, "Pool / Spa"],
   [/\b(dishwashers?|ovens?|ranges?|microwaves?|disposals?|refrigerators?|fridges?|washers?|dryers?|appliances?)\b/i, "Appliances"],
   [/\b(water\s*heaters?|hot\s*water\s*(heaters?|tanks?)|tankless)\b/i, "Plumbing"],
   [/\b(hvac|furnaces?|heating|heaters?|heat|a\/c|ac|air.?condition\w*|thermostats?|vents?|cooling|condensers?)\b/i, "HVAC"],
@@ -56,6 +58,7 @@ const ISSUE_TYPE_HINTS = [
   [/\b(floors?|flooring|tiles?|carpet|hardwood|grout\w*|baseboards?)\b/i, "Flooring"],
   [/\b(cabinets?|counters?|countertops?|trim|molding|millwork)\b/i, "Cabinets & Trim"],
   [/\b(foundations?|slabs?|settling|settlement|structural|structure)\b/i, "Structural"],
+  [/\b(fireplaces?|chimneys?|flues?|siding|stucco)\b/i, "Carpentry"],
   [/\b(drywall|cracks?|cracking|paint\w*|ceilings?|walls?|nail pops?)\b/i, "Drywall & Paint"],
 ];
 
@@ -68,7 +71,7 @@ const CLASSIFY_TOOL = {
       issue_type: {
         type: "string",
         description:
-          "The trade or category this issue belongs to, e.g. Plumbing, Electrical, HVAC, Roofing, Drywall & Paint, Flooring, Appliances, Structural. Two or three words at most.",
+          "The trade or category this issue belongs to, e.g. Plumbing, Electrical, HVAC, Roofing, Drywall & Paint, Flooring, Appliances, Structural, Carpentry, Pool / Spa. Two or three words at most.",
       },
       priority: {
         type: "string",

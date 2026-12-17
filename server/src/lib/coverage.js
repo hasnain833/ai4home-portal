@@ -7,7 +7,7 @@ export const COVERAGE = {
 export function startOfDay(value) {
   const d = value instanceof Date ? new Date(value.getTime()) : new Date(value);
   if (Number.isNaN(d.getTime())) return null;
-  d.setHours(0, 0, 0, 0);
+  d.setUTCHours(0, 0, 0, 0); // Dates are stored as UTC midnight; local time shifts them a day.
   return d;
 }
 

@@ -95,7 +95,9 @@ export const createStaff = async (req, res) => {
 export const updateStaff = async (req, res) => {
   const session = req.user;
 
-  const { staffId, name, email, password, salesPermissions } = req.body;
+  const { staffId, name, password, salesPermissions } = req.body;
+  // Emails are stored lowercase; a mixed-case edit would dodge the duplicate check.
+  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : req.body.email;
 
   if (!staffId || !name || !email) {
     return res

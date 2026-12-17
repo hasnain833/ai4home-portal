@@ -1,3 +1,23 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+// Builder marketing-email unsubscribe links carry a signature, so a lead id alone can't opt
+// someone out or reveal their email. Never expires: the link must work as long as the email exists.
+const leadUnsubscribeSignature = (leadId) =>
+  createHmac("sha256", process.env.APP_ENCRYPTION_KEY || "lead-unsubscribe").update(`lead-unsubscribe:${leadId}`).digest("base64url");
+
+export const leadUnsubscribeUrl = (leadId) =>
+  `${(process.env.NEXT_PUBLIC_URL || "http://localhost:3000").replace(/\/$/, "")}/unsubscribe/${encodeURIComponent(`${leadId}.${leadUnsubscribeSignature(leadId)}`)}`;
+
+/** { leadId, signed } for a valid token; null for a forged signature. Unsigned (older emails) is accepted, unsigned. */
+export function readLeadUnsubscribeToken(token) {
+  const [leadId, signature] = String(token || "").split(".");
+  if (!leadId) return null;
+  if (!signature) return { leadId, signed: false };
+  const expected = Buffer.from(leadUnsubscribeSignature(leadId));
+  const given = Buffer.from(signature);
+  return given.length === expected.length && timingSafeEqual(given, expected) ? { leadId, signed: true } : null;
+}
+
 export async function mapWithConcurrency(items, limit, worker) {
   const list = Array.isArray(items) ? items : [];
   if (list.length === 0) return [];

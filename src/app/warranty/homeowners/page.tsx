@@ -531,7 +531,7 @@ export default function HomeownersManagementPage() {
                 {viewed.property?.coverageTerm && (
                   <p className="flex items-center gap-2 text-muted-foreground">
                     <CheckCircle className="h-3.5 w-3.5" />
-                    Warranty ends {new Date(viewed.property.coverageTerm).toLocaleDateString(undefined, { dateStyle: "medium" })}
+                    Warranty ends {new Date(viewed.property.coverageTerm).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" })}
                   </p>
                 )}
               </div>

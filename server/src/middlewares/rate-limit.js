@@ -3,9 +3,13 @@ import prisma from "../lib/prisma.js";
 const WINDOW_MS_DEFAULT = 60_000;
 
 export function clientKey(req) {
+  // The client can write any value into X-Forwarded-For; only the entry our own proxy
+  // appended last (or Vercel's own header) is trustworthy.
+  const vercel = req.headers?.["x-vercel-forwarded-for"];
+  if (typeof vercel === "string" && vercel.trim()) return vercel.split(",")[0].trim();
   const forwarded = req.headers?.["x-forwarded-for"];
   if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim();
+    return forwarded.split(",").pop().trim();
   }
   return req.ip || req.socket?.remoteAddress || "unknown";
 }

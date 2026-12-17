@@ -28,7 +28,7 @@ class BuiltopiaClient {
 
   async testConnection() {
     try {
-      const res = await fetch(`${this.baseUrl}/ping`, {
+      const res = await fetch(`${this.baseUrl}/ping`, { signal: AbortSignal.timeout(10_000),
         headers: { Authorization: `Bearer ${this.config.apiKey}` },
       });
       return res.ok
@@ -41,7 +41,7 @@ class BuiltopiaClient {
 
   async syncTicket(ticket) {
     try {
-      const res = await fetch(`${this.baseUrl}/tickets`, {
+      const res = await fetch(`${this.baseUrl}/tickets`, { signal: AbortSignal.timeout(10_000),
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -77,7 +77,7 @@ class BuildertrendClient {
 
   async testConnection() {
     try {
-      const res = await fetch(`${this.baseUrl}/health`, {
+      const res = await fetch(`${this.baseUrl}/health`, { signal: AbortSignal.timeout(10_000),
         headers: {
           Authorization: `Bearer ${this.config.apiKey}`,
           ...(this.config.secretKey ? { "X-Secret-Key": this.config.secretKey } : {}),
@@ -93,7 +93,7 @@ class BuildertrendClient {
 
   async syncTicket(ticket) {
     try {
-      const res = await fetch(`${this.baseUrl}/warranty-requests`, {
+      const res = await fetch(`${this.baseUrl}/warranty-requests`, { signal: AbortSignal.timeout(10_000),
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -127,7 +127,7 @@ class HyphenClient {
 
   async testConnection() {
     try {
-      const res = await fetch(`${this.baseUrl}/status`, {
+      const res = await fetch(`${this.baseUrl}/status`, { signal: AbortSignal.timeout(10_000),
         headers: { "x-api-key": this.config.apiKey },
       });
       return res.ok
@@ -140,7 +140,7 @@ class HyphenClient {
 
   async syncTicket(ticket) {
     try {
-      const res = await fetch(`${this.baseUrl}/service-requests`, {
+      const res = await fetch(`${this.baseUrl}/service-requests`, { signal: AbortSignal.timeout(10_000),
         method: "POST",
         headers: {
           "Content-Type": "application/json",

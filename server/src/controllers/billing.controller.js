@@ -1,5 +1,5 @@
 import prisma from "../lib/prisma.js";
-import { applyPayment } from "../lib/credits.js";
+import { applyPayment, reverseCredit } from "../lib/credits.js";
 import { PLANS, PLAN_PRICES, SELF_SERVE_PLANS, INTERVALS, TRIAL_DAYS, getPlan, priceLookupKey } from "../lib/plans.js";
 import { FEATURES } from "../lib/features.js";
 import { LIVE_STATUSES, appUrl, ensureCustomer, stripe, stripeConfigured, syncSubscription } from "../lib/billing.js";
@@ -106,6 +106,8 @@ export async function createCheckoutSession(req, res) {
     subscription_data: { metadata: { companyId: company.id } },
     metadata: { purpose: "subscription", companyId: company.id, ...(setupFee && { setupFeeCents: String(setupFee) }) },
     allow_promotion_codes: true,
+    // A stale tab can't be paid later, after another one already started the subscription.
+    expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
     success_url: `${back}?checkout=success`,
     cancel_url: `${back}?checkout=cancelled`,
   });
@@ -163,6 +165,25 @@ async function subscriptionCheckoutDone(session) {
   }
 }
 
+/**
+ * A refund or dispute takes back the credits its payment granted, in proportion. Credit packs were
+ * granted under "checkout:<session>", monthly credits under "invoice:<id>".
+ */
+async function paymentReversed(charge, reference, refundedCents, priorPrefix = reference) {
+  if (!charge?.amount || !refundedCents) return;
+  const share = refundedCents / charge.amount;
+  const invoiceId = typeof charge.invoice === "string" ? charge.invoice : charge.invoice?.id;
+  let grantReference = invoiceId ? "invoice:" + invoiceId : null;
+  if (!grantReference && charge.payment_intent) {
+    const intent = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent.id;
+    const { data: [session] } = await stripe().checkout.sessions.list({ payment_intent: intent, limit: 1 });
+    if (session) grantReference = "checkout:" + session.id;
+  }
+  if (!grantReference) return console.warn(`[Billing] ${reference}: no credit grant found for charge ${charge.id}.`);
+  const result = await reverseCredit(grantReference, reference, share, priorPrefix);
+  if (result.reason === "no-grant") console.warn(`[Billing] ${reference}: ${grantReference} granted no credits.`);
+}
+
 /** One endpoint for every Stripe event: plan subscriptions and credit packs. */
 export async function stripeWebhook(req, res) {
   if (!configured()) return res.status(503).json(NOT_CONFIGURED);
@@ -198,6 +219,15 @@ export async function stripeWebhook(req, res) {
         if (companyId && event.type === "invoice.paid" && ["subscription_create", "subscription_cycle"].includes(obj.billing_reason)) {
           await applyPayment(companyId, "invoice:" + obj.id, 0, new Date(obj.period_end * 1000));
         }
+        break;
+      }
+      case "charge.refunded":
+        // amount_refunded is cumulative: each new partial refund reverses the new total once.
+        await paymentReversed(obj, `refund:${obj.id}:${obj.amount_refunded}`, obj.amount_refunded, `refund:${obj.id}:`);
+        break;
+      case "charge.dispute.created": {
+        const chargeId = typeof obj.charge === "string" ? obj.charge : obj.charge?.id;
+        if (chargeId) await paymentReversed(await stripe().charges.retrieve(chargeId), "dispute:" + obj.id, obj.amount);
         break;
       }
       default:

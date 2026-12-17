@@ -66,6 +66,8 @@ export function subscriptionFields(subscription) {
   };
   const paid = planFromLookupKey(item?.price?.lookup_key);
   if (paid) fields.billingInterval = paid.interval;
+  // A mid-cycle plan switch changes features now; the new plan's monthly credits arrive with the
+  // next paid invoice (the renewal grant), not at the moment of the switch.
   if (paid && LIVE_STATUSES.has(subscription.status)) fields.plan = paid.plan;
   else if (!paid) console.warn(`[Billing] Subscription ${subscription.id} has no known plan price (${item?.price?.lookup_key}).`);
   // An ended subscription returns the company to an expired trial: read-only until a new plan is paid.
@@ -92,6 +94,17 @@ export async function syncSubscription(subscriptionId) {
   if (!own && !LIVE_STATUSES.has(subscription.status)) {
     console.warn(`[Billing] Ignored ${subscription.status} subscription ${subscription.id}; the company's subscription is ${company.stripeSubscriptionId}.`);
     return company.id;
+  }
+  // A second live subscription (two Checkout tabs both paid) is cancelled, not adopted: the
+  // company keeps the one it has, and the duplicate grants no credits (null = not this company's).
+  if (!own && company.stripeSubscriptionId && LIVE_STATUSES.has(company.subscriptionStatus)) {
+    console.error(
+      `[Billing] Duplicate subscription ${subscription.id} for company ${company.id} (keeps ${company.stripeSubscriptionId}); cancelling it. Refund its first invoice in Stripe.`,
+    );
+    await stripe().subscriptions.cancel(subscription.id).catch((err) =>
+      console.error(`[Billing] Could not cancel duplicate subscription ${subscription.id}:`, err.message),
+    );
+    return null;
   }
   const fields = subscriptionFields(subscription);
   // The end of a subscription returns the company to an ended trial once; a retried event must not

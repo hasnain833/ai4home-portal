@@ -72,6 +72,10 @@ export async function runIncrementalSync(companyId) {
   if (lastSyncIso) soql += ` WHERE SystemModstamp > ${lastSyncIso}`;
   soql += " ORDER BY SystemModstamp ASC";
 
+  // Taken before the query: a lead changed while this run works is picked up by the next one.
+  const syncStartedAt = new Date(Date.now() - 60_000);
+  let firstFailedStamp = null;
+
   let allRecords = [];
   let result = await client.query(soql);
   allRecords = result.records || [];
@@ -95,6 +99,14 @@ export async function runIncrementalSync(companyId) {
       }
       const externalId = leadData.externalId;
       delete leadData.externalId;
+      // Consent only comes from the homeowner: a sync may turn opt-in off, never back on
+      // (an opt-out recorded here, such as a STOP reply, must not be undone by the CRM).
+      const keepOptOut = (lead) => {
+        const data = { ...leadData };
+        if (data.emailOptIn === true && lead.emailOptIn === false) delete data.emailOptIn;
+        if (data.smsOptIn === true && lead.smsOptIn === false) delete data.smsOptIn;
+        return data;
+      };
 
       const existing = externalId
         ? await prisma.lead.findFirst({ where: { companyId, externalId } })
@@ -104,7 +116,7 @@ export async function runIncrementalSync(companyId) {
         await prisma.lead.update({
           where: { id: existing.id },
           data: {
-            ...leadData,
+            ...keepOptOut(existing),
             source: "SALESFORCE",
             archived: false,
             archivedAt: null,
@@ -120,7 +132,7 @@ export async function runIncrementalSync(companyId) {
           await prisma.lead.update({
             where: { id: crossMatch.id },
             data: {
-              ...leadData,
+              ...keepOptOut(crossMatch),
               source: "SALESFORCE",
               externalId,
               archived: false,
@@ -167,6 +179,8 @@ export async function runIncrementalSync(companyId) {
     } catch (recordError) {
       errorCount++;
       errors.push(recordError.message || "Unknown error");
+      // A failed write (not bad data) is retried next run: the watermark stays before it.
+      if (!firstFailedStamp && sfRecord.SystemModstamp) firstFailedStamp = new Date(sfRecord.SystemModstamp);
     }
   }
 
@@ -200,7 +214,11 @@ export async function runIncrementalSync(companyId) {
 
   await prisma.salesforceConnection.update({
     where: { companyId },
-    data: { lastSyncAt: new Date(), lastSyncStatus: syncStatus, lastSyncMessage: message },
+    data: {
+      lastSyncAt: firstFailedStamp ? new Date(Math.min(firstFailedStamp.getTime() - 1, syncStartedAt.getTime())) : syncStartedAt,
+      lastSyncStatus: syncStatus,
+      lastSyncMessage: message,
+    },
   });
 
   await prisma.syncLog.create({

@@ -118,6 +118,11 @@ export function reportsProblemStillPresent(text) {
   return /\b(?:still\s+(?:not\s+)?(?:leak\w*|drip\w*|broken|happening|there|the same|not working|working)|(?:didn't|did not|hasn't|has not)\s+(?:help|work|fix)|no\s+(?:change|difference)|not\s+(?:fixed|resolved)|problem\s+(?:remains|persists))\b/i.test(normalizedReply(text));
 }
 
+/** "It's back", "leaking again", "it came back": a fixed problem has returned. */
+export function reportsProblemBack(text) {
+  return /\b(?:(?:it|the\s+(?:leak|problem|issue|drip))(?:'s|\s+is|\s+has)\s+(?:come\s+)?back|came\s+back|(?:is|are|it's)\s+back\s+again|(?:happening|leaking|dripping|broken|doing\s+it)\s+again|started\s+(?:\w+ing\s+)?again)\b/i.test(normalizedReply(text));
+}
+
 export function reportsProblemFixed(text) {
   const reply = normalizedReply(text);
   return !reportsProblemStillPresent(reply) && !/\b(?:not|isn't|is not|hasn't|has not|never)\b.{0,20}\b(?:fixed|resolved|working|stopped)\b/i.test(reply) && /\b(?:it's fixed|it is fixed|problem is fixed|issue is resolved|(?:it|everything) (?:is )?work(?:s|ing)(?: fine)? now|(?:it|everything) works (?:great|fine|again)|(?:it's|it is) working (?:again|fine|great)|that (?:did it|did the trick|worked|fixed it)|(?:leak|leaking|drip|dripping) (?:has )?stopped)\b/i.test(reply);

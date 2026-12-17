@@ -45,10 +45,10 @@ const BASIC_FEATURES = Object.freeze({
   "account.fullService": false,
 });
 
-// Monthly list price in cents (docs/saas-plans.pdf); yearly = 10 × monthly.
+// Monthly list price in cents (SAAS Scope; Basic $199 confirmed Dec 17); yearly = 10 × monthly.
 // Stripe Prices carry lookup keys "<plan>_monthly" / "<plan>_yearly" (server/scripts/stripe-setup.js).
 // Enterprise is "Call us": billed by Stripe invoice, never through self-serve Checkout.
-export const PLAN_PRICES = Object.freeze({ basic: 9_900, pro: 29_900, premium: 49_900, enterprise: 400_000 });
+export const PLAN_PRICES = Object.freeze({ basic: 19_900, pro: 29_900, premium: 49_900, enterprise: 400_000 });
 /** Free trial length for new sign-ups (client to confirm 14). */
 export const TRIAL_DAYS = 14;
 export const SELF_SERVE_PLANS = Object.freeze(["basic", "pro", "premium"]);

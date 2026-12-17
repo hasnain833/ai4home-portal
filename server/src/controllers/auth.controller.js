@@ -555,6 +555,36 @@ export const logout = async (req, res) => {
   return res.json({ message: "Logged out" });
 };
 
+/**
+ * A signup whose email was never confirmed holds its email: signing up again said "User
+ * already exists" and signing in said "Email not confirmed", so a lost verification email (or
+ * someone signing up with another builder's address first) locked the email out for good.
+ * Such a pending signup (an admin, alone in a company, whose Supabase login was never
+ * confirmed) is deleted so the new signup can go ahead. Returns false, leaving everything as
+ * it is, for any confirmed or otherwise real account.
+ */
+async function discardUnconfirmedSignup(user) {
+  if (user.role !== "ADMIN" || !user.companyId) return false;
+  try {
+    const members = await prisma.user.count({ where: { companyId: user.companyId } });
+    if (members !== 1) return false;
+    const supabaseAdmin = getSupabaseAdmin();
+    const authUser = await findSupabaseUserByEmail(supabaseAdmin, user.email);
+    if (!authUser || authUser.email_confirmed_at || authUser.last_sign_in_at) return false;
+
+    await supabaseAdmin.auth.admin.deleteUser(authUser.id);
+    await prisma.$transaction([
+      prisma.user.delete({ where: { id: user.id } }),
+      prisma.company.delete({ where: { id: user.companyId } }),
+    ]);
+    console.log(`[Signup] Replaced an unconfirmed signup for company ${user.companyId}.`);
+    return true;
+  } catch (error) {
+    console.error("[Signup] Could not replace an unconfirmed signup:", error.message);
+    return false;
+  }
+}
+
 export const signup = async (req, res) => {
   try {
     const { companyName, password, companyPhone, companyAddress } = req.body || {};
@@ -569,10 +599,14 @@ export const signup = async (req, res) => {
       return res.status(400).json({ message: "Invalid email format" });
     }
 
+    if (password.length < 8) {
+      return res.status(400).json({ message: "Password must be at least 8 characters" });
+    }
+
     const existingUser = await prisma.user.findUnique({
       where: { email: companyEmail },
     });
-    if (existingUser) {
+    if (existingUser && !(await discardUnconfirmedSignup(existingUser))) {
       return res.status(400).json({ message: "User already exists" });
     }
 

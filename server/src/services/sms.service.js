@@ -204,17 +204,21 @@ export const sendSms = async ({ to, body, tag, companyId = null, source = null, 
   const recipient = normalizePhone(to);
 
   const segments = countSegments(finalBody);
+  // Never throws: a metering error after Telnyx accepted the text must not report it as
+  // failed, or the caller would retry and the homeowner would get it twice.
   const meter = (outcome, providerMessageId = null) =>
-    recordUsage({
-      companyId,
-      channel: "SMS",
-      provider: cfg.provider,
-      units: segments,
-      outcome,
-      source,
-      recipient,
-      track: { ...track, providerMessageId, fromNumber: sender.ownNumber },
-    });
+    Promise.resolve()
+      .then(() => recordUsage({
+        companyId,
+        channel: "SMS",
+        provider: cfg.provider,
+        units: segments,
+        outcome,
+        source,
+        recipient,
+        track: { ...track, providerMessageId, fromNumber: sender.ownNumber },
+      }))
+      .catch((err) => console.error(`[SMS] Metering failed for ${recipient}:`, err.message));
 
   try {
     const result = await sendViaTelnyx({ to: destination, body: finalBody, cfg, tag });

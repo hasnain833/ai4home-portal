@@ -8,7 +8,7 @@ import { writeBackLeadToSalesforce } from "../services/salesforce-writeback.js";
 import { LEAD_STATUS } from "../lib/lead-statuses.js";
 import { normalizePhone } from "../services/sms.service.js";
 import { MailService } from "../services/mail-service.js";
-import { escapeHtml } from "../lib/utils.js";
+import { escapeHtml, readLeadUnsubscribeToken } from "../lib/utils.js";
 import { recordTelnyxStatus } from "./message-events.controller.js";
 
 async function markLeadEngaged(leadId) {
@@ -286,7 +286,11 @@ export const processInbound = async (req, res) => {
 
 export const unsubscribeByLead = async (req, res) => {
   try {
-    const { leadId } = req.params;
+    const token = readLeadUnsubscribeToken(req.params.leadId);
+    if (!token) {
+      return res.status(404).json({ success: false, message: "This unsubscribe link is invalid or has expired." });
+    }
+    const { leadId } = token;
     const channel = String(req.query.channel || req.body?.channel || "EMAIL").toUpperCase();
     const isEmail = channel !== "SMS";
 
@@ -334,7 +338,8 @@ export const unsubscribeByLead = async (req, res) => {
     return res.json({
       success: true,
       channel: isEmail ? "EMAIL" : "SMS",
-      email: isEmail ? lead.email : null,
+      // Only a signed link (sent to that inbox) may show the address.
+      email: isEmail && token.signed ? lead.email : null,
       companyName: lead.company?.name || null,
     });
   } catch (error) {

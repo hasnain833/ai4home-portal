@@ -73,9 +73,22 @@ export function countSegments(body) {
   return length <= single ? 1 : Math.ceil(length / multi);
 }
 
-export function aiCostMicros(model, inputTokens, outputTokens) {
-  const rate = AI_RATES[model] || AI_RATES["claude-sonnet-5"];
-  return Math.round(inputTokens * rate.in + outputTokens * rate.out);
+// Matches dated or versioned ids ("claude-sonnet-5-20261201") by family prefix.
+function aiRate(model = "") {
+  const key = Object.keys(AI_RATES).find((family) => model.startsWith(family))
+    || (model.includes("opus") && "claude-opus-5")
+    || (model.includes("haiku") && "claude-haiku-4-5");
+  if (!key) {
+    if (model && !model.includes("sonnet")) console.warn(`[Usage] No AI rate for model "${model}"; billing at Sonnet rates.`);
+    return AI_RATES["claude-sonnet-5"];
+  }
+  return AI_RATES[key];
+}
+
+// Prompt-cache writes cost 1.25x input, cache reads 0.1x input.
+export function aiCostMicros(model, inputTokens, outputTokens, cacheWriteTokens = 0, cacheReadTokens = 0) {
+  const rate = aiRate(model);
+  return Math.round((inputTokens + cacheWriteTokens * 1.25 + cacheReadTokens * 0.1) * rate.in + outputTokens * rate.out);
 }
 
 export async function recordUsage({
@@ -98,7 +111,7 @@ export async function recordUsage({
       cost = rate * units;
     }
 
-    await meterUsage({
+    const row = {
         companyId: companyId || null,
         channel,
         provider,
@@ -114,7 +127,18 @@ export async function recordUsage({
           providerMessageId: track.providerMessageId || null,
           fromNumber: track.fromNumber || null,
         }),
-    });
+    };
+    try {
+      await meterUsage(row);
+    } catch (first) {
+      // One retry for a transient DB error (lock timeout, dropped connection).
+      console.warn(`[Usage] Retrying ${channel} usage after:`, first.message);
+      try {
+        await meterUsage(row);
+      } catch (error) {
+        console.error(`[Usage] Failed to record ${channel} usage, not charged:`, error.message, JSON.stringify(row));
+      }
+    }
   } catch (error) {
     console.error(`[Usage] Failed to record ${channel} usage:`, error.message);
   }

@@ -130,12 +130,28 @@ export function homeownerText(transcript = [], latest = "") {
   return [...said, String(latest || "")].join("\n").trim();
 }
 
+// "no gas smell", "I don't smell gas", "it's not leaking": a negation just before the match, in
+// the same clause. "Not sure if it's a gas leak" stays a hazard: when unsure, warn.
+const NEGATION = /\b(?:no|not|never|without|nothing|isn't|wasn't|aren't|don't|doesn't|didn't|haven't|hasn't|can't|cannot|no\s+longer)\b(?:(?!\b(?:but|and|though|although|except|while)\b)[^.!?,;\n]){0,20}$/i;
+const UNSURE = /\b(?:not\s+sure|don't\s+know|unsure|not\s+certain|can't\s+tell|no\s+idea)\b/i;
+const NO_LONGER = /^[^.!?;\n]{0,15}\b(?:anymore|any\s+more)\b/i;
+
+function matchesUnnegated(re, s) {
+  for (const m of s.matchAll(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`))) {
+    const before = s.slice(Math.max(0, m.index - 40), m.index);
+    const after = s.slice(m.index + m[0].length, m.index + m[0].length + 20);
+    const negated = (NEGATION.test(before) && !UNSURE.test(before)) || NO_LONGER.test(after);
+    if (!negated) return true;
+  }
+  return false;
+}
+
 export function detectHazard(text) {
   const s = String(text || "");
   if (!s.trim()) return null;
 
   for (const hazard of HAZARDS) {
-    if (hazard.patterns.some((re) => re.test(s))) {
+    if (hazard.patterns.some((re) => matchesUnnegated(re, s))) {
       return {
         key: hazard.key,
         severity: hazard.severity,
@@ -212,4 +228,22 @@ export function hazardNotice(hazard, { advised = false, identified = false, done
       : `Give the ${hazard.key} step from the safety playbook below, in your own words, fitted to what they actually described.`,
     timing,
   ].join("\n");
+}
+
+/**
+ * The reply when an emergency could not be filed yet (no home on file). The 911
+ * sentence is for life-safety only: a leak or other damage-only hazard never gets
+ * one. When no hazard was detected the model escalated for its own reason, so it stays.
+ * The email is not asked for again when the reply (`lead`) already asks.
+ */
+export function emergencyNotFiledLine({ hazard = null, lead = "" } = {}) {
+  const lifeSafety = hazard?.severity !== SEVERITY.CONTAINMENT;
+  // Asks only: "what email is on your file?", "reply with your email". Not "we'll email you".
+  const askedEmail = /\b(?:what|which|share|send|reply with|provide|give|confirm|enter|need)\b[^.?!]{0,40}\bemail\b|\bemail\b[^.?!]{0,40}\?/i.test(lead);
+  return [
+    lifeSafety && !/\b911\b/.test(lead) ? "If anyone is in immediate danger, call 911 now." : "",
+    askedEmail
+      ? "I haven't been able to file this yet."
+      : "I haven't been able to file this yet — please reply with the email address on your warranty file so I can log it as an emergency ticket for our warranty team.",
+  ].filter(Boolean).join(" ");
 }

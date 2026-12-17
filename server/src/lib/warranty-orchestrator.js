@@ -6,7 +6,7 @@ import { embedText } from "../services/embedding.service.js";
 import { queryDetailed as kbQueryDetailed } from "../services/warranty-vector.service.js";
 import { getCoverageStatus, COVERAGE } from "./coverage.js";
 import { classifyClaim } from "./warranty-classify.js";
-import { createWarrantyTicket, escalateWarrantyTicket } from "./warranty-ticket.js";
+import { createWarrantyTicket, escalateWarrantyTicket, reopenWarrantyTicket } from "./warranty-ticket.js";
 import { ticketRef } from "./ticket-number.js";
 import {
   SEVERITY,
@@ -16,8 +16,9 @@ import {
   mentionsSafetyAction,
   alreadyAdvised,
   hazardNotice,
+  emergencyNotFiledLine,
 } from "./warranty-hazards.js";
-import { absorbIssueDetails, describeKnown, reportsStepDone, reportsStepBlocked, reportsProblemStillPresent, reportsProblemFixed, isPhotoStepReply } from "./warranty-known.js";
+import { absorbIssueDetails, describeKnown, reportsStepDone, reportsStepBlocked, reportsProblemStillPresent, reportsProblemFixed, reportsProblemBack, isPhotoStepReply } from "./warranty-known.js";
 import {
   INTAKE_SYSTEM_PROMPT,
   IDENTIFY_SYSTEM_PROMPT,
@@ -34,6 +35,8 @@ import {
   AGENT_TYPES,
 } from "../prompts/index.js";
 import { getLivePrompts } from "../prompts/live.js";
+import { loadCardSet, questionsFor, applyRoute, cardBlock, filingPriority } from "./warranty-cards.js";
+import { routeTopic } from "./warranty-router.js";
 
 const MAX_TRACKED_KB_REFS = 12;
 
@@ -120,7 +123,8 @@ export function matchPropertyChoice(message, choices) {
   const exact = list.find((c) => String(c.address || "").trim().toLowerCase() === lower);
   if (exact) return exact;
 
-  const numeric = raw.match(/^\s*(?:#|option\s*|number\s*|no\.?\s*)?(\d{1,2})\b/i);
+  // Only a bare choice ("2", "#2", "option 2"): "2 Main St" is an address, not option 2.
+  const numeric = raw.match(/^\s*(?:#|option\s*|number\s*|no\.?\s*)?(\d{1,2})\s*[.)]?\s*$/i);
   if (numeric) {
     const index = Number(numeric[1]) - 1;
     if (index >= 0 && index < list.length) return list[index];
@@ -136,7 +140,7 @@ export function matchPropertyChoice(message, choices) {
 
   const streetNumber = lower.match(/\b(\d{1,6})\b/);
   if (streetNumber) {
-    const hits = list.filter((c) => String(c.address || "").startsWith(streetNumber[1]));
+    const hits = list.filter((c) => new RegExp(`^${streetNumber[1]}\\b`).test(String(c.address || "").trim()));
     if (hits.length === 1) return hits[0];
   }
 
@@ -399,6 +403,10 @@ async function fileClaim({
 
   if (forceEmergency) classification.isEmergency = true;
   if (classification.isEmergency) classification.priority = "URGENT";
+  // The topic card decides priority (sheet rule: a leak is URGENT only once the
+  // homeowner states an escalation) and trade. An emergency still wins.
+  else classification.priority = filingPriority(issueState, classification.priority);
+  if (issueState.cardTrade) classification.issueType = issueState.cardTrade;
 
   issueState.issueSummary = classification.summary;
   issueState.issueType = classification.issueType;
@@ -489,16 +497,14 @@ const PHOTO_REQUEST =
 const RESOLVED_LINE =
   "I've noted this on your home's file as resolved, so if it happens again our warranty team will have the history.";
 
-const EMERGENCY_NO_IDENTITY =
-  "If anyone is in immediate danger, call 911 now. I haven't been able to file this yet — please reply with the email address on your warranty file so I can log it as an emergency ticket for our warranty team.";
 
 const FILE_FAILED =
   "I couldn't log this just now because of a problem on our side, so please don't treat it as filed yet. Send me any message and I'll try again — if it did go through, I won't file it twice.";
 
 /** The reply for a filing that did not happen: missing identity and a system failure are different things to tell someone. */
-function notFiledLine(result, { emergency = false } = {}) {
+function notFiledLine(result, { emergency = false, hazard = null, lead = "" } = {}) {
   if (result.reason === "error") return FILE_FAILED;
-  return emergency ? EMERGENCY_NO_IDENTITY : NEEDS_IDENTITY;
+  return emergency ? emergencyNotFiledLine({ hazard, lead }) : NEEDS_IDENTITY;
 }
 
 function lookupGiveUpLine(company) {
@@ -548,7 +554,7 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     property = issueState.visitorHome || null;
   } else if (propertyId) {
     property = await prisma.property.findUnique({ where: { id: propertyId } }).catch(() => null);
-    communityId = property?.communityId || null;
+    communityId = (sandboxMode && sandboxCommunityId) || property?.communityId || null;
   }
 
   const said = homeownerText(convo.transcript || [], newMsg);
@@ -575,7 +581,8 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     // Found from what they typed, not a login: see mayContinue in routes/warranty-chat.js.
     if (!homeownerId) issueState.identifiedByLookup = true;
     homeownerId = chosen.homeownerId;
-    communityId = chosen.communityId || null;
+    // Prompt Lab: the community picked under "Test as a homeowner in" wins over the found home's.
+    communityId = (sandboxMode && sandboxCommunityId) || chosen.communityId || null;
 
     const coverage = getCoverageStatus(chosen);
     issueState.coverage = {
@@ -599,7 +606,9 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
 
 
   const finish = async (rawReplyText, nextPhase) => {
-    const replyText = unescapeModelText(rawReplyText);
+    let replyText = unescapeModelText(rawReplyText);
+    // 🚨 is for life-safety only: a leak or sewage backup is ⚠️ (warranty-agent prompt rule).
+    if (hazard?.severity === SEVERITY.CONTAINMENT) replyText = replyText.replaceAll("🚨", "⚠️");
     // These describe what happened on this turn; the next turn's prompt must
     // not still be told the property was located "just now".
     delete issueState.justIdentified;
@@ -703,8 +712,12 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
       filedThisTurn = true;
       if (result.ticketId) ticketId = result.ticketId;
       delete issueState.pendingFiling;
-    } else if (result.reason === "error") {
+      // The issue is filed: a new issue in this chat starts from its own card.
+      for (const key of ["topicId", "cardPriority", "cardTrade", "statedPriority"]) delete issueState[key];
+    } else if (result.reason === "error" || (result.reason === "identity" && args.forceEmergency)) {
+      // An emergency with no home on file yet is filed as soon as the home is found.
       issueState.pendingFiling = {
+        awaitingIdentity: result.reason === "identity",
         description: args.description,
         forceEmergency: Boolean(args.forceEmergency),
         resolved: Boolean(args.resolved),
@@ -714,11 +727,25 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     return result;
   };
 
-  if (issueState.pendingFiling && !ticketId && !sandboxMode) {
-    const result = await file(issueState.pendingFiling);
+  const pending = issueState.pendingFiling;
+  // A visitor is identified by the home they chose; a homeowner by their account.
+  const identified = visitor ? Boolean(propertyId) : Boolean(homeownerId);
+  if (pending && !ticketId && (!sandboxMode || pending.awaitingIdentity) && (identified || !pending.awaitingIdentity)) {
+    const result = await file(pending);
     if (result.filed) return finish(result.line, "RESOLVE");
+    // Identified, yet still not fileable: one try only, or every message would retry and fail.
+    if (result.reason === "identity") delete issueState.pendingFiling;
     const safety = hazard?.severity === SEVERITY.EMERGENCY ? `${safetyLine(hazard)}\n\n` : "";
-    return finish(`${safety}${notFiledLine(result)}`, result.reason === "error" ? currentPhase : "IDENTIFY");
+    const line = notFiledLine(result, { emergency: pending.forceEmergency, hazard, lead: safety });
+    return finish(`${safety}${line}`, result.reason === "error" ? currentPhase : "IDENTIFY");
+  }
+
+  // "It's back" on a ticket resolved earlier: reopen it. A new emergency goes to escalate(), which reopens too.
+  if (ticketId && !visitor && !sandboxMode && hazard?.severity !== SEVERITY.EMERGENCY && reportsProblemBack(newMsg)) {
+    const reopened = await reopenWarrantyTicket(ticketId, newMsg);
+    if (reopened) {
+      return finish(`Sorry it's back. I've reopened ticket ${ticketRef(reopened)} and let our warranty team know, so they'll follow up with you.`, "RESOLVE");
+    }
   }
 
   if (propertyId && issueState.issueSummary && (currentPhase === "INTAKE" || currentPhase === "IDENTIFY")) {
@@ -784,6 +811,27 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     DIAGNOSE: (draftPrompts?.DIAGNOSE ?? live?.DIAGNOSE ?? DIAGNOSTIC_SYSTEM_PROMPT),
     RESOLVE:  (draftPrompts?.RESOLVE  ?? live?.RESOLVE  ?? RESOLUTION_SYSTEM_PROMPT),
   };
+
+  // Topic card for this turn (kb/warranty/cards.csv, uploaded in Prompt Lab).
+  // No cards uploaded => no router call, no card block: the agent runs as before.
+  let turnCard = null;
+  let turnQuestions = [];
+  let routedUnclear = false;
+  // Once filed there is nothing left to diagnose: no router call in RESOLVE.
+  const filedAlready = Boolean(ticketId) || filedThisTurn || Boolean(issueState.ticketFiled);
+  if (currentPhase === "DIAGNOSE" || (currentPhase === "RESOLVE" && !filedAlready)) {
+    const cardSet = await loadCardSet({ companyId: kbCompanyId, communityId, includeSandbox: sandboxMode });
+    const route = await routeTopic({
+      companyId: company.id,
+      cards: cardSet.cards,
+      recent: recentContext(convo.transcript),
+      newMsg,
+      currentTopicId: issueState.topicId ?? null,
+    });
+    turnCard = applyRoute(issueState, route, cardSet.cards);
+    if (turnCard) turnQuestions = questionsFor(turnCard, cardSet.questionChunks);
+    routedUnclear = route.topicId === "unclear" && !turnCard && currentPhase !== "RESOLVE";
+  }
 
   // 2. Select Agent based on Phase
   if (currentPhase === "INTAKE") {
@@ -911,6 +959,12 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
       "monthly, quarterly, semiannual (maintenance checklists). If no section matches, link [your builder warranty](/warranty/manual#warranty). " +
       "Use no other links. The link is guidance, not a coverage decision: the warranty team still decides.";
   }
+  // Last, after every fixed rule: the card guides the turn, the rules above still win.
+  if (turnCard) {
+    system += `\n\n${cardBlock(turnCard, turnQuestions)}`;
+  } else if (routedUnclear) {
+    system += "\n\nThe issue is not clear yet: ask ONE question about what and where. Do not file a ticket on a guess.";
+  }
   const unresolved = usedTokens(system);
   if (unresolved.length) {
     console.warn(`[Warranty Agent] ${currentPhase} prompt has unresolved placeholders: ${unresolved.join(", ")}`);
@@ -944,7 +998,8 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     input.emergency_reason = `New life-safety hazard reported: ${hazard.label}.`;
     replyText = safetyLine(hazard);
   }
-  if (currentPhase === "DIAGNOSE") issueState.diagnoseTurns = (issueState.diagnoseTurns || 0) + 1;
+  // The turn that finds the home (email) is not a troubleshooting answer: it does not count.
+  if (currentPhase === "DIAGNOSE" && !issueState.justIdentified) issueState.diagnoseTurns = (issueState.diagnoseTurns || 0) + 1;
   const stepCompleted = (issueState.stepDone || 0) > priorDone;
   const stepBlocked = (issueState.stepBlocked || 0) > priorBlocked;
   const problemStillPresent = reportsProblemStillPresent(newMsg);
@@ -1233,15 +1288,19 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     const prefix = lead ? `${lead}\n\n` : "";
     if (sandboxMode && !ticketId) {
       const result = await file({ description: reason, forceEmergency: true });
-      return result.filed ? `${prefix}${result.line}` : `${prefix}${EMERGENCY_NO_IDENTITY}`;
+      return result.filed ? `${prefix}${result.line}` : `${prefix}${emergencyNotFiledLine({ hazard, lead })}`;
     }
     if (ticketId && visitor) {
       return `${prefix}${visitorEmergencyLine(ticketId)}`;
     }
     if (ticketId) {
       const escalated = await escalateWarrantyTicket(ticketId, { reason }).catch(() => null);
+      // Life-safety (or an unnamed reason the safety review saw) keeps the 911 line.
+      const call911 = hazard?.severity !== SEVERITY.CONTAINMENT && !/\b911\b/.test(lead || "")
+        ? "If anyone is in immediate danger, call 911 now. "
+        : "";
       return escalated
-        ? `${prefix}Your ticket ${ticketRef(escalated)} is now flagged as urgent, and our warranty team has been notified.`
+        ? `${prefix}${call911}Your ticket ${ticketRef(escalated)} is now flagged as urgent, and our warranty team has been notified.`
         : `${prefix}If anyone is in immediate danger, call 911 now. I couldn't mark your ticket as urgent just now — please call ${company.name}${company.phone ? ` at ${company.phone}` : ""} so they know.`;
     }
     const result = await file({ description: reason, forceEmergency: true });
@@ -1251,6 +1310,6 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
         .update({ where: { id: convo.id }, data: { status: "ESCALATED" } })
         .catch(() => null);
     }
-    return `${prefix}${notFiledLine(result, { emergency: true })}`;
+    return `${prefix}${notFiledLine(result, { emergency: true, hazard, lead })}`;
   }
 }

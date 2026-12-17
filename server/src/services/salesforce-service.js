@@ -29,9 +29,12 @@ export const DEFAULT_FIELD_MAPPINGS = [
 ];
 
 export class SalesforceClient {
-  constructor(instanceUrl, accessToken) {
+  // onUnauthorized: optional async () => new access token, tried once when Salesforce answers 401
+  // (a token revoked or timed out before its recorded expiry).
+  constructor(instanceUrl, accessToken, onUnauthorized = null) {
     this.instanceUrl = instanceUrl;
     this.accessToken = accessToken;
+    this.onUnauthorized = onUnauthorized;
   }
 
   static getAuthorizationUrl(params) {
@@ -121,6 +124,19 @@ export class SalesforceClient {
         ...options.headers,
       },
     });
+
+    if (res.status === 401 && this.onUnauthorized) {
+      const refresh = this.onUnauthorized;
+      this.onUnauthorized = null; // once: a second 401 is a real failure
+      const token = await refresh().catch((err) => {
+        console.error("[Salesforce] Refresh after 401 failed:", err.message);
+        return null;
+      });
+      if (token) {
+        this.accessToken = token;
+        return this.apiRequest(path, options, attempt);
+      }
+    }
 
     if (!res.ok) {
       const retryable = res.status === 429 || res.status >= 500;
@@ -250,25 +266,27 @@ export async function getAuthenticatedClient(companyId) {
   const now = new Date();
   const bufferMs = 5 * 60 * 1000;
 
+  const refresh = async () => {
+    const refreshResult = await SalesforceClient.refreshAccessToken({
+      refreshToken,
+      clientId: connection.clientId,
+      clientSecret,
+      environment: connection.environment,
+    });
+    await prisma.salesforceConnection.update({
+      where: { companyId },
+      data: {
+        accessToken: encrypt(refreshResult.access_token),
+        instanceUrl: refreshResult.instance_url || connection.instanceUrl,
+        tokenExpiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
+      },
+    });
+    return refreshResult.access_token;
+  };
+
   if (now.getTime() > tokenExpiry.getTime() - bufferMs) {
     try {
-      const refreshResult = await SalesforceClient.refreshAccessToken({
-        refreshToken,
-        clientId: connection.clientId,
-        clientSecret,
-        environment: connection.environment,
-      });
-
-      accessToken = refreshResult.access_token;
-
-      await prisma.salesforceConnection.update({
-        where: { companyId },
-        data: {
-          accessToken: encrypt(accessToken),
-          instanceUrl: refreshResult.instance_url || connection.instanceUrl,
-          tokenExpiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000), 
-        },
-      });
+      accessToken = await refresh();
     } catch (error) {
       console.error("[Salesforce] Token refresh failed:", error);
       return null;
@@ -276,7 +294,7 @@ export async function getAuthenticatedClient(companyId) {
   }
 
   return {
-    client: new SalesforceClient(connection.instanceUrl, accessToken),
+    client: new SalesforceClient(connection.instanceUrl, accessToken, refresh),
     connection,
   };
 }

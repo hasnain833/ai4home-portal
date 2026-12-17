@@ -331,16 +331,42 @@ export const publicReschedule = async (req, res) => {
       }
     }
 
-    const updated = await prisma.ticketAppointment.update({
-      where: { id: appointment.id },
-      data: {
-        scheduledAt: new Date(startTime),
-        durationMinutes: check.slotDuration || appointment.durationMinutes,
-        calendlyEventUri,
-        // A new time earns a fresh set of reminders.
-        remindersSent: [],
-        rescheduleCount: { increment: 1 },
+    // Serializable with the slot re-checked inside, like a first booking: two people moving
+    // into the same free slot at once can't both get it.
+    const updated = await prisma.$transaction(
+      async (tx) => {
+        if (!calendly) {
+          const again = await isSlotBookable({
+            staffId,
+            staffEmail: appointment.ticket?.assignedStaff?.email,
+            companyId: appointment.companyId,
+            startTime,
+            excludeAppointmentId: appointment.id,
+            db: tx,
+          });
+          if (!again.ok) throw new BookingConflictError(again.reason);
+        }
+        const { count } = await tx.ticketAppointment.updateMany({
+          where: { id: appointment.id, status: "SCHEDULED" },
+          data: {
+            scheduledAt: new Date(startTime),
+            durationMinutes: check.slotDuration || appointment.durationMinutes,
+            calendlyEventUri,
+            // A new time earns a fresh set of reminders.
+            remindersSent: [],
+            rescheduleCount: { increment: 1 },
+          },
+        });
+        if (count !== 1) throw new BookingConflictError("This visit is no longer active.");
+        return tx.ticketAppointment.findUnique({ where: { id: appointment.id } });
       },
+      { isolationLevel: "Serializable" },
+    ).catch(async (err) => {
+      // Not saved: don't leave the trade a new Calendly booking nobody tracks.
+      if (calendly && calendlyEventUri && calendlyEventUri !== appointment.calendlyEventUri) {
+        await cancelCalendlyVisit(staffId, calendlyEventUri, "Reschedule could not be completed");
+      }
+      throw err;
     });
 
     // After the save, so the cancellation echoing back by webhook matches nothing.
@@ -356,6 +382,9 @@ export const publicReschedule = async (req, res) => {
       ...(result.emailConfigured === false ? { notice: NOT_CONFIGURED_NOTICE } : {}),
     });
   } catch (error) {
+    if (error instanceof BookingConflictError || error?.code === "P2034") {
+      return res.status(409).json({ message: error instanceof BookingConflictError ? error.message : "That slot has just been taken. Please pick another." });
+    }
     console.error("[Ticket Scheduling] Failed to reschedule:", error);
     return res.status(500).json({ message: "Could not move that visit. Please try again." });
   }
@@ -384,24 +413,29 @@ export const publicCancel = async (req, res) => {
       return res.status(410).json({ message: "This claim has already been resolved." });
     }
 
-    await prisma.ticketAppointment.update({
-      where: { id: appointment.id },
-      data: {
-        status: "CANCELLED",
-        notes: reason?.trim()
-          ? `${appointment.notes ? `${appointment.notes}\n\n` : ""}[Cancelled by homeowner] ${String(reason).trim().slice(0, 500)}`
-          : appointment.notes,
-      },
+    // One transaction: a cancelled visit without a fresh booking token leaves the ticket stuck
+    // (dispatched, no visit, no way to pick another time). The status guard makes a double click a no-op.
+    const cancelled = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.ticketAppointment.updateMany({
+        where: { id: appointment.id, status: "SCHEDULED" },
+        data: {
+          status: "CANCELLED",
+          notes: reason?.trim()
+            ? `${appointment.notes ? `${appointment.notes}\n\n` : ""}[Cancelled by homeowner] ${String(reason).trim().slice(0, 500)}`
+            : appointment.notes,
+        },
+      });
+      if (count !== 1) return false;
+      const ticket = await tx.ticket.findUnique({ where: { id: appointment.ticketId }, select: { bookingToken: true } });
+      await tx.ticket.update({
+        where: { id: appointment.ticketId },
+        data: { bookingToken: ticket?.bookingToken || randomUUID() },
+      });
+      return true;
     });
+    if (!cancelled) return res.json({ success: true, alreadyCancelled: true });
 
     await cancelCalendlyVisit(appointment.ticket?.assignedStaffId, appointment.calendlyEventUri, "Cancelled by the homeowner");
-
-    // Without a fresh token the ticket would be stuck: dispatched, no visit, and
-    // no way for the homeowner to pick another time.
-    await prisma.ticket.update({
-      where: { id: appointment.ticketId },
-      data: { bookingToken: appointment.ticket?.bookingToken || randomUUID() },
-    });
 
     const result = await notifyAppointmentCancelled(appointment.id);
 

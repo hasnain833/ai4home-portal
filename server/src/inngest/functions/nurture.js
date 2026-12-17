@@ -8,7 +8,7 @@ import { ComplianceService } from "../../services/compliance-service.js";
 import { getSenderIdentity } from "../../lib/messaging-config.js";
 import { deadLetter } from "../../lib/dead-letter.js";
 import { deadLetterJob } from "../../lib/dead-letter.js";
-import { renderMergeFields } from "../../lib/utils.js";
+import { renderMergeFields, leadUnsubscribeUrl } from "../../lib/utils.js";
 import { getOrCreateLeadBookingToken } from "../../lib/public-tokens.js";
 import { LEAD_STATUS } from "../../lib/lead-statuses.js";
 import { Templates } from "../../services/templates.js";
@@ -325,7 +325,7 @@ export const runNurtureCampaign = inngest.createFunction(
             phone: lead.company?.phone,
             email: lead.company?.email,
             address: lead.company?.address,
-            unsubscribeUrl: `${process.env.NEXT_PUBLIC_URL || "http://localhost:3000"}/unsubscribe/${lead.id}`,
+            unsubscribeUrl: leadUnsubscribeUrl(lead.id),
           });
 
           const emailResult = await MailService.sendEmail({

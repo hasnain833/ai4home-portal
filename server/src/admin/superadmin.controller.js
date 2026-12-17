@@ -227,7 +227,14 @@ export const updateCompanyPlan = async (req, res) => {
   // The daily billing job renews it each month after.
   if (plan !== before.plan && !LIVE_STATUSES.has(before.subscriptionStatus) && getPlan(plan).limits.monthlyCreditsMicros) {
     const now = new Date();
-    await applyPayment(companyId, `plan:${companyId}:${now.toISOString()}`, 0, now);
+    try {
+      await applyPayment(companyId, `plan:${companyId}:${now.toISOString()}`, 0, now);
+    } catch (error) {
+      // Put the old plan back, so a retry sees a plan change and grants the credits.
+      await prisma.company.update({ where: { id: companyId }, data: { plan: before.plan } });
+      console.error("[SuperAdmin] Plan credit grant failed", companyId, error.message);
+      return res.status(500).json({ message: "Plan change failed while granting credits. Try again." });
+    }
   }
   const company = await prisma.company.findUnique({ where: { id: companyId }, select: FEATURE_SELECT });
   await writeAuditLog({

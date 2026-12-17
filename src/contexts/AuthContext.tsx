@@ -12,6 +12,7 @@ import {
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ApiError } from "@/lib/api";
+import { clearQueryCache } from "@/lib/use-query";
 import type { AuthChangeEvent } from "@supabase/supabase-js";
 
 export type UserRole = "admin" | "staff" | "homeowner" | "trade" | "super_staff";
@@ -252,6 +253,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.error(e);
       }
       if (!mounted || version !== authRequestVersionRef.current) return;
+      clearQueryCache();
       if (mounted) {
         setUser(null);
         setIsLoading(false);
@@ -301,6 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   ) => {
     signingInRef.current = true;
     ++authRequestVersionRef.current;
+    clearQueryCache();
     setIsLoading(true);
     try {
       let response: Response;
@@ -382,6 +385,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error("Logout API failed", err);
     }
+    clearQueryCache();
     setUser(null);
     router.push("/login");
     setTimeout(() => setLoggingOut(false), 600);

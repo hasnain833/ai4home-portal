@@ -13,6 +13,8 @@ type CacheEntry = {
 const cache = new Map<string, CacheEntry>();
 const subscribers = new Map<string, Set<() => void>>();
 const DEFAULT_TTL_MS = 30_000;
+// Bumped when the signed-in user changes: a response that left before then is dropped.
+let generation = 0;
 
 function notify(key: string) {
   subscribers.get(key)?.forEach((fn) => fn());
@@ -40,13 +42,16 @@ export function fetchKey<T = unknown>(
     return Promise.resolve(entry.data as T);
   }
 
+  const started = generation;
   const promise = apiFetch<T>(key, { credentials: "include" })
     .then((data) => {
+      if (started !== generation) return data;
       cache.set(key, { data, error: null, fetchedAt: Date.now(), promise: null });
       notify(key);
       return data;
     })
     .catch((error: Error) => {
+      if (started !== generation) throw error;
       cache.set(key, {
         data: entry?.data ?? undefined,
         error,
@@ -72,6 +77,17 @@ if (typeof window !== "undefined") {
       if (entry.error && subscribers.has(key)) fetchKey(key, { force: true }).catch(() => {});
     }
   });
+}
+
+/**
+ * Forget every cached response. Called on login, logout and sign-out: the cache is
+ * keyed by URL only, so the next user would otherwise see the last user's data.
+ */
+export function clearQueryCache() {
+  generation += 1;
+  const keys = [...cache.keys()];
+  cache.clear();
+  keys.forEach(notify);
 }
 
 export function invalidate(...keys: string[]) {

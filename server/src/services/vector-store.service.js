@@ -11,12 +11,12 @@ const EMBEDDING_WRITE_BATCH = 200;
 
 // One UPDATE per 200 chunks instead of one round trip per chunk.
 // rows: [{ id, embedding: number[] | null }]; null embeddings are skipped.
-export async function saveEmbeddings(table, rows) {
+export async function saveEmbeddings(table, rows, db = prisma) {
   if (!EMBEDDING_TABLES.has(table)) throw new Error(`saveEmbeddings: unknown table ${table}`);
   const ready = rows.filter((r) => r.embedding);
   for (let i = 0; i < ready.length; i += EMBEDDING_WRITE_BATCH) {
     const batch = ready.slice(i, i + EMBEDDING_WRITE_BATCH);
-    await prisma.$executeRawUnsafe(
+    await db.$executeRawUnsafe(
       `UPDATE "${table}" AS c SET embedding = v.emb::vector
          FROM unnest($1::text[], $2::text[]) AS v(id, emb)
         WHERE c.id = v.id`,
@@ -107,32 +107,36 @@ export async function upsertChunks(companyId, documentId, chunks, meta = {}) {
   if (!chunks.length) return 0;
   const embeddings = await embedChunks(chunks);
 
-  await prisma.salesKBChunk.deleteMany({ where: { documentId } });
-
   const scope = ["PLATFORM", "HELP", "B2B", "COACH"].includes(meta.scope) ? meta.scope : "COMPANY";
 
-  await prisma.salesKBChunk.createMany({
-    data: chunks.map((content, i) => ({
-      companyId: scope === "COMPANY" ? companyId : null,
-      scope,
-      documentId,
-      chunkIndex: i,
-      name: meta.name || "",
-      category: meta.category || "General",
-      content: String(content).slice(0, MAX_CHUNK_CHARS),
-    })),
-  });
+  // One transaction: a failed write keeps the old chunks instead of leaving the document empty.
+  await prisma.$transaction(async (tx) => {
+    await tx.salesKBChunk.deleteMany({ where: { documentId } });
 
-  const inserted = await prisma.salesKBChunk.findMany({
-    where: { documentId },
-    orderBy: { chunkIndex: "asc" },
-    select: { id: true, chunkIndex: true },
-  });
+    await tx.salesKBChunk.createMany({
+      data: chunks.map((content, i) => ({
+        companyId: scope === "COMPANY" ? companyId : null,
+        scope,
+        documentId,
+        chunkIndex: i,
+        name: meta.name || "",
+        category: meta.category || "General",
+        content: String(content).slice(0, MAX_CHUNK_CHARS),
+      })),
+    });
 
-  await saveEmbeddings(
-    "SalesKBChunk",
-    inserted.map((row) => ({ id: row.id, embedding: embeddings[row.chunkIndex] })),
-  );
+    const inserted = await tx.salesKBChunk.findMany({
+      where: { documentId },
+      orderBy: { chunkIndex: "asc" },
+      select: { id: true, chunkIndex: true },
+    });
+
+    await saveEmbeddings(
+      "SalesKBChunk",
+      inserted.map((row) => ({ id: row.id, embedding: embeddings[row.chunkIndex] })),
+      tx,
+    );
+  }, { timeout: 120_000 });
 
   return chunks.length;
 }

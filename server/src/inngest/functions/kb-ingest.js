@@ -130,5 +130,10 @@ export const ingestKbDocument = inngest.createFunction(
     onFailure: async ({ event, error }) =>
       deadLetterJob({ functionId: "sales-kb-ingest", event, error }),
   },
-  async ({ event }) => runKbIngestion(event.data.documentId, event.data.companyId),
+  // A failed run throws, so Inngest retries it and, past the retries, the dead letter records it.
+  async ({ event }) => {
+    const result = await runKbIngestion(event.data.documentId, event.data.companyId);
+    if (result?.status === "failed") throw new Error(result.error || "Ingestion failed");
+    return result;
+  },
 );

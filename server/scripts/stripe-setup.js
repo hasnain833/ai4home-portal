@@ -25,12 +25,20 @@ for (const [plan, monthlyCents] of Object.entries(PLAN_PRICES)) {
   const priceIds = [];
   for (const interval of Object.keys(INTERVALS)) {
     const lookup = priceLookupKey(plan, interval);
+    const amount = interval === "year" ? monthlyCents * 10 : monthlyCents;
     let price = existing.find((p) => p.lookup_key === lookup);
+    // A changed list price gets a new Stripe Price; the lookup key moves to it, so Checkout
+    // charges the new amount. Existing subscribers stay on their old price.
+    if (price && price.unit_amount !== amount) {
+      console.log(`${lookup}: ${price.unit_amount} -> ${amount} cents, creating a new price`);
+      price = null;
+    }
     if (!price) {
       price = await stripe.prices.create({
+        transfer_lookup_key: true,
         product: productId,
         currency: "usd",
-        unit_amount: interval === "year" ? monthlyCents * 10 : monthlyCents,
+        unit_amount: amount,
         recurring: { interval },
         lookup_key: lookup,
         metadata: { plan, interval },

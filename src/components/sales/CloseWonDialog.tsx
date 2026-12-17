@@ -27,7 +27,8 @@ type Home = { id: string; address: string; status: string; community: { id: stri
 type Community = { id: string; name: string };
 
 const OTHER = "other";
-const today = () => new Date().toISOString().slice(0, 10);
+// Local calendar date: toISOString() is UTC and shows tomorrow in US evenings.
+const today = () => new Date().toLocaleDateString("en-CA");
 
 export default function CloseWonDialog({
   open,

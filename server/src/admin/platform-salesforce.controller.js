@@ -78,7 +78,7 @@ export const connectPlatformSalesforce = wrap("Connecting Salesforce", async (re
   const environment = req.body?.environment === "production" ? "production" : "sandbox";
   const codeVerifier = generateCodeVerifier();
   // Encrypted, so the public callback can trust it.
-  const state = encrypt(JSON.stringify({ platform: true, environment, codeVerifier, userId: req.user.id, name: req.user.name || req.user.email }));
+  const state = encrypt(JSON.stringify({ platform: true, environment, codeVerifier, userId: req.user.id, name: req.user.name || req.user.email, iat: Date.now() }));
   res.json({
     url: SalesforceClient.getAuthorizationUrl({ clientId, redirectUri: redirectUri(), environment, state, codeChallenge: codeChallengeFromVerifier(codeVerifier) }),
   });

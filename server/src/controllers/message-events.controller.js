@@ -2,6 +2,7 @@ import prisma from "../lib/prisma.js";
 import { formatSmsError } from "../services/sms.service.js";
 import { endB2BJourney, exitB2BEnrollments, notifySuperAdmin } from "../lib/b2b.js";
 import { escapeHtml } from "../lib/utils.js";
+import { ComplianceService } from "../services/compliance-service.js";
 
 // Brevo transactional events -> the MessageUsage column they stamp. Unlisted
 // events are ignored: proxy_open is Apple Mail pre-loading the pixel (not a real
@@ -83,13 +84,39 @@ async function stopEmailingBadAddress(providerMessageId, evt) {
   );
 }
 
+const SUPPRESSING = new Set(["BOUNCED", "COMPLAINED", "UNSUBSCRIBED"]);
+
+/**
+ * A builder lead's spam complaint, Brevo unsubscribe or hard bounce suppresses the address and
+ * opts the lead out (announcement counts move too). The company comes from the metered send.
+ * Runs once per event: on the first stamp, or always for the suppressing events, which have
+ * no stamp column (suppressing twice is harmless).
+ */
+async function applyLeadEmailEvent(evt, stamped) {
+  const category = ComplianceService.mapEventCategory(evt?.event);
+  const key = evt?.["X-Mailin-custom"];
+  if (!key || !evt?.email || !category || category === "IGNORE") return;
+  if (!stamped && !SUPPRESSING.has(category)) return;
+  const usage = await prisma.messageUsage.findFirst({ where: { providerMessageId: key }, select: { companyId: true } });
+  if (!usage?.companyId) return;
+  await ComplianceService.handleMessageEvent({
+    companyId: usage.companyId,
+    channel: "EMAIL",
+    provider: "Brevo",
+    contact: evt.email,
+    rawEventType: evt.event,
+    errorCode: evt.reason || null,
+    metadata: { tag: evt.tag || (Array.isArray(evt.tags) ? evt.tags[0] : null) },
+  });
+}
+
 export const processBrevoEmailEvents = async (req, res) => {
   try {
     const events = Array.isArray(req.body) ? req.body : [req.body];
     for (const evt of events) {
       const s = brevoEventToStamp(evt);
-      if (!s) continue;
-      const count = await stamp(s.key, s.field, s.at);
+      const count = s ? await stamp(s.key, s.field, s.at) : 0;
+      await applyLeadEmailEvent(evt, count);
       if (count && s.field === "failedAt") {
         await flagB2BDeliveryFailure(s.key, (stepId) => `Email ${stepId} not delivered (${evt.event})${evt.reason ? `: ${evt.reason}` : ""}`);
         if (PERMANENT_EMAIL_FAILURES.has(evt.event)) await stopEmailingBadAddress(s.key, evt);

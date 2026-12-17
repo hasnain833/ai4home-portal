@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { MailService, mailShouldPark } from "../../services/mail-service.js";
@@ -8,7 +9,7 @@ import { buildPrismaWhereClause } from "../../controllers/segments.controller.js
 import { htmlToText, looksLikeHtml } from "../../lib/sanitize-html.js";
 import { withActiveLeadFilter } from "../../lib/lead-audience.js";
 import { deadLetter, deadLetterJob } from "../../lib/dead-letter.js";
-import { renderMergeFields, leadMergeVars, safeUrl } from "../../lib/utils.js";
+import { renderMergeFields, leadMergeVars, safeUrl, leadUnsubscribeUrl } from "../../lib/utils.js";
 import { Templates } from "../../services/templates.js";
 import { companyHasFeature } from "../../lib/features.js";
 
@@ -27,13 +28,16 @@ export async function resolveAnnouncementAudience(announcement) {
 
   let where = { companyId: announcement.companyId };
 
-  if (announcement.audienceType === "SEGMENT" && announcement.segmentId) {
-    const segment = await prisma.leadSegment.findFirst({
+  if (announcement.audienceType === "SEGMENT") {
+    const segment = announcement.segmentId && await prisma.leadSegment.findFirst({
       where: { id: announcement.segmentId, companyId: announcement.companyId },
     });
-    if (segment) {
-      where = { ...buildPrismaWhereClause(segment.filters, announcement.companyId) };
+    // A deleted segment means nobody, never "everyone": sending to every lead was not what was chosen.
+    if (!segment) {
+      console.warn(`[Announcement] ${announcement.id}: segment ${announcement.segmentId} not found, no one sent.`);
+      return [];
     }
+    where = { ...buildPrismaWhereClause(segment.filters, announcement.companyId) };
   }
 
   where = withActiveLeadFilter(where);
@@ -70,16 +74,18 @@ function buildEmailHtml(announcement, lead, body) {
     phone: lead.companyPhone,
     email: lead.companyEmail,
     address: lead.companyAddress,
-    unsubscribeUrl: `${process.env.NEXT_PUBLIC_URL || "http://localhost:3000"}/unsubscribe/${lead.id}`,
+    unsubscribeUrl: leadUnsubscribeUrl(lead.id),
   });
 }
 
-// Has this announcement already been sent to this lead on this channel? (idempotency)
+// Has this announcement already been sent to this lead on this channel? A retried chunk
+// must not send twice. Each send is metered with campaignId = the announcement id.
 async function alreadySent(leadId, announcementId, channel) {
-  void leadId;
-  void announcementId;
-  void channel;
-  return false;
+  const row = await prisma.messageUsage.findFirst({
+    where: { leadId, campaignId: announcementId, channel, outcome: "sent" },
+    select: { id: true },
+  });
+  return Boolean(row);
 }
 
 export const sendAnnouncement = inngest.createFunction(
@@ -159,6 +165,8 @@ export const sendAnnouncement = inngest.createFunction(
               } else {
                 const subject = renderText(announcement.subject, lead) || announcement.title;
                 const finalHtml = buildEmailHtml(announcement, lead, renderText(announcement.body, lead, true));
+                // Brevo echoes X-Mailin-custom on every event: a spam report or unsubscribe finds this send.
+                const trackId = randomUUID();
                 const result = await MailService.sendEmail({
                   to: lead.email,
                   subject,
@@ -167,7 +175,8 @@ export const sendAnnouncement = inngest.createFunction(
                   replyTo,
                   companyId: announcement.companyId,
                   source: "announcement",
-                  headers: { "X-Mailin-Tag": tag },
+                  track: { leadId: lead.id, campaignId: announcementId, providerMessageId: trackId },
+                  headers: { "X-Mailin-Tag": tag, "X-Mailin-custom": trackId },
                 });
                 if (result.success) {
                   sent += 1;
@@ -203,7 +212,7 @@ export const sendAnnouncement = inngest.createFunction(
                 const base = looksLikeHtml(rendered) ? htmlToText(rendered) : rendered;
                 const withCta = announcement.ctaLink ? `${base} ${announcement.ctaLink}` : base;
                 const smsBody = ComplianceService.addSmsOptOutSuffix(withCta);
-                const smsResult = await sendSms({ to: lead.phone, body: smsBody, tag, companyId: announcement.companyId, source: "announcement" });
+                const smsResult = await sendSms({ to: lead.phone, body: smsBody, tag, companyId: announcement.companyId, source: "announcement", track: { leadId: lead.id, campaignId: announcementId } });
                 if (smsSent(smsResult)) {
                   sent += 1;
                 } else if (smsShouldPark(smsResult)) {

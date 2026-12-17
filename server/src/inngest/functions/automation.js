@@ -1,4 +1,5 @@
 import { inngest } from "../../lib/inngest.js";
+import { ComplianceService } from "../../services/compliance-service.js";
 import prisma from "../../lib/prisma.js";
 import { MailService, MAIL_OUTCOME } from "../../services/mail-service.js";
 import { MessagingService } from "../../services/messaging-service.js";
@@ -197,6 +198,10 @@ export async function executeAction(action, lead, ctx = {}) {
       if (!lead.phone) return { type, skipped: "no phone" };
       if (!lead.smsOptIn) return { type, skipped: "no sms opt-in" };
       if (budget && budget.remaining <= 0) return { type, skipped: "daily cap reached" };
+      // Same gate as campaigns: suppression and quiet hours (TCPA). ponytail: a text in quiet hours
+      // is skipped, not delayed; add a sleep-until-morning step if builders need it delivered.
+      const gate = await ComplianceService.validateOutboundMessage(lead.id, "SMS");
+      if (!gate.allowed) return { type, skipped: gate.reason };
       const body = mergeFields(params.body || "", lead, false);
       if (!body.trim()) return { type, skipped: "empty body" };
       const r = await MessagingService.sendSms({ companyId: lead.companyId, to: lead.phone, body, source: "automation" });

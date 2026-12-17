@@ -27,6 +27,7 @@ node_modules
 *.pem
 *.pdf
 *.docx
+*.csv
 
 # debug
 npm-debug.log*

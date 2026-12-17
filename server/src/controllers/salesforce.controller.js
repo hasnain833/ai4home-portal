@@ -53,7 +53,7 @@ export const connectSalesforce = async (req, res) => {
   const codeChallenge = codeChallengeFromVerifier(codeVerifier);
 
   // Encrypted so the callback can trust companyId.
-  const state = encrypt(JSON.stringify({ companyId, environment: env, codeVerifier }));
+  const state = encrypt(JSON.stringify({ companyId, environment: env, codeVerifier, iat: Date.now() }));
 
   const authUrl = SalesforceClient.getAuthorizationUrl({
     clientId,
@@ -95,8 +95,9 @@ export const salesforceCallback = async (req, res) => {
       return res.redirect(`${baseUrl}${returnPage}?sf_error=missing_code`);
     }
 
-    if (!stateData) {
-      return res.redirect(`${baseUrl}/sales/settings?sf_error=invalid_state`);
+    // A captured callback URL must not connect an org hours later.
+    if (!stateData || !(Date.now() - Number(stateData.iat) < 15 * 60_000)) {
+      return res.redirect(`${baseUrl}${returnPage}?sf_error=invalid_state`);
     }
 
     // Super Admin > Salesforce shares this callback (the URL the Connected App allows).

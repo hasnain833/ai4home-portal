@@ -1,4 +1,6 @@
 const MAX_CHARS = 1000;
+// A table row is one record (a warranty card is 1-3 KB): split it only past this.
+const ROW_MAX_CHARS = 6000;
 const OVERLAP = 150;
 const MIN_ROW_CELLS = 2;
 const HEADER_SCAN_ROWS = 10;
@@ -83,7 +85,10 @@ function chunkRows(rows, { label = null } = {}) {
     if (pairs.length - (prefix ? 1 : 0) < minCells) continue;
 
     const body = pairs.join("\n");
-    if (body.length <= MAX_CHARS) {
+    // Warranty card and Bravo question rows are read whole by exact match (warranty-cards.js):
+    // a split row would lose fields, so they are never split, however long.
+    const record = headers.includes("topic_id") || headers.includes("Service Type / Problem Code");
+    if (record || body.length <= ROW_MAX_CHARS) {
       chunks.push(body);
       continue;
     }

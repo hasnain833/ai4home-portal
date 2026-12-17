@@ -1,6 +1,6 @@
 # TODO: AI4HB portal
 
-Open work only. Last checked against the code: Dec 14, 2026.
+Open work, plus a short "Done" list of work waiting for commit and testing. Last checked against the code: Dec 17, 2026.
 
 Each item has 3 tags:
 - **Priority:** `High` (fix soon, real risk to users or revenue), `Medium` (should do), `Low` (later or optional)
@@ -43,9 +43,31 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Effect: Prisma reads every `User` column by default, so if this code reaches production first, sign-in and most pages fail.
   - Fix: run `prisma db push` against production right before the deploy (the column is nullable, so no data is touched).
 
+- [ ] **Warranty topic cards: deploy, then upload `cards.csv` to the platform** `High` `Feature` `Minor change`
+  - Now: the card router is on staging only and not committed (`warranty-cards.js`, `warranty-router.js`, plus changes in `warranty-orchestrator.js`, `warranty-hazards.js`, `warranty-classify.js`, `kb-chunking.js`). `kb/warranty/cards.csv` (56 cards) is uploaded only as a sandbox document under "Test new community".
+  - Effect: if `cards.csv` is uploaded under "Platform (no community)" before the code is deployed, every company's live agent gets the cards as loose search text with no router.
+  - Fix: commit and deploy the code first. Then upload `kb/warranty/cards.csv` in Prompt Lab under "Platform (no community)" and delete the sandbox copy. Never upload `kb/warranty/eval.csv`: it is the answer key.
+
+- [ ] **Stripe: create the $199 Basic prices** `High` `Ops` `Minor change`
+  - Now: Basic is $199/month in the code (`plans.js`, per the SaaS Scope doc), but the Stripe prices behind `basic_monthly` and `basic_yearly` are still $99 and $990.
+  - Effect: Basic checkout charges $99.
+  - Fix: run `node server/scripts/stripe-setup.js` with the live keys. It now creates new prices when the amount changed and moves the lookup keys onto them.
+
+- [ ] **Commit and test the Dec 17 fixes** `High` `Test` `Medium change`
+  - Now: everything under "Done (Dec 17)" below is on staging only, not committed and not tested in the browser.
+  - Effect: none of it reaches production until it is committed and deployed.
+  - Fix: test the main flows on staging first: a refund, a STOP reply, an announcement, a sales self-booking, a Salesforce sync, a warranty chat that says "it's back", and a repeat signup with an unconfirmed email. Then commit.
+
+- [ ] **Warranty KB: switched-off documents are still searched** `High` `Bug` `Minor change`
+  - Now: the warranty vector search (`warranty-vector.service.js`) does not check `WarrantyKB.isActive`. The card loader does.
+  - Effect: a document switched off in Prompt Lab or the Knowledge Base still answers homeowners.
+  - Fix: add `doc."isActive" = true` to the semantic and full-text queries.
+
 ---
 
 ## Medium priority
+
+
 
 - [ ] **Homeowner portal pages use sample data** `Medium` `Feature` `Major change`
   - Now: Maintenance, Home Manual, Products, Documents, Announcements and Local Information (client PDF "Homeowner portal redesign", Dec 11) show the same demo content to every homeowner. Document downloads are disabled; "Complete" on Maintenance is not saved; the manual cover is generated from the builder name.
@@ -107,9 +129,34 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Effect: the client may judge campaigns on open rates that are wrong.
   - Fix: tell the client that replies and bookings are the reliable numbers.
 
+- [ ] **Warranty topic cards: run the eval pack in Prompt Lab** `Medium` `Test` `Minor change`
+  - Now: `kb/warranty/eval.csv` has 18 cases (WR-2026-1001 to 1018). Only 1001, 1002, 1008 and 1014 have been run, plus the AC "not cooling" chat. Filing in the sandbox needs a homeowner email from the test community.
+  - Effect: a card or router mistake on the other topics shows up only with a real homeowner.
+  - Fix: run all 18 cases in Prompt Lab under "Test new community"; check priority, trade, the first line (⚠️ for water or sewage, 🚨 for gas, fire, CO, electrical or structural) and that no ticket is filed on a guess.
+
+- [ ] **Warranty topic cards: review leftovers** `Medium` `Bug` `Minor change`
+  - Now (the XLSX `Sheet:` prefix, row splitting, question de-duplication and card order were fixed on Dec 17):
+    - The card set is cached for 60 seconds with no reset on upload, delete or toggle.
+    - A message typed during the photo step is filed without being routed.
+    - When the homeowner goes vague mid-chat, the old card's priority and trade can carry over. A stated escalation ("it's spraying") is now kept on purpose, even when the topic changes.
+  - Effect: small edge cases; none seen in the tests so far.
+  - Fix: clear the card cache from the upload, delete and toggle routes; route photo-step messages.
+
+- [ ] **SaaS plans: two Premium/Enterprise features are labels only** `Medium` `Feature` `Major change`
+  - Now: the SaaS Scope doc lists a collaborative custom knowledge base and prompt for Premium (`warranty.customPrompts`) and multiple divisions for Enterprise (`account.multipleDivisions`). Both are switches with no feature behind them.
+  - Effect: a builder who pays for them gets nothing extra.
+  - Fix: agree the scope with the client, then build them.
+
+- [ ] **Warranty topic cards: router adds about 3 seconds a turn** `Medium` `Feature` `Minor change`
+  - Now: one extra fast-model call picks the card on every DIAGNOSE and RESOLVE turn (measured 3.0–3.5 s; time limit 10 s, then the current card is kept). It runs before the knowledge-base search.
+  - Effect: troubleshooting replies are slower.
+  - Fix: run the router at the same time as the KB search, or skip it when the homeowner's message is only an answer to the card's question.
+
 ---
 
 ## Low priority
+
+
 
 - [ ] **Guided "add community" flow** `Low` `Feature` `Major change`
   - Now: a community can only be added by name (Sales → Homes). Warranty terms, trades, contacts, pricing and the rest are set in different places.
@@ -171,9 +218,76 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Now: the dev server logs "Persisting failed / Compaction failed: Another write batch or compaction is already active", probably since drive D: filled up on Dec 14.
   - Fix: stop `npm run dev`, delete `.next`, start it again.
 
+- [ ] **Warranty cards: "NORMAL if …" escalation lines do nothing** `Low` `Bug` `Minor change`
+  - Now: a card priority can only go up, so lines such as "NORMAL if cosmetic" never lower it.
+  - Fix: decide whether they should lower the priority; otherwise delete them from `cards.csv`.
+
+- [ ] **Sales Agent: topic cards like the Warranty Agent** `Low` `Feature` `Major change` (only if the warranty cards work well)
+  - Now: the Sales Agent answers from loose knowledge-base search only.
+  - Fix: the same card + router pattern, with sales topics (pricing, availability, booking, financing).
+
+---
+
+## Done (Dec 17): not committed, not tested in the browser
+
+From the whole-project review (5 reviewers) and the SaaS Scope check. Syntax and type checks pass. Delete this section once it is committed.
+
+- [x] **SaaS plans:** Basic $199/month; `stripe-setup.js` replaces prices whose amount changed (still has to be run, see High priority).
+- [x] **Billing:**
+  - duplicate subscriptions are cancelled with no credits;
+  - checkout links expire after 30 minutes;
+  - refunds and disputes take back credits, partial refunds included;
+  - AI rates are matched by model version, with cache tokens counted;
+  - usage recording retries once, without a double charge;
+  - homeowners and trades are not blocked by the builder's read-only trial;
+  - credit top-up works while locked;
+  - a failed Super Admin plan change rolls back.
+- [x] **Auth and security:**
+  - emails are lowercased on homeowner and staff create and edit;
+  - the rate limit can't be dodged with a faked `X-Forwarded-For`;
+  - `/api/integrations` needs the warranty workspace and a verified company;
+  - Salesforce OAuth state expires after 15 minutes;
+  - the default lead owner is validated;
+  - blog HTML escapes quotes;
+  - an unconfirmed signup can be replaced by a new signup;
+  - signup passwords need at least 8 characters.
+- [x] **Compliance:**
+  - STOP variants ("Stop.", "opt out", "stop all") are matched;
+  - booking texts skip suppressed numbers;
+  - automation texts use the full compliance gate, including quiet hours (a text in quiet hours is skipped, not delayed);
+  - builder unsubscribe links are signed and don't show the email;
+  - Brevo spam, unsubscribe and bounce events suppress the address.
+- [x] **Warranty agent:**
+  - negations are handled in emergency detection;
+  - "it's back" reopens a resolved ticket;
+  - an emergency on a resolved ticket reopens it;
+  - a pending emergency filing works for visitors and doesn't loop;
+  - the 911 line is kept and not repeated;
+  - "2 Main St" no longer picks option 2;
+  - card loader fixes (see the "review leftovers" item).
+- [x] **Warranty other:**
+  - coverage and close-of-escrow dates use UTC;
+  - visit cancel restores the booking link atomically;
+  - reschedule is Serializable;
+  - homeowner edits are validated before Supabase;
+  - KB ingest is atomic and failed runs retry in Inngest;
+  - ERP calls time out after 10 s;
+  - reports use `workDoneAt`.
+- [x] **Sales and messaging:**
+  - a deleted announcement segment sends to nobody;
+  - announcements are idempotent per lead and channel;
+  - SMS metering can't cause a double send;
+  - sales self and AI bookings must match an offered slot;
+  - Salesforce refreshes on 401;
+  - the Salesforce sync watermark is taken at the start and failed records are retried;
+  - the sync never turns opt-in back on.
+- [x] **Frontend:** logout and login clear the query cache (data leak between accounts); the close-won default date uses the local date.
+
 ---
 
 ## Blocked: waiting on the client
+
+
 
 - [ ] **Final Warranty Assistant avatar** `Low` `Client` `Minor change`
   - Now: a placeholder (`public/avatars/warranty-assistant.svg`) is shown in the homeowner chat.

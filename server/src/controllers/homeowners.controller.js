@@ -168,7 +168,9 @@ export const updateHomeowner = async (req, res) => {
   const session = req.user;
 
   const { id } = req.params;
-  const { name, email, password, phone, hasSalesAccess } = req.body;
+  const { name, password, phone, hasSalesAccess } = req.body;
+  // Emails are stored lowercase; a mixed-case edit would dodge the duplicate check.
+  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : req.body.email;
 
   const existingHomeowner = await prisma.user.findFirst({
     where: {
@@ -190,38 +192,11 @@ export const updateHomeowner = async (req, res) => {
     }
   }
 
-  const emailChanging = Boolean(email && email !== existingHomeowner.email);
-  const touchesAuth = emailChanging || Boolean(password) || Boolean(name);
-
-  if (touchesAuth) {
-    const supabaseAdmin = getSupabaseAdmin();
-    const supabaseUser = await findSupabaseUserByEmail(supabaseAdmin, existingHomeowner.email);
-
-    if (supabaseUser) {
-      const updateData = {};
-      if (email) updateData.email = email;
-      if (name) updateData.user_metadata = { name };
-      if (password) {
-        if (password.length < 8) {
-          return res.status(400).json({ message: "Password must be at least 8 characters" });
-        }
-        updateData.password = password;
-      }
-
-      if (Object.keys(updateData).length > 0) {
-        const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(
-          supabaseUser.id,
-          updateData
-        );
-        if (authError) {
-          console.error("[Homeowner] Supabase auth update error:", authError);
-          return res.status(400).json({ message: authError.message || "Failed to update authentication account" });
-        }
-      }
-    }
+  // Every check runs before Supabase is touched: a refused field must not leave the
+  // login updated and our own record not.
+  if (password && password.length < 8) {
+    return res.status(400).json({ message: "Password must be at least 8 characters" });
   }
-
-  // 2. Update Prisma DB user
   const dbUpdateData = {};
   if (name) dbUpdateData.name = name;
   if (email) dbUpdateData.email = email;
@@ -256,6 +231,32 @@ export const updateHomeowner = async (req, res) => {
       }
     }
     dbUpdateData.hasSalesAccess = hasSalesAccess;
+  }
+
+  const emailChanging = Boolean(email && email !== existingHomeowner.email);
+  const touchesAuth = emailChanging || Boolean(password) || Boolean(name);
+
+  if (touchesAuth) {
+    const supabaseAdmin = getSupabaseAdmin();
+    const supabaseUser = await findSupabaseUserByEmail(supabaseAdmin, existingHomeowner.email);
+
+    if (supabaseUser) {
+      const updateData = {};
+      if (email) updateData.email = email;
+      if (name) updateData.user_metadata = { name };
+      if (password) updateData.password = password;
+
+      if (Object.keys(updateData).length > 0) {
+        const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(
+          supabaseUser.id,
+          updateData
+        );
+        if (authError) {
+          console.error("[Homeowner] Supabase auth update error:", authError);
+          return res.status(400).json({ message: authError.message || "Failed to update authentication account" });
+        }
+      }
+    }
   }
 
   const updatedHomeowner = await prisma.user.update({

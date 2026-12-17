@@ -31,6 +31,7 @@ export async function findSupabaseUserByEmail(supabaseAdmin, email) {
 }
 
 export async function createHomeownerAccount({ name, email, phone = null, companyId, password = null, role = "HOMEOWNER" }) {
+  email = String(email || "").trim().toLowerCase();
   if (["ADMIN", "STAFF"].includes(role)) await checkPlanCapacity(companyId, "teamSeats");
   const secret = password || randomBytes(24).toString("base64url");
   const supabaseAdmin = getSupabaseAdmin();

@@ -199,13 +199,16 @@ export async function escalateWarrantyTicket(ticketId, { reason = "Emergency det
 
   const existing = await prisma.ticket.findUnique({ where: { id: ticketId } }).catch(() => null);
   if (!existing) return null;
-  if (existing.isEmergency) return existing;
+  // An emergency on a resolved ticket reopens it: the team must see it in the open queue again.
+  const reopen = existing.status === "RESOLVED";
+  if (existing.isEmergency && !reopen) return existing;
 
   const ticket = await prisma.ticket.update({
     where: { id: ticketId },
     data: {
       isEmergency: true,
       priority: "URGENT",
+      ...(reopen && { status: "OPEN" }),
       description: existing.description
         ? `${existing.description}\n\n[Escalated] ${reason}`.slice(0, 5000)
         : String(reason).slice(0, 5000),
@@ -218,7 +221,7 @@ export async function escalateWarrantyTicket(ticketId, { reason = "Emergency det
     console.error(`[Warranty Ticket] ERP escalation sync failed for #${ticket.id}:`, err.message);
   }
 
-  if (!existing.isEmergency) {
+  {
     try {
       await MessagingService.notifyTicketStatusChange(ticket.id, ticket.status);
     } catch (err) {
@@ -226,5 +229,29 @@ export async function escalateWarrantyTicket(ticketId, { reason = "Emergency det
     }
   }
 
+  return ticket;
+}
+
+/**
+ * The homeowner says a resolved issue is back: the ticket returns to the open queue with their
+ * words added, and the team is told. null when the ticket is not RESOLVED (nothing to reopen).
+ */
+export async function reopenWarrantyTicket(ticketId, note) {
+  if (!ticketId) return null;
+  const existing = await prisma.ticket.findUnique({ where: { id: ticketId } }).catch(() => null);
+  if (!existing || existing.status !== "RESOLVED") return null;
+
+  const ticket = await prisma.ticket.update({
+    where: { id: ticketId },
+    data: {
+      status: "OPEN",
+      description: `${existing.description || ""}\n\n[Reopened] Homeowner: ${String(note || "").trim()}`.trim().slice(0, 5000),
+    },
+  });
+  try {
+    await MessagingService.notifyTicketStatusChange(ticket.id, ticket.status);
+  } catch (err) {
+    console.error(`[Warranty Ticket] Reopen notice failed for #${ticket.id}:`, err.message);
+  }
   return ticket;
 }

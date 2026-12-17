@@ -83,6 +83,7 @@ export const getAnalytics = async (req, res) => {
         isEmergency: true,
         createdAt: true,
         updatedAt: true,
+        workDoneAt: true,
         erpSyncStatus: true,
         ticketType: true,
         assignedStaffId: true,
@@ -134,7 +135,8 @@ export const getAnalytics = async (req, res) => {
     let avgResolutionTime = 0;
     if (resolvedTickets.length > 0) {
       const totalTime = resolvedTickets.reduce((acc, t) => {
-        return acc + (new Date(t.updatedAt).getTime() - new Date(t.createdAt).getTime());
+        // When the trade finished the work; updatedAt moves on any later edit to the ticket.
+        return acc + (new Date(t.workDoneAt || t.updatedAt).getTime() - new Date(t.createdAt).getTime());
       }, 0);
       avgResolutionTime = totalTime / resolvedTickets.length / (1000 * 60 * 60 * 24);
     }

@@ -77,15 +77,17 @@ export function recordAiUsage(companyId, cfg, usage, source = null) {
   if (!usage) return;
   const input = usage.input_tokens ?? usage.prompt_tokens ?? 0;
   const output = usage.output_tokens ?? usage.completion_tokens ?? 0;
-  if (!input && !output) return;
+  const cacheWrite = usage.cache_creation_input_tokens ?? 0;
+  const cacheRead = usage.cache_read_input_tokens ?? 0;
+  if (!input && !output && !cacheWrite && !cacheRead) return;
 
   // Finish metering before returning the provider result.
   return recordUsage({
     companyId,
     channel: "AI",
     provider: cfg?.model || DEFAULT_MODEL,
-    units: input + output,
-    costMicros: aiCostMicros(cfg?.model, input, output),
+    units: input + output + cacheWrite + cacheRead,
+    costMicros: aiCostMicros(cfg?.model || DEFAULT_MODEL, input, output, cacheWrite, cacheRead),
     source,
   });
 }

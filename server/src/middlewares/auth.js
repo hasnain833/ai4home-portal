@@ -19,7 +19,10 @@ import { ACCESS_SELECT, accessState } from "../lib/billing.js";
 
 const TRADE_API_PREFIXES = ["/api/trade/", "/api/auth/"];
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const READ_ONLY_EXEMPT = ["/api/billing/", "/api/auth/"];
+const READ_ONLY_EXEMPT = ["/api/billing/", "/api/auth/", "/api/credits/checkout"];
+// Homeowners and trades are the builder's customers: the builder's unpaid trial must not stop
+// them filing or updating warranty work.
+const READ_ONLY_EXEMPT_ROLES = new Set(["HOMEOWNER", "TRADE"]);
 const AUTH_USER_TTL_MS = 30_000;
 // Short, so plan, feature and trial changes reach every API process within seconds.
 const COMPANY_USER_TTL_MS = 5_000;
@@ -280,7 +283,7 @@ export async function requireAuth(req, res, next) {
 
     // An ended trial makes the portal read-only (data kept) until a plan is paid.
     // Billing and sign-in/out keep working so the builder can choose a plan.
-    if (!isSuperAdmin && !READ_METHODS.has(req.method) && !READ_ONLY_EXEMPT.some((p) => req.originalUrl.startsWith(p))) {
+    if (!isSuperAdmin && !READ_ONLY_EXEMPT_ROLES.has(dbUser.role) && !READ_METHODS.has(req.method) && !READ_ONLY_EXEMPT.some((p) => req.originalUrl.startsWith(p))) {
       const access = accessState(dbUser.company);
       if (access.locked) {
         return res.status(403).json({

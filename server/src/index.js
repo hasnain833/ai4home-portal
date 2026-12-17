@@ -212,7 +212,7 @@ app.use("/api/knowledge-base", ...warrantyGuard, requireFeature("warranty.knowle
 // Register this exact path before the company-only integrations router.
 app.get("/api/integrations/calendly/callback", calendlyCallback);
 app.get("/api/integrations/admin-calendar/callback/:provider", adminCalendarCallback);
-app.use("/api/integrations", requireAuth, requireCompany, integrationsRouter);
+app.use("/api/integrations", requireAuth, requireWorkspace("warranty"), requireCompany, requireVerifiedCompany, integrationsRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/communities", ...warrantyGuard, requireFeature("warranty.communities"), communitiesRouter);
 app.use("/api/homeowners", ...warrantyGuard, requireFeature("warranty.homeowners"), homeownersRouter);

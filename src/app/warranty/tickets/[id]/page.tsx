@@ -843,7 +843,7 @@ export default function TicketDetail() {
                         <span>
                           <span className="text-slate-400">COE Date:</span>{" "}
                           <span className="font-medium">
-                            {ticket.property?.coeDate ? new Date(ticket.property.coeDate).toLocaleDateString(undefined, { dateStyle: "medium" }) : "N/A"}
+                            {ticket.property?.coeDate ? new Date(ticket.property.coeDate).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" }) : "N/A"}
                           </span>
                         </span>
                       </div>
@@ -853,7 +853,7 @@ export default function TicketDetail() {
                           <span>
                             <span className="text-slate-400">Coverage Term:</span>{" "}
                             <span className="font-medium">
-                              {new Date(ticket.property.coverageTerm).toLocaleDateString(undefined, { dateStyle: "medium" })}
+                              {new Date(ticket.property.coverageTerm).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" })}
                             </span>
                           </span>
                         </div>

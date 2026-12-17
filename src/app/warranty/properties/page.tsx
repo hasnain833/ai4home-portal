@@ -421,7 +421,7 @@ export default function PropertiesPage() {
                               <span className="text-gray-400 dark:text-slate-500 block text-xs uppercase font-medium">Warranty Start (COE)</span>
                               <span className="font-semibold text-gray-700 dark:text-slate-300 flex items-center gap-1.5 mt-1">
                                 <Calendar className="h-4 w-4 text-[#0F3B3D] dark:text-[#a0c5c7]" />
-                                {p.coeDate ? new Date(p.coeDate).toLocaleDateString() : "N/A"}
+                                {p.coeDate ? new Date(p.coeDate).toLocaleDateString(undefined, { timeZone: "UTC" }) : "N/A"}
                               </span>
                             </div>
                             <div>

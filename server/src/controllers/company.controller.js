@@ -136,6 +136,15 @@ export const updateCompany = async (req, res) => {
       return res.status(400).json({ message: "Unknown setup step." });
     }
 
+    // Leads get assigned to this user: it must be a builder admin or staff of this company.
+    if (data.defaultLeadOwner) {
+      const owner = await prisma.user.findFirst({
+        where: { id: String(data.defaultLeadOwner), companyId, role: { in: ["ADMIN", "STAFF"] } },
+        select: { id: true },
+      });
+      if (!owner) return res.status(400).json({ message: "Choose a lead owner from your team." });
+    }
+
     const clampHour = (v, fallback) => {
       const n = Number(v);
       return Number.isFinite(n) ? Math.min(24, Math.max(0, Math.round(n))) : fallback;

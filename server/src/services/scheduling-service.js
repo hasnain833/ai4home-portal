@@ -100,6 +100,16 @@ export async function bookSlot({
   const resolvedAgentId = agentId || (await resolveAgentId(lead));
   if (!resolvedAgentId) return { success: false, reason: "No agent available to assign" };
 
+  // A homeowner or the AI agent may only take a slot the calendar offers: inside working hours,
+  // on the slot grid, and clear of the agent's other visits. Staff may book any time.
+  if (bookedVia !== "STAFF") {
+    const days = Math.min(60, Math.ceil((start.getTime() - Date.now()) / 86_400_000) + 1);
+    const offered = await getAvailableSlots({ companyId: lead.companyId, agentId: resolvedAgentId, days, limit: 5000 });
+    if (!offered.some((slot) => slot.iso === start.toISOString())) {
+      return { success: false, conflict: true, reason: "That time is not available. Please pick another." };
+    }
+  }
+
   const tz = leadTimezone(lead, setting);
   const apptTitle = title || "Sales Appointment";
 
@@ -186,7 +196,8 @@ async function sendConfirmations(lead, appointment, tz) {
     });
   }
 
-  if (lead.phone) {
+  // Transactional, so no opt-in needed, but a number that replied STOP never gets texted.
+  if (lead.phone && !(await ComplianceService.checkSuppression(lead.companyId, "SMS", lead.phone)).suppressed) {
     const body = ComplianceService.addSmsOptOutSuffix(
       `${lead.firstName ? `Hi ${lead.firstName}, your` : "Your"} ${appointment.title} is confirmed for ${when}. Manage: ${rescheduleUrl}`
     );
@@ -266,7 +277,7 @@ export async function cancelAppointment({ appointmentId, cancelToken, reason = "
         source: "scheduling",
       });
     }
-    if (appt.lead.phone) {
+    if (appt.lead.phone && !(await ComplianceService.checkSuppression(appt.lead.companyId, "SMS", appt.lead.phone)).suppressed) {
       const result = await sendSms({
         to: appt.lead.phone,
         body: `Your ${appt.title} for ${when} has been cancelled. Reply to rebook.`,

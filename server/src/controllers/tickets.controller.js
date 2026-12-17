@@ -408,11 +408,19 @@ export const updateTicket = async (req, res) => {
       }
 
       if (status === "RESOLVED") {
-        await prisma.ticketAppointment
-          .updateMany({
-            where: { ticketId: ticket.id, status: "SCHEDULED" },
-            data: { status: "COMPLETED" },
-          })
+        // Past visits were kept; visits still in the future never happened.
+        const now = new Date();
+        await prisma
+          .$transaction([
+            prisma.ticketAppointment.updateMany({
+              where: { ticketId: ticket.id, status: "SCHEDULED", scheduledAt: { lte: now } },
+              data: { status: "COMPLETED" },
+            }),
+            prisma.ticketAppointment.updateMany({
+              where: { ticketId: ticket.id, status: "SCHEDULED", scheduledAt: { gt: now } },
+              data: { status: "CANCELLED" },
+            }),
+          ])
           .catch((err) =>
             console.error(`[Ticket API] Could not close visits for #${ticket.id}:`, err.message),
           );
@@ -528,8 +536,9 @@ export const dispatchTicket = async (req, res) => {
       }
     }
 
-    const updated = await prisma.ticket.update({
-      where: { id },
+    // Conditional update: a double click only dispatches (and emails) once.
+    const claimed = await prisma.ticket.updateMany({
+      where: { id, status: "OPEN" },
       data: {
         status: "DISPATCHED",
         ...(category && { issueType: category }),
@@ -540,6 +549,13 @@ export const dispatchTicket = async (req, res) => {
         reminderCount: 0,
         lastReminderAt: null,
       },
+    });
+    if (claimed.count !== 1) {
+      return res.status(409).json({ message: "This ticket has already been dispatched." });
+    }
+
+    const updated = await prisma.ticket.findUnique({
+      where: { id },
       include: { assignedStaff: ASSIGNED_STAFF_SELECT },
     });
 

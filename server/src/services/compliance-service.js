@@ -119,10 +119,11 @@ export class ComplianceService {
   }
 
   static async handleInboundKeyword(companyId, senderContact, messageText, channel) {
-    const text = messageText.trim().toUpperCase();
+    // "Stop.", "STOP!", "stop please", "opt-out" and "stop all" all count: carriers treat them as opt-outs.
+    const text = String(messageText || "").toUpperCase().replace(/[^A-Z ]/g, "").replace(/\bPLEASE\b/g, "").replace(/\s+/g, "");
     const isSms = channel === "SMS";
 
-    const stopKeywords = ["STOP", "UNSUBSCRIBE", "QUIT", "CANCEL", "END"];
+    const stopKeywords = ["STOP", "STOPALL", "UNSUBSCRIBE", "QUIT", "CANCEL", "END", "OPTOUT", "REVOKE"];
     // No "YES": it is an ordinary answer ("Does Tuesday work?"), not consent.
     const startKeywords = ["START", "UNSTOP", "RESUBSCRIBE"];
     const helpKeywords = ["HELP", "INFO"];

@@ -9,31 +9,35 @@ export async function upsertChunks(companyId, documentId, chunks, meta = {}) {
   if (!chunks.length) return 0;
   const embeddings = await embedChunks(chunks);
 
-  await prisma.warrantyKBChunk.deleteMany({ where: { documentId } });
-
   const scope = meta.scope === "PLATFORM" ? "PLATFORM" : "COMPANY";
 
-  await prisma.warrantyKBChunk.createMany({
-    data: chunks.map((content, i) => ({
-      companyId: scope === "PLATFORM" ? null : companyId,
-      scope,
-      communityId: meta.communityId || null,
-      documentId,
-      chunkIndex: i,
-      content: String(content).slice(0, MAX_CHUNK_CHARS),
-    })),
-  });
+  // One transaction: a failed write keeps the old chunks instead of leaving the document empty.
+  await prisma.$transaction(async (tx) => {
+    await tx.warrantyKBChunk.deleteMany({ where: { documentId } });
 
-  const inserted = await prisma.warrantyKBChunk.findMany({
-    where: { documentId },
-    orderBy: { chunkIndex: "asc" },
-    select: { id: true, chunkIndex: true },
-  });
+    await tx.warrantyKBChunk.createMany({
+      data: chunks.map((content, i) => ({
+        companyId: scope === "PLATFORM" ? null : companyId,
+        scope,
+        communityId: meta.communityId || null,
+        documentId,
+        chunkIndex: i,
+        content: String(content).slice(0, MAX_CHUNK_CHARS),
+      })),
+    });
 
-  await saveEmbeddings(
-    "WarrantyKBChunk",
-    inserted.map((row) => ({ id: row.id, embedding: embeddings[row.chunkIndex] })),
-  );
+    const inserted = await tx.warrantyKBChunk.findMany({
+      where: { documentId },
+      orderBy: { chunkIndex: "asc" },
+      select: { id: true, chunkIndex: true },
+    });
+
+    await saveEmbeddings(
+      "WarrantyKBChunk",
+      inserted.map((row) => ({ id: row.id, embedding: embeddings[row.chunkIndex] })),
+      tx,
+    );
+  }, { timeout: 120_000 });
 
   return chunks.length;
 }
