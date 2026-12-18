@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { MailService, mailShouldPark } from "../../services/mail-service.js";
-import { sendSms, smsSent, smsShouldPark } from "../../services/sms.service.js";
+import { sendSms, smsSent, smsShouldPark, smsConversationHold } from "../../services/sms.service.js";
 import { ComplianceService } from "../../services/compliance-service.js";
 import { getSenderIdentity } from "../../lib/messaging-config.js";
 import { buildPrismaWhereClause } from "../../controllers/segments.controller.js";
@@ -14,6 +14,8 @@ import { Templates } from "../../services/templates.js";
 import { companyHasFeature } from "../../lib/features.js";
 
 const CHUNK_SIZE = 50;
+// Texts held by another sender's conversation are retried this many times, then skipped.
+const MAX_HOLD_ROUNDS = 3;
 
 function channelsFor(channel) {
   const c = (channel || "EMAIL").toUpperCase();
@@ -88,6 +90,38 @@ async function alreadySent(leadId, announcementId, channel) {
   return Boolean(row);
 }
 
+// Sends one announcement text. Returns "sent", "failed" or "skipped", or { heldUntil } when
+// another sender is in a conversation with this phone on the shared number (same lock as nurture).
+async function sendAnnouncementSms(announcement, lead, tag) {
+  if (await alreadySent(lead.id, announcement.id, "SMS")) return "skipped";
+  const compliance = await ComplianceService.validateOutboundMessage(lead.id, "SMS");
+  if (!compliance.allowed) return "skipped";
+
+  const until = await smsConversationHold(lead.phone, announcement.companyId);
+  if (until) return { heldUntil: until.toISOString() };
+
+  // SMS is plain text — flatten any rich-text HTML from the editor.
+  const rendered = renderText(announcement.body, lead);
+  const base = looksLikeHtml(rendered) ? htmlToText(rendered) : rendered;
+  const withCta = announcement.ctaLink ? `${base} ${announcement.ctaLink}` : base;
+  const smsBody = ComplianceService.addSmsOptOutSuffix(withCta);
+  const smsResult = await sendSms({ to: lead.phone, body: smsBody, tag, companyId: announcement.companyId, source: "announcement", track: { leadId: lead.id, campaignId: announcement.id } });
+  if (smsSent(smsResult)) return "sent";
+  if (smsShouldPark(smsResult)) {
+    await deadLetter({
+      companyId: announcement.companyId,
+      source: "ANNOUNCEMENT",
+      channel: "SMS",
+      leadId: lead.id,
+      refId: announcement.id,
+      payload: { to: lead.phone, body: smsBody },
+      error: smsResult.error || "Unknown error",
+    });
+    return "failed";
+  }
+  return "skipped";
+}
+
 export const sendAnnouncement = inngest.createFunction(
   {
     id: "send-announcement",
@@ -146,12 +180,14 @@ export const sendAnnouncement = inngest.createFunction(
     const tag = `ann_${announcementId}`;
 
     const totals = { sent: 0, failed: 0, skipped: 0 };
+    let waiting = [];
     for (let i = 0; i < audience.length; i += CHUNK_SIZE) {
       const chunk = audience.slice(i, i + CHUNK_SIZE);
       const chunkResult = await step.run(`send-chunk-${i}`, async () => {
         let sent = 0;
         let failed = 0;
         let skipped = 0;
+        const held = [];
 
         for (const lead of chunk) {
           // ── EMAIL ──────────────────────────────────────────────────────────
@@ -200,47 +236,43 @@ export const sendAnnouncement = inngest.createFunction(
           }
 
           if (wants.sms && lead.phone) {
-            if (await alreadySent(lead.id, announcementId, "SMS")) {
-              skipped += 1;
-            } else {
-              const compliance = await ComplianceService.validateOutboundMessage(lead.id, "SMS");
-              if (!compliance.allowed) {
-                skipped += 1;
-              } else {
-                // SMS is plain text — flatten any rich-text HTML from the editor.
-                const rendered = renderText(announcement.body, lead);
-                const base = looksLikeHtml(rendered) ? htmlToText(rendered) : rendered;
-                const withCta = announcement.ctaLink ? `${base} ${announcement.ctaLink}` : base;
-                const smsBody = ComplianceService.addSmsOptOutSuffix(withCta);
-                const smsResult = await sendSms({ to: lead.phone, body: smsBody, tag, companyId: announcement.companyId, source: "announcement", track: { leadId: lead.id, campaignId: announcementId } });
-                if (smsSent(smsResult)) {
-                  sent += 1;
-                } else if (smsShouldPark(smsResult)) {
-                  failed += 1;
-                  await deadLetter({
-                    companyId: announcement.companyId,
-                    source: "ANNOUNCEMENT",
-                    channel: "SMS",
-                    leadId: lead.id,
-                    refId: announcementId,
-                    payload: { to: lead.phone, body: smsBody },
-                    error: smsResult.error || "Unknown error",
-                  });
-                } else {
-                  skipped += 1;
-                }
-              }
-            }
+            const outcome = await sendAnnouncementSms(announcement, lead, tag);
+            if (outcome.heldUntil) held.push({ lead, until: outcome.heldUntil });
+            else if (outcome === "sent") sent += 1;
+            else if (outcome === "failed") failed += 1;
+            else skipped += 1;
           }
         }
 
-        return { sent, failed, skipped };
+        return { sent, failed, skipped, held };
       });
 
       totals.sent += chunkResult.sent;
       totals.failed += chunkResult.failed;
       totals.skipped += chunkResult.skipped;
+      waiting.push(...chunkResult.held);
     }
+
+    // Texts held by another sender's conversation: wait until the last hold ends, then try again.
+    for (let round = 0; waiting.length && round < MAX_HOLD_ROUNDS; round++) {
+      const until = new Date(Math.max(...waiting.map((h) => Date.parse(h.until))));
+      await step.sleepUntil(`wait-for-sms-hold-${round}`, until);
+      const retry = await step.run(`send-held-sms-${round}`, async () => {
+        const result = { sent: 0, failed: 0, skipped: 0, held: [] };
+        for (const { lead } of waiting) {
+          const outcome = await sendAnnouncementSms(announcement, lead, tag);
+          if (outcome.heldUntil) result.held.push({ lead, until: outcome.heldUntil });
+          else result[outcome] += 1;
+        }
+        return result;
+      });
+      totals.sent += retry.sent;
+      totals.failed += retry.failed;
+      totals.skipped += retry.skipped;
+      waiting = retry.held;
+    }
+    // Still held after the last round: not sent, counted as skipped.
+    totals.skipped += waiting.length;
 
     await step.run("finalize", async () => {
       await prisma.announcement.update({

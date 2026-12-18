@@ -166,6 +166,11 @@ const CACHE_MS = 60_000;
 const cache = new Map();
 const EMPTY = Object.freeze({ cards: new Map(), questionChunks: [] });
 
+// Clears every key: a PLATFORM document changes the card set of every company.
+export function clearCardCache() {
+  cache.clear();
+}
+
 // ponytail: per-process 60 s cache, so a re-upload shows up within a minute on each server.
 export async function loadCardSet({ companyId, communityId = null, includeSandbox = false }) {
   const key = `${companyId}|${communityId}|${includeSandbox}`;

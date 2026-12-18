@@ -94,7 +94,6 @@ export const getDashboardStats = async (req, res) => {
     const [
       statusCounts,
       escalatedTickets,
-      resolvedThisPeriod,
       resolvedTicketsData,
       recentTickets,
       activeIntegration,
@@ -104,16 +103,9 @@ export const getDashboardStats = async (req, res) => {
     ] = await Promise.all([
       prisma.ticket.groupBy({ by: ["status"], where: periodScope, _count: { _all: true } }),
       prisma.ticket.count({ where: { isEmergency: true, ...periodScope } }),
-      prisma.ticket.count({
-        where: {
-          status: "RESOLVED",
-          updatedAt: { gte: sinceDate },
-          ...companyScope
-        }
-      }),
       prisma.ticket.findMany({
         where: { status: "RESOLVED", ...periodScope },
-        select: { createdAt: true, updatedAt: true }
+        select: { createdAt: true, updatedAt: true, workDoneAt: true }
       }),
       prisma.ticket.findMany({
         take: 5,
@@ -156,13 +148,16 @@ export const getDashboardStats = async (req, res) => {
       statusCounts.map((r) => [r.status, r._count._all]),
     );
     const totalTickets = statusCounts.reduce((n, r) => n + r._count._all, 0);
-    const openTickets = countByStatus.OPEN || 0;
+    // Every card counts tickets created in the period, so the numbers agree with each other.
+    // Dispatched tickets are still open: work has not been confirmed done.
     const inProgressTickets = countByStatus.DISPATCHED || 0;
+    const openTickets = (countByStatus.OPEN || 0) + inProgressTickets;
     const resolvedTickets = countByStatus.RESOLVED || 0;
     let avgResolutionTimeStr = "0.0";
     if (resolvedTicketsData.length > 0) {
       const totalTime = resolvedTicketsData.reduce((acc, t) => {
-        return acc + (new Date(t.updatedAt).getTime() - new Date(t.createdAt).getTime());
+        // Same rule as the reports page: the trade's "work done" time, else the last update.
+        return acc + (new Date(t.workDoneAt || t.updatedAt).getTime() - new Date(t.createdAt).getTime());
       }, 0);
       const avgMs = totalTime / resolvedTicketsData.length;
       if (avgMs === 0) {
@@ -214,7 +209,7 @@ export const getDashboardStats = async (req, res) => {
       openTickets,
       inProgressTickets,
       escalatedTickets,
-      resolvedThisPeriod,
+      resolvedThisPeriod: resolvedTickets,
       resolutionRate: totalTickets > 0 ? Math.round((resolvedTickets / totalTickets) * 100) : 0,
       avgResolutionTime: avgResolutionTimeStr,
       recentTickets: recentTickets.map(t => ({

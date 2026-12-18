@@ -3,6 +3,7 @@ import { ticketRef } from "../lib/ticket-number.js";
 import { MessagingService } from "./messaging-service.js";
 import { Templates, SmsTemplates } from "./templates.js";
 import { MailService } from "./mail-service.js";
+import { homeownerWants } from "../lib/alert-prefs.js";
 
 
 const portalUrl = () => process.env.NEXT_PUBLIC_URL || "";
@@ -78,12 +79,15 @@ export async function notifyTicketCreated(ticketId, { sendEmail = true } = {}) {
       };
     }
 
-    await MessagingService.sendWarrantySms({
-      companyId,
-      to: ticket.homeowner?.phone,
-      body: SmsTemplates.getTicketCreatedSms(ticketRef(ticket), ticket.issueType, `${portalUrl()}${link}`),
-      source: "ticket-created",
-    });
+    // "Service request replies" switches (Profile → Alert settings) control this status update.
+    if (homeownerWants(ticket.homeowner, "replies", "text")) {
+      await MessagingService.sendWarrantySms({
+        companyId,
+        to: ticket.homeowner?.phone,
+        body: SmsTemplates.getTicketCreatedSms(ticketRef(ticket), ticket.issueType, `${portalUrl()}${link}`),
+        source: "ticket-created",
+      });
+    }
 
     if (!emailReady) {
       console.warn(
@@ -94,7 +98,7 @@ export async function notifyTicketCreated(ticketId, { sendEmail = true } = {}) {
 
     let emailed = 0;
 
-    if (ticket.homeowner?.email) {
+    if (ticket.homeowner?.email && homeownerWants(ticket.homeowner, "replies", "email")) {
       const result = await MessagingService.sendEmail({
         companyId,
         to: ticket.homeowner.email,

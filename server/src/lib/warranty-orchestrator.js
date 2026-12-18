@@ -491,6 +491,9 @@ const NEEDS_IDENTITY =
 
 // Asked once, just before a non-emergency ticket is filed. Server-driven rather
 // than a prompt instruction, so every live prompt version gets it.
+// Photo-step replies that carry nothing to route (the card's own Done, or a typed skip).
+const BARE_PHOTO_REPLY = /^(?:done|skip|skip (?:it|that|photos)|no photos|already done|ok(?:ay)?|no thanks?)[.!]*$/i;
+
 const PHOTO_REQUEST =
   `Before I file this, could you add a few photos of the issue? A close-up and a wider shot of the area help our warranty team a lot. You can add up to ${MAX_PHOTOS_PER_CLAIM} below — or skip if you can't take any right now.`;
 
@@ -775,6 +778,22 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
       issueState.safetyAdvised = true;
       issueState.hazardKey = hazard.key;
     }
+    // A typed reply can say more than "skip" ("skip, it's spraying now"): route it like a
+    // DIAGNOSE turn first, so a stated escalation or a new topic sets the filing priority and
+    // trade. A bare done/skip, or the photo card's own fixed message (photoStepDone), has nothing
+    // to route and skips the ~3 s router call.
+    const typed = String(newMsg || "").trim();
+    if (typed && !photoStepDone && !BARE_PHOTO_REPLY.test(typed)) {
+      const cardSet = await loadCardSet({ companyId: kbCompanyId, communityId, includeSandbox: sandboxMode });
+      const route = await routeTopic({
+        companyId: company.id,
+        cards: cardSet.cards,
+        recent: recentContext(convo.transcript),
+        newMsg,
+        currentTopicId: issueState.topicId ?? null,
+      });
+      applyRoute(issueState, route, cardSet.cards);
+    }
     const result = await file({
       // No agent-written summary when the hand-over came from diagnosis:
       // classify everything the homeowner said and describe it with that.
@@ -811,6 +830,19 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     DIAGNOSE: (draftPrompts?.DIAGNOSE ?? live?.DIAGNOSE ?? DIAGNOSTIC_SYSTEM_PROMPT),
     RESOLVE:  (draftPrompts?.RESOLVE  ?? live?.RESOLVE  ?? RESOLUTION_SYSTEM_PROMPT),
   };
+
+  // The KB search reads nothing the router writes (it uses the issue summary and hints, the router
+  // sets topicId/cardPriority/cardTrade), so it starts now and runs while the router (~3 s) picks
+  // the card. retrieveContext never rejects: errors and timeouts come back as a status.
+  const kbSearch = currentPhase === "DIAGNOSE" || currentPhase === "RESOLVE"
+    ? retrieveContext({
+      includeSandbox: sandboxMode,
+      companyId: kbCompanyId,
+      question: retrievalQuery(issueState, newMsg),
+      communityId,
+      issueState,
+    })
+    : null;
 
   // Topic card for this turn (kb/warranty/cards.csv, uploaded in Prompt Lab).
   // No cards uploaded => no router call, no card block: the agent runs as before.
@@ -874,13 +906,7 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
       }
     };
 
-    ({ status: retrievalStatus, context: kbContext, results: kbHits } = await retrieveContext({
-      includeSandbox: sandboxMode,
-      companyId: kbCompanyId,
-      question: retrievalQuery(issueState, newMsg),
-      communityId,
-      issueState,
-    }));
+    ({ status: retrievalStatus, context: kbContext, results: kbHits } = await kbSearch);
   } else if (currentPhase === "RESOLVE") {
     systemPromptTemplate = phasePrompts.RESOLVE;
     tool = {
@@ -902,13 +928,7 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
         required: ["action"]
       }
     };
-    ({ status: retrievalStatus, context: kbContext, results: kbHits } = await retrieveContext({
-      includeSandbox: sandboxMode,
-      companyId: kbCompanyId,
-      question: retrievalQuery(issueState, newMsg),
-      communityId,
-      issueState,
-    }));
+    ({ status: retrievalStatus, context: kbContext, results: kbHits } = await kbSearch);
   }
 
   let system = renderTemplate(systemPromptTemplate, {

@@ -4,6 +4,7 @@ import { upsertChunks } from "../../services/warranty-vector.service.js";
 import { deadLetterJob } from "../../lib/dead-letter.js";
 import { resolveDownloadUrl } from "../../lib/storage.js";
 import { buildChunks } from "./kb-ingest.js";
+import { clearCardCache } from "../../lib/warranty-cards.js";
 
 export async function runWarrantyKbIngestion(documentId, companyId) {
   const doc = await prisma.warrantyKB.findUnique({ where: { id: documentId } });
@@ -40,6 +41,8 @@ export async function runWarrantyKbIngestion(documentId, companyId) {
       where: { id: documentId },
       data: { status: "READY", chunkCount: count, error: null },
     });
+    // New chunks may hold topic cards: drop the cached card sets so the agent sees them now, not in 60 s.
+    clearCardCache();
 
     return { status: "ready", chunks: count };
   } catch (err) {

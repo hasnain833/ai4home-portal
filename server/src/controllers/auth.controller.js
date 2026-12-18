@@ -23,6 +23,7 @@ import { resolveFeatures } from "../lib/features.js";
 import { featureUpgradePlans, getPlan, TRIAL_DAYS } from "../lib/plans.js";
 import { accessState } from "../lib/billing.js";
 import { passwordSetupLink, getSupabaseAdmin, findSupabaseUserByEmail } from "../lib/homeowner-account.js";
+import { ALERT_DEFAULTS, withAlertDefaults } from "../lib/alert-prefs.js";
 
 const safeEqual = (a, b) => {
   const ab = Buffer.from(String(a ?? ""), "utf8");
@@ -213,20 +214,7 @@ export const updateProfile = async (req, res) => {
   });
 };
 
-// Homeowner alert settings (Profile page). Stored in User.alertPrefs; missing keys fall back to these.
-// Saved only for now: the senders do not read them yet.
-const ALERT_DEFAULTS = {
-  announcements: { email: true, text: false },
-  schedule: { email: true, text: false },
-  maintenance: { email: true, text: false },
-  replies: { email: true, text: true },
-};
-
-const withAlertDefaults = (saved) =>
-  Object.fromEntries(
-    Object.entries(ALERT_DEFAULTS).map(([key, def]) => [key, { ...def, ...(saved?.[key] || {}) }]),
-  );
-
+// Homeowner alert settings (Profile page): defaults and the senders' check live in lib/alert-prefs.js.
 export const getAlertPrefs = async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { alertPrefs: true } });
   return res.json(withAlertDefaults(user?.alertPrefs));

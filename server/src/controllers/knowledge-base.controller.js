@@ -3,6 +3,7 @@ import { createWithPlanLimit, checkPlanCapacity, PlanLimitError, planLimitRespon
 import { createClient } from "@supabase/supabase-js";
 import { inngest } from "../lib/inngest.js";
 import { formatFileSize } from "../lib/utils.js";
+import { clearCardCache } from "../lib/warranty-cards.js";
 
 
 export const getKnowledgeBaseDocs = async (req, res) => {
@@ -167,6 +168,8 @@ export const deleteKnowledgeBaseDoc = async (req, res) => {
       where: { id },
       data: { isActive: false }
     });
+    // A switched-off document must stop feeding topic cards now, not in 60 s.
+    clearCardCache();
 
     return res.json({ success: true });
   } catch (error) {

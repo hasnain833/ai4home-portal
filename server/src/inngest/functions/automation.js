@@ -3,7 +3,7 @@ import { ComplianceService } from "../../services/compliance-service.js";
 import prisma from "../../lib/prisma.js";
 import { MailService, MAIL_OUTCOME } from "../../services/mail-service.js";
 import { MessagingService } from "../../services/messaging-service.js";
-import { SMS_OUTCOME, smsSent } from "../../services/sms.service.js";
+import { SMS_OUTCOME, smsSent, smsConversationHold } from "../../services/sms.service.js";
 import { getSenderIdentity, missingChannelsForSteps } from "../../lib/messaging-config.js";
 import { deadLetterJob } from "../../lib/dead-letter.js";
 import { renderMergeFields, leadMergeVars, escapeHtml } from "../../lib/utils.js";
@@ -202,6 +202,11 @@ export async function executeAction(action, lead, ctx = {}) {
       // is skipped, not delayed; add a sleep-until-morning step if builders need it delivered.
       const gate = await ComplianceService.validateOutboundMessage(lead.id, "SMS");
       if (!gate.allowed) return { type, skipped: gate.reason };
+      // Shared number: while another sender is in a conversation with this phone, a text from us
+      // would mix the two and route the reply wrongly. Skipped like quiet hours, not delayed.
+      if (await smsConversationHold(lead.phone, lead.companyId)) {
+        return { type, skipped: "another sender is in a conversation with this phone" };
+      }
       const body = mergeFields(params.body || "", lead, false);
       if (!body.trim()) return { type, skipped: "empty body" };
       const r = await MessagingService.sendSms({ companyId: lead.companyId, to: lead.phone, body, source: "automation" });

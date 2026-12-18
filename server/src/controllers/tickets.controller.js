@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { syncTicketToERP } from "../services/erp-service.js";
 import { cancelCalendlyVisit } from "../services/calendly.service.js";
 import { notifyTicketCreated } from "../services/notification-service.js";
+import { homeownerWants } from "../lib/alert-prefs.js";
 import { nextTicketNumber, ticketRef } from "../lib/ticket-number.js";
 import { getCoverageStatus, COVERAGE } from "../lib/coverage.js";
 import {
@@ -425,17 +426,20 @@ export const updateTicket = async (req, res) => {
             console.error(`[Ticket API] Could not close visits for #${ticket.id}:`, err.message),
           );
 
-        await MessagingService.sendWarrantySms({
-          companyId: oldTicket.homeowner?.companyId,
-          to: oldTicket.homeowner?.phone,
-          body: SmsTemplates.getTicketResolvedSms(
-            ticketRef(ticket),
-            `${process.env.NEXT_PUBLIC_URL || ""}/warranty/tickets/${ticket.id}`,
-          ),
-          source: "ticket-resolved",
-        });
+        // "Service request replies" switches (Profile → Alert settings) control this status update.
+        if (homeownerWants(oldTicket.homeowner, "replies", "text")) {
+          await MessagingService.sendWarrantySms({
+            companyId: oldTicket.homeowner?.companyId,
+            to: oldTicket.homeowner?.phone,
+            body: SmsTemplates.getTicketResolvedSms(
+              ticketRef(ticket),
+              `${process.env.NEXT_PUBLIC_URL || ""}/warranty/tickets/${ticket.id}`,
+            ),
+            source: "ticket-resolved",
+          });
+        }
 
-        if (oldTicket.homeowner?.email) {
+        if (oldTicket.homeowner?.email && homeownerWants(oldTicket.homeowner, "replies", "email")) {
           try {
             const company = oldTicket.homeowner.company;
             const mailResult = await MessagingService.sendEmail({

@@ -1,6 +1,6 @@
 # TODO: AI4HB portal
 
-Open work, plus a short "Done" list of work waiting for commit and testing. Last checked against the code: Dec 17, 2026.
+Open work, plus a short "Done" list of work waiting for commit and testing. Last checked against the code: Dec 18, 2026.
 
 Each item has 3 tags:
 - **Priority:** `High` (fix soon, real risk to users or revenue), `Medium` (should do), `Low` (later or optional)
@@ -12,11 +12,6 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
 ---
 
 ## High priority
-
-- [ ] **No automated tests** `High` `Test` `Major change`
-  - Now: `npm test` runs 0 tests. No `*.test.js` file exists, and the `**` glob in the script does not expand on Windows. The plan tests and `billing.test.js` from earlier notes were never committed.
-  - Effect: a change can break billing, credits or the trial lock and nobody finds out until a builder does.
-  - Fix: add tests for plans, credits, the Stripe webhook and the trial lock; use a cross-platform test file pattern in `package.json`.
 
 - [ ] **Salesforce: other orgs can't connect** `High` `Bug` `Major change`
   - Now: our app (`SALESFORCE_CLIENT_ID/SECRET`) is an External Client App set to **Local**. Only our own org can sign in; any builder's org gets "Cross-org OAuth flows are not supported". The Super Admin connection (`lib/platform-salesforce.js`) shares the same keys.
@@ -33,35 +28,30 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Effect: carriers may filter or suspend the number. Then SMS stops for every builder and for B2B at the same time.
   - Fix: ask Telnyx how the 10DLC registration is classed, and what is needed for one brand sending for many builders.
 
-- [ ] **Shared SMS number: announcements and automation texts skip the conversation lock** `High` `Bug` `Medium change`
-  - Now: B2B campaigns and nurture wait while another sender is texting the same phone (`smsConversationHold`). Builder announcements and automation texts don't wait, because they have no retry.
-  - Effect: a lead in the middle of a conversation with one sender can get another builder's text, and their reply can go to the wrong sender.
-  - Fix: add a retry or delay to announcements and automation texts, then apply the same hold.
-
 - [ ] **Production database: add `User.alertPrefs` before deploying** `High` `Ops` `Minor change`
   - Now: the column was added to staging on Dec 14 (`prisma db push`) for the homeowner alert settings. Production does not have it.
   - Effect: Prisma reads every `User` column by default, so if this code reaches production first, sign-in and most pages fail.
   - Fix: run `prisma db push` against production right before the deploy (the column is nullable, so no data is touched).
 
 - [ ] **Warranty topic cards: deploy, then upload `cards.csv` to the platform** `High` `Feature` `Minor change`
-  - Now: the card router is on staging only and not committed (`warranty-cards.js`, `warranty-router.js`, plus changes in `warranty-orchestrator.js`, `warranty-hazards.js`, `warranty-classify.js`, `kb-chunking.js`). `kb/warranty/cards.csv` (56 cards) is uploaded only as a sandbox document under "Test new community".
+  - Now: the card router code was committed on Dec 17 (`96e5517`: `warranty-cards.js`, `warranty-router.js`, plus changes in `warranty-orchestrator.js`, `warranty-hazards.js`, `warranty-classify.js`, `kb-chunking.js`) but is not deployed. `kb/warranty/cards.csv` (56 cards) is uploaded only as a sandbox document under "Test new community".
   - Effect: if `cards.csv` is uploaded under "Platform (no community)" before the code is deployed, every company's live agent gets the cards as loose search text with no router.
-  - Fix: commit and deploy the code first. Then upload `kb/warranty/cards.csv` in Prompt Lab under "Platform (no community)" and delete the sandbox copy. Never upload `kb/warranty/eval.csv`: it is the answer key.
+  - Fix: deploy the code first. Then upload `kb/warranty/cards.csv` in Prompt Lab under "Platform (no community)" and delete the sandbox copy. Never upload `kb/warranty/eval.csv`: it is the answer key.
 
 - [ ] **Stripe: create the $199 Basic prices** `High` `Ops` `Minor change`
   - Now: Basic is $199/month in the code (`plans.js`, per the SaaS Scope doc), but the Stripe prices behind `basic_monthly` and `basic_yearly` are still $99 and $990.
   - Effect: Basic checkout charges $99.
   - Fix: run `node server/scripts/stripe-setup.js` with the live keys. It now creates new prices when the amount changed and moves the lookup keys onto them.
 
-- [ ] **Commit and test the Dec 17 fixes** `High` `Test` `Medium change`
-  - Now: everything under "Done (Dec 17)" below is on staging only, not committed and not tested in the browser.
-  - Effect: none of it reaches production until it is committed and deployed.
-  - Fix: test the main flows on staging first: a refund, a STOP reply, an announcement, a sales self-booking, a Salesforce sync, a warranty chat that says "it's back", and a repeat signup with an unconfirmed email. Then commit.
+- [ ] **Test the Dec 17 fixes in the browser** `High` `Test` `Medium change`
+  - Now: everything under "Done (Dec 17)" below was committed on Dec 17 (`96e5517`), but it is not tested in the browser and not deployed.
+  - Effect: a broken flow reaches production with the next deploy.
+  - Fix: test the main flows on staging: a refund, a STOP reply, an announcement, a sales self-booking, a Salesforce sync, a warranty chat that says "it's back", and a repeat signup with an unconfirmed email. Then deploy.
 
-- [ ] **Warranty KB: switched-off documents are still searched** `High` `Bug` `Minor change`
-  - Now: the warranty vector search (`warranty-vector.service.js`) does not check `WarrantyKB.isActive`. The card loader does.
-  - Effect: a document switched off in Prompt Lab or the Knowledge Base still answers homeowners.
-  - Fix: add `doc."isActive" = true` to the semantic and full-text queries.
+- [ ] **Commit and test the Dec 18 fixes** `High` `Test` `Minor change`
+  - Now: everything under "Done (Dec 18)" below is on staging only, not committed and not tested.
+  - Effect: none of it reaches production until it is committed and deployed.
+  - Fix: on staging, switch off a warranty KB document and check the agent no longer quotes it; open the warranty dashboard for 7/30/90 days and check the cards agree; send an announcement by SMS to a phone another sender texted in the last 24 h and check it waits; as a homeowner, turn off "Service request replies" texts, have staff resolve a ticket, and check no text arrives (the email still does); open a lead whose phone is on the platform-wide suppression list and check the "Opted out on the shared number" line; as a homeowner with a leak, at the photo step type "skip, it's spraying now" and check the ticket is filed URGENT (filing sends real notifications: use a test homeowner); send 3 marketing texts to one test phone within 24 h and check the third is skipped with "Daily marketing text limit reached for this phone". Then commit.
 
 ---
 
@@ -75,29 +65,19 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Fix: decide the data source per page (Knowledge Base, uploads per community/home), then let builders fill it in. Announcements also need a screen for the builder to post them.
 
 - [ ] **Homeowner alert settings are saved but not used** `Medium` `Feature` `Medium change`
-  - Now: Profile → Alert settings saves Email/Text choices for Announcements, Notification schedule, Item maintenance and Service request replies (`User.alertPrefs`). No sender reads them, and the COE-based schedule on Announcements is not sent.
-  - Effect: a homeowner who turns texts off can still get them.
-  - Fix: check `alertPrefs` in the email/SMS senders for homeowners; send the COE schedule from a daily job.
+  - Now: Profile → Alert settings saves Email/Text choices (`User.alertPrefs`). Since Dec 18 "Service request replies" is applied (see "Done (Dec 18)"). Announcements, Notification schedule and Item maintenance have no homeowner sender yet, and the COE-based schedule is not sent.
+  - Effect: the other three switches do nothing until those messages exist.
+  - Fix: when the homeowner announcement, COE schedule (daily job) and maintenance senders are built, check `homeownerWants(homeowner, key, channel)` from `lib/alert-prefs.js` in each.
 
 - [ ] **Test the Warranty Assistant's Home Manual links** `Medium` `Test` `Minor change`
   - Now: for a signed-in homeowner, the agent is told to end a "not covered" reply with a link such as `/warranty/manual#hvac` (`warranty-orchestrator.js`). Not tested with a real chat yet, and the compliance check may remove the link.
   - Effect: the client's change 13 may not show up.
   - Fix: chat as a homeowner about a maintenance item (HVAC filter) and stop before a ticket is filed (filing sends real notifications).
 
-- [ ] **Warranty dashboard cards mix two periods** `Medium` `Bug` `Minor change`
-  - Now: Total, Open, Resolution rate and Avg time count tickets created in the period; "+N resolved this period" counts tickets resolved in it. Open counts only `OPEN`, not `DISPATCHED`.
-  - Effect: the cards contradict each other (e.g. "+2 resolved" next to "0%").
-  - Fix: use one definition for all cards and count Dispatched as open.
-
 - [ ] **Shared SMS number: test and deploy the reply routing** `Medium` `Test` `Minor change`
   - Now: the routing built on Nov 9 (conversation lock, "which one? reply 1/2" question, Super Admin hand-off after 24h, unrouted-reply alert) has not had a live test.
   - Effect: if it fails, replies go to the wrong builder or get lost.
   - Fix: reply to a B2B text and check the B2B agent answers. Then reply while two senders texted the same day: the question must arrive, and "1"/"2" must route it. On deploy, make sure the Telnyx webhook URL has no `?companyId=`.
-
-- [ ] **Shared SMS number: daily cap per phone across all senders** `Medium` `Feature` `Medium change`
-  - Now: only a per-company automation cap exists (`automationDailyCap`, default 1000 a day).
-  - Effect: a person who is a lead for several builders can get many marketing texts in one day. That causes STOP replies and complaints, and raises the filtering risk.
-  - Fix: platform-wide limit, e.g. 2 marketing texts a day per phone number across all senders.
 
 - [ ] **B2B nurture: live end-to-end test** `Medium` `Test` `Minor change`
   - Now: auto-nurture campaigns have not had a live send → reply → agent-answers test.
@@ -113,16 +93,12 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Now: Warranty KB documents can belong to one community (`knowledge-base.controller.js`). Sales KB documents (`kb.controller.js`) always apply to every community.
   - Effect: for a builder with several communities, the Sales Agent can quote one community's prices or features to a buyer asking about another.
   - Fix: add a community picker to the Sales KB upload and filter by community when the agent searches.
+  - Needs a schema change: `SalesKB` and `SalesKBChunk` have no `communityId` (checked Dec 18). Add the nullable columns with `prisma db push` on staging and production before the code.
 
 - [ ] **Communities: ongoing sync from Salesforce** `Medium` `Feature` `Medium change`
   - Now: one-time import only (Homes → Import CSV → "Or import from Salesforce" creates missing communities).
   - Effect: a community added in Salesforce later doesn't appear in the portal until someone imports again.
   - Fix: scheduled sync, like the lead sync. Depends on the Salesforce connection fix above.
-
-- [ ] **Shared SMS number: show "Opted out on the shared number" in the lead view** `Medium` `Feature` `Minor change`
-  - Now: a STOP sent to another builder also opts the lead out for this builder, with no explanation in the lead view.
-  - Effect: builders see leads they can't text and don't know why, which leads to support questions.
-  - Fix: show the reason on the lead page.
 
 - [ ] **Tell the client: email opens are approximate** `Medium` `Client` `Minor change`
   - Now: Apple Mail and link scanners open emails automatically, so open counts are not exact.
@@ -135,12 +111,10 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Fix: run all 18 cases in Prompt Lab under "Test new community"; check priority, trade, the first line (⚠️ for water or sewage, 🚨 for gas, fire, CO, electrical or structural) and that no ticket is filed on a guess.
 
 - [ ] **Warranty topic cards: review leftovers** `Medium` `Bug` `Minor change`
-  - Now (the XLSX `Sheet:` prefix, row splitting, question de-duplication and card order were fixed on Dec 17):
-    - The card set is cached for 60 seconds with no reset on upload, delete or toggle.
-    - A message typed during the photo step is filed without being routed.
-    - When the homeowner goes vague mid-chat, the old card's priority and trade can carry over. A stated escalation ("it's spraying") is now kept on purpose, even when the topic changes.
-  - Effect: small edge cases; none seen in the tests so far.
-  - Fix: clear the card cache from the upload, delete and toggle routes; route photo-step messages.
+  - Now (the XLSX `Sheet:` prefix, row splitting, question de-duplication and card order were fixed on Dec 17; the card cache reset and photo-step routing on Dec 18, see "Done (Dec 18)"):
+    - When the homeowner goes vague mid-chat, the old card's priority and trade can carry over. A stated escalation ("it's spraying") is kept on purpose, even when the topic changes.
+  - Effect: a small edge case; not seen in the tests so far.
+  - Fix: decide whether an "unclear" route should clear `cardPriority`/`cardTrade` (keeping `statedPriority`); otherwise close this item.
 
 - [ ] **SaaS plans: two Premium/Enterprise features are labels only** `Medium` `Feature` `Major change`
   - Now: the SaaS Scope doc lists a collaborative custom knowledge base and prompt for Premium (`warranty.customPrompts`) and multiple divisions for Enterprise (`account.multipleDivisions`). Both are switches with no feature behind them.
@@ -148,9 +122,9 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Fix: agree the scope with the client, then build them.
 
 - [ ] **Warranty topic cards: router adds about 3 seconds a turn** `Medium` `Feature` `Minor change`
-  - Now: one extra fast-model call picks the card on every DIAGNOSE and RESOLVE turn (measured 3.0–3.5 s; time limit 10 s, then the current card is kept). It runs before the knowledge-base search.
-  - Effect: troubleshooting replies are slower.
-  - Fix: run the router at the same time as the KB search, or skip it when the homeowner's message is only an answer to the card's question.
+  - Now: one extra fast-model call picks the card on every DIAGNOSE and RESOLVE turn (measured 3.0–3.5 s; time limit 10 s, then the current card is kept). Since Dec 18 the KB search runs at the same time (see "Done (Dec 18)"), so a turn waits for the slower of the two, not both. Not measured again yet.
+  - Effect: troubleshooting replies are still slower than without cards.
+  - Fix: measure a DIAGNOSE turn in Prompt Lab; if still slow, skip the router when the homeowner's message is only an answer to the card's question.
 
 ---
 
@@ -228,9 +202,28 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
 
 ---
 
-## Done (Dec 17): not committed, not tested in the browser
+## Done (Dec 18): not committed, not tested
 
-From the whole-project review (5 reviewers) and the SaaS Scope check. Syntax and type checks pass. Delete this section once it is committed.
+Syntax checks pass (`node --check`). Delete this section once it is committed.
+
+- [x] **Warranty KB:** switched-off documents are no longer searched. All 4 queries in `warranty-vector.service.js` filter on `doc."isActive" = true`.
+- [x] **Warranty topic cards:** the 60-second card cache is cleared when an upload finishes ingesting, on Prompt Lab delete and reindex, and when a builder removes a Knowledge Base document (`clearCardCache()` in `warranty-cards.js`). Each server clears only its own cache.
+- [x] **Warranty dashboard:** every card counts tickets created in the period; "+N resolved" is the resolved ones among them; Open includes `DISPATCHED`; Avg time uses `workDoneAt`, like the reports page (`dashboard.controller.js`).
+- [x] **Shared SMS number lock:**
+  - announcement texts to a phone another sender is talking to wait until the hold ends, then send (up to 3 rounds, then counted as skipped). The announcement stays "Sending" while it waits, up to 24 h a round; a cancel during that wait leaves it "Sending" (`announcement.js`);
+  - automation texts to a held phone are skipped with the reason "another sender is in a conversation with this phone", like quiet hours (`automation.js`).
+- [x] **Homeowner alert settings:** the "Service request replies" Email/Text switches now control the "ticket received" and "ticket resolved" messages (`notification-service.js`, `tickets.controller.js`). Booking links, nudges and visit notices always send, because the homeowner must act on them (decided Dec 18). Defaults and the check moved to `lib/alert-prefs.js`.
+- [x] **Warranty topic cards, speed:** the KB search now starts before the card router and runs at the same time, in DIAGNOSE and RESOLVE (`warranty-orchestrator.js`). The search reads none of the fields the router writes.
+- [x] **Warranty topic cards, photo step:** a message typed during the photo step ("skip, it's spraying now") is routed before filing, so a stated escalation or new topic sets the ticket priority and trade. A bare done/skip and the photo card's own message skip the router (`warranty-orchestrator.js`, `BARE_PHOTO_REPLY`).
+- [x] **Shared SMS number, daily cap per phone:** marketing texts (`nurture`, `b2b-campaign`, `announcement`, `automation`) on the shared number are skipped once that phone got 2 marketing texts from any sender in the last 24 h (`sms.service.js`; change with `SMS_PHONE_DAILY_MARKETING_CAP`). Transactional texts and builders with their own number are not capped. A capped text is skipped, not delayed: a nurture step logs it and moves on. If the count fails, the text is sent.
+- [x] **Automated tests:** 60 tests; run `npm test`. `server/src/lib/`: `plans.test.js`, `billing.test.js` (trial lock), `billing-sync.test.js` (`syncSubscription`: duplicate subscriptions cancelled, late events ignored, end of subscription, plan from price), `credits.test.js` (in-memory Prisma), `alert-prefs.test.js`. `server/src/controllers/billing.controller.test.js`: the Stripe webhook (signature, credit packs, subscription checkout and setup fee, renewal invoices, refunds, disputes). The `package.json` pattern works on Windows (Node 24 expands `**`). The read-only lock decision moved from `middlewares/auth.js` into `trialLockBlocks()` in `lib/billing.js` so it can be tested (same rules).
+- [x] **Lead page, shared-number STOP:** when a lead's phone sent STOP to another sender on the shared number (and not to this builder), the Consent box says "Opted out on the shared number" (`getLead` returns `sharedNumberOptOut`; `sales/leads/[id]/page.tsx`).
+
+---
+
+## Done (Dec 17): committed in `96e5517`, not tested in the browser
+
+From the whole-project review (5 reviewers) and the SaaS Scope check. Syntax and type checks pass. Delete this section once it is tested in the browser.
 
 - [x] **SaaS plans:** Basic $199/month; `stripe-setup.js` replaces prices whose amount changed (still has to be run, see High priority).
 - [x] **Billing:**

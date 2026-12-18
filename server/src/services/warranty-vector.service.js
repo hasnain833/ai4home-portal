@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { clearCardCache } from "../lib/warranty-cards.js";
 import { embedText } from "./embedding.service.js";
 import { embedChunks, retrievalStatus, saveEmbeddings, searchWithFallback, toSearchResult } from "./vector-store.service.js";
 
@@ -44,6 +45,8 @@ export async function upsertChunks(companyId, documentId, chunks, meta = {}) {
 
 export async function deleteDocument(companyId, documentId) {
   await prisma.warrantyKBChunk.deleteMany({ where: { documentId } });
+  // The deleted chunks may have held topic cards.
+  clearCardCache();
 }
 
 export const queryDetailed = (companyId, text, k = 5, categories = null, communityId = null, includeSandbox = false) =>
@@ -91,6 +94,7 @@ async function semanticQuery(companyId, text, limit, categories, communityId = n
              AND doc.category = ANY($3::text[])
              ${communityClause}
              ${sandboxClause}
+             AND doc."isActive" = true
              AND c.embedding IS NOT NULL
            ORDER BY c.embedding <=> $1::vector
            LIMIT $4`,
@@ -108,6 +112,7 @@ async function semanticQuery(companyId, text, limit, categories, communityId = n
            WHERE (c.scope = 'PLATFORM' OR c."companyId" = $2)
              ${communityClause}
              ${sandboxClause}
+             AND doc."isActive" = true
              AND c.embedding IS NOT NULL
            ORDER BY c.embedding <=> $1::vector
            LIMIT $3`,
@@ -137,6 +142,7 @@ async function ftsQuery(companyId, text, limit, categories, communityId = null, 
         WHERE (c.scope = 'PLATFORM' OR c."companyId" = ${companyId})
           AND (c."communityId" IS NULL OR c."communityId" = ${communityId})
           AND (${includeSandbox}::boolean OR doc."isSandbox" = false)
+          AND doc."isActive" = true
           AND doc.category = ANY(${categories})
           AND to_tsvector('english'::regconfig, c.content) @@ replace(websearch_to_tsquery(${FTS_LANG}::regconfig, ${text})::text, '&', '|')::tsquery
         ORDER BY score DESC
@@ -149,6 +155,7 @@ async function ftsQuery(companyId, text, limit, categories, communityId = null, 
         WHERE (c.scope = 'PLATFORM' OR c."companyId" = ${companyId})
           AND (c."communityId" IS NULL OR c."communityId" = ${communityId})
           AND (${includeSandbox}::boolean OR doc."isSandbox" = false)
+          AND doc."isActive" = true
           AND to_tsvector('english'::regconfig, c.content) @@ replace(websearch_to_tsquery(${FTS_LANG}::regconfig, ${text})::text, '&', '|')::tsquery
         ORDER BY score DESC
         LIMIT ${limit}`;

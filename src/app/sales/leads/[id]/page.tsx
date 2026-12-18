@@ -76,6 +76,7 @@ type Lead = {
   tags: string[];
   emailOptIn: boolean;
   smsOptIn: boolean;
+  sharedNumberOptOut?: boolean;
   consentSource: string | null;
   source: string;
   archived: boolean;
@@ -588,6 +589,12 @@ export default function LeadDetailPage() {
                     <p className={lead.smsOptIn ? "text-emerald-600" : "text-muted-foreground"}>
                       {lead.smsOptIn ? "✓" : "✗"} SMS
                     </p>
+                    {lead.sharedNumberOptOut && (
+                      <p className="text-amber-700">
+                        Opted out on the shared number: this person replied STOP to another sender
+                        on the same number, so no one can text them.
+                      </p>
+                    )}
                     {lead.consentSource && (
                       <p className="text-muted-foreground">Source: {lead.consentSource}</p>
                     )}

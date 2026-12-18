@@ -88,6 +88,33 @@ async function sendViaTelnyx({ to, body, cfg }) {
 export const CONVERSATION_LOCK_MS = 24 * 60 * 60 * 1000;
 export const B2B_OWNER = "B2B";
 
+// Platform-wide cap on marketing texts to one phone on the shared number, across every sender
+// (B2B and all builders), per rolling 24 h. Transactional texts (tickets, bookings, codes) are never capped.
+export const MARKETING_SMS_SOURCES = ["nurture", "b2b-campaign", "announcement", "automation"];
+const PHONE_MARKETING_CAP = Number(process.env.SMS_PHONE_DAILY_MARKETING_CAP) || 2;
+
+async function phoneMarketingCapReached(phone) {
+  const digits = normalizePhone(phone).slice(-10);
+  if (!digits) return false;
+  try {
+    const sent = await prisma.messageUsage.count({
+      where: {
+        channel: "SMS",
+        outcome: "sent",
+        fromNumber: null,
+        source: { in: MARKETING_SMS_SOURCES },
+        recipient: { endsWith: digits },
+        createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+      },
+    });
+    return sent >= PHONE_MARKETING_CAP;
+  } catch (err) {
+    // A failed count must not stop every marketing text: send, and log it.
+    console.error("[SMS] Phone marketing cap check failed:", err.message);
+    return false;
+  }
+}
+
 export function smsOwner({ companyId, source }) {
   if (String(source || "").startsWith("warranty-")) return null;
   if (companyId) return companyId;
@@ -198,6 +225,11 @@ export const sendSms = async ({ to, body, tag, companyId = null, source = null, 
     const error = "Platform SMS credentials are missing or incomplete.";
     console.warn(`[SMS] ⏭️ Not configured — nothing sent to ${to}.`);
     return { outcome: SMS_OUTCOME.NOT_CONFIGURED, to, body, provider: null, error };
+  }
+
+  if (!sender.ownNumber && MARKETING_SMS_SOURCES.includes(source) && (await phoneMarketingCapReached(to))) {
+    console.info(`[SMS] Skipped ${source}: daily marketing text limit (${PHONE_MARKETING_CAP}) reached for this phone.`);
+    return { outcome: SMS_OUTCOME.SKIPPED, to, body, provider: null, error: "Daily marketing text limit reached for this phone." };
   }
 
   const finalBody = brand ? brandSmsBody(body, sender.name) : String(body || "");

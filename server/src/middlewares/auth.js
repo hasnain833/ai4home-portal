@@ -15,14 +15,10 @@ import { SUSPENDED_MESSAGE } from "../lib/company-suspension.js";
 import { resolveFeatures } from "../lib/features.js";
 export { requireFeature } from "../lib/features.js";
 import { featureUpgradePlans } from "../lib/plans.js";
-import { ACCESS_SELECT, accessState } from "../lib/billing.js";
+import { ACCESS_SELECT, trialLockBlocks } from "../lib/billing.js";
 
 const TRADE_API_PREFIXES = ["/api/trade/", "/api/auth/"];
-const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const READ_ONLY_EXEMPT = ["/api/billing/", "/api/auth/", "/api/credits/checkout"];
-// Homeowners and trades are the builder's customers: the builder's unpaid trial must not stop
-// them filing or updating warranty work.
-const READ_ONLY_EXEMPT_ROLES = new Set(["HOMEOWNER", "TRADE"]);
+// Read-only lock rules (methods, exempt routes and roles) live in lib/billing.js trialLockBlocks.
 const AUTH_USER_TTL_MS = 30_000;
 // Short, so plan, feature and trial changes reach every API process within seconds.
 const COMPANY_USER_TTL_MS = 5_000;
@@ -283,14 +279,11 @@ export async function requireAuth(req, res, next) {
 
     // An ended trial makes the portal read-only (data kept) until a plan is paid.
     // Billing and sign-in/out keep working so the builder can choose a plan.
-    if (!isSuperAdmin && !READ_ONLY_EXEMPT_ROLES.has(dbUser.role) && !READ_METHODS.has(req.method) && !READ_ONLY_EXEMPT.some((p) => req.originalUrl.startsWith(p))) {
-      const access = accessState(dbUser.company);
-      if (access.locked) {
-        return res.status(403).json({
-          code: "TRIAL_ENDED",
-          message: "Your free trial has ended. The portal is read-only until a plan is chosen in Billing.",
-        });
-      }
+    if (trialLockBlocks({ isSuperAdmin, role: dbUser.role, method: req.method, url: req.originalUrl, company: dbUser.company })) {
+      return res.status(403).json({
+        code: "TRIAL_ENDED",
+        message: "Your free trial has ended. The portal is read-only until a plan is chosen in Billing.",
+      });
     }
 
     next();

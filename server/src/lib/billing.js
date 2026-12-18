@@ -27,6 +27,22 @@ export function accessState(company, now = new Date()) {
   return { locked: !!reason, reason, inTrial: !reason, trialEndsAt };
 }
 
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const READ_ONLY_EXEMPT = ["/api/billing/", "/api/auth/", "/api/credits/checkout"];
+// Homeowners and trades are the builder's customers: the builder's unpaid trial must not stop
+// them filing or updating warranty work.
+const READ_ONLY_EXEMPT_ROLES = new Set(["HOMEOWNER", "TRADE"]);
+
+/**
+ * Does the read-only lock refuse this request? Only writes by the builder's own staff are refused,
+ * and never on Billing, sign-in/out or the credit top-up, so a locked builder can still pay.
+ */
+export function trialLockBlocks({ isSuperAdmin, role, method, url, company }, now = new Date()) {
+  if (isSuperAdmin || READ_ONLY_EXEMPT_ROLES.has(role) || READ_METHODS.has(method)) return false;
+  if (READ_ONLY_EXEMPT.some((p) => String(url || "").startsWith(p))) return false;
+  return accessState(company, now).locked;
+}
+
 /** Email, SMS and AI may spend: credits left and the account isn't read-only. */
 export const canSpend = (company) => Number(company?.creditBalanceMicros) > 0 && !accessState(company).locked;
 
