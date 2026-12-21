@@ -1,0 +1,147 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { Tabs } from "radix-ui";
+import { toast } from "sonner";
+import { ChangeHistory } from "@/components/admin/ChangeHistory";
+import { CompanyBilling } from "@/components/admin/companies/CompanyBilling";
+import { CompanyFeatures } from "@/components/admin/companies/CompanyFeatures";
+import { CompanySetup } from "@/components/admin/companies/CompanySetup";
+import { CompanyTexting } from "@/components/admin/companies/CompanyTexting";
+import { Initials, Status, day, paysThroughStripe, type CompanyRecord } from "@/components/admin/companies/company-info";
+import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { useAuth } from "@/contexts/AuthContext";
+import { canAdmin } from "@/lib/admin-permissions";
+import { api, errorMessage } from "@/lib/api";
+
+export default function AdminCompanyPage() {
+  const { companyId } = useParams<{ companyId: string }>();
+  const router = useRouter();
+  const wanted = useSearchParams().get("tab");
+  const { user } = useAuth();
+  // View-only staff see everything; the server rejects changes regardless.
+  const canManage = canAdmin(user, "companies.manage");
+  const confirm = useConfirm();
+  const [company, setCompany] = useState<CompanyRecord | null>(null);
+  const [error, setError] = useState("");
+  const [suspending, setSuspending] = useState(false);
+  const url = `/api/admin/companies/${companyId}`;
+
+  const load = useCallback(async () => {
+    try {
+      setCompany(await api.get<CompanyRecord>(url));
+      setError("");
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [url]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load
+    load();
+  }, [load]);
+
+  const back = (
+    <Link href="/admin/companies" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+      <ArrowLeft className="h-4 w-4" /> Companies
+    </Link>
+  );
+
+  if (!company) {
+    return (
+      <div className="space-y-6">
+        {back}
+        {error ? (
+          <div className="space-y-3 text-sm">
+            <p>{error}</p>
+            <Button variant="outline" onClick={load}>Try again</Button>
+          </div>
+        ) : (
+          <Loader2 className="mx-auto mt-20 h-6 w-6 animate-spin text-muted-foreground" />
+        )}
+      </div>
+    );
+  }
+
+  const patch = (changes: Partial<CompanyRecord>) => setCompany((c) => c && { ...c, ...changes });
+
+  const setSuspended = async (suspended: boolean) => {
+    if (suspended) {
+      const ok = await confirm({
+        title: `Suspend ${company.name}?`,
+        description:
+          "Their users can't sign in, their website chat and lead form stop working, and no emails or texts go out. Nothing is deleted, and you can reactivate at any time." +
+          (paysThroughStripe(company) ? " They pay through Stripe, and suspending does not stop the charges: cancel their subscription in Stripe as well." : ""),
+        confirmText: "Suspend",
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    setSuspending(true);
+    try {
+      const { suspendedAt } = await api.patch<{ suspendedAt: string | null }>(`${url}/suspension`, { suspended, confirm: true });
+      patch({ suspendedAt });
+      toast.success(suspended ? `${company.name} suspended.` : `${company.name} reactivated.`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setSuspending(false);
+    }
+  };
+
+  const tabs = [
+    { id: "billing", label: "Billing", content: <CompanyBilling companyId={company.id} canManage={canManage} onChanged={load} /> },
+    {
+      id: "features",
+      label: "Features",
+      content: <CompanyFeatures companyId={company.id} canManage={canManage} workspacesKey={`${company.warrantyEnabled}-${company.salesEnabled}`} />,
+    },
+    { id: "setup", label: "Setup", content: <CompanySetup company={company} canManage={canManage} onChanged={load} onPatch={patch} /> },
+    { id: "texting", label: "Texting", content: <CompanyTexting company={company} canManage={canManage} onPatch={patch} /> },
+    // The history is Super Admin only, as on its own page.
+    ...(user?.isSuperAdmin
+      ? [{ id: "history", label: "History", content: <div className="overflow-hidden rounded-[14px] border border-border bg-card"><ChangeHistory companyId={company.id} /></div> }]
+      : []),
+  ];
+  const tab = tabs.find((t) => t.id === wanted)?.id ?? "billing";
+
+  return (
+    <div className="space-y-6">
+      {back}
+      <div className="flex flex-wrap items-center gap-4">
+        <Initials name={company.name} large />
+        <div className="min-w-0 flex-1 basis-64">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <h1 className="text-[22px] font-semibold leading-8">{company.name}</h1>
+            {company.suspendedAt && <Status tone="red">Suspended</Status>}
+          </div>
+          <p className="wrap-break-word text-sm text-muted-foreground">{[company.email, `Joined ${day(company.createdAt)}`].filter(Boolean).join(" · ")}</p>
+        </div>
+        {canManage && (
+          <Button variant="outline" className="h-10 gap-2 px-4" disabled={suspending} onClick={() => setSuspended(!company.suspendedAt)}>
+            {suspending && <Loader2 className="h-4 w-4 animate-spin" />} {company.suspendedAt ? "Reactivate" : "Suspend"}
+          </Button>
+        )}
+      </div>
+
+      <Tabs.Root value={tab} onValueChange={(next) => router.replace(`/admin/companies/${company.id}?tab=${next}`, { scroll: false })}>
+        <Tabs.List aria-label="Company sections" className="no-scrollbar mb-6 flex gap-1 overflow-x-auto border-b border-border">
+          {tabs.map((t) => (
+            <Tabs.Trigger
+              key={t.id}
+              value={t.id}
+              className="h-12 shrink-0 border-b-2 border-transparent px-3.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=active]:border-[#b48c3c] data-[state=active]:font-semibold data-[state=active]:text-foreground"
+            >
+              {t.label}
+            </Tabs.Trigger>
+          ))}
+        </Tabs.List>
+        {tabs.map((t) => <Tabs.Content key={t.id} value={t.id}>{t.content}</Tabs.Content>)}
+      </Tabs.Root>
+    </div>
+  );
+}

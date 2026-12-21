@@ -129,6 +129,7 @@ The following represents the complete list of environment variables used across 
 | `INBOUND_EMAIL_DOMAIN` | Backend | Optional. Routes replies to `reply+<companyId>@` so the sales agent sees them |
 | `TELNYX_API_KEY` | Backend | Platform Telnyx credentials |
 | `TELNYX_PUBLIC_KEY` | Backend | Verifies inbound Telnyx webhooks |
+| `SALESFORCE_CLIENT_ID`, `SALESFORCE_CLIENT_SECRET` | Backend | Consumer key and secret of the Salesforce app, shared by builders and Super Admin. Staging: our `Ai4hb` app. Production: the client's app |
 | `TELNYX_FROM_NUMBER` | Backend | Shared platform sending number |
 | `SUPERADMIN_EMAIL` | Backend | Default super admin login email |
 | `SUPERADMIN_PASSWORD` | Backend | Default super admin login password |
@@ -145,6 +146,25 @@ platform key. A tenant with neither has AI drafting switched off — there is no
 environment fallback.
 
 ---
+
+## Salesforce app and package
+
+To connect, a builder installs a managed package in their Salesforce org, then connects from Sales > Settings.
+
+**The orgs and the AI4HB package below are for staging only.** Production uses the client's own Salesforce app and keys, and needs its own package built the same way.
+
+| Salesforce org | Purpose |
+|---|---|
+| `orgfarm-7cf06b8098` (main) | Holds the `Ai4hb` External Client App (the keys above) and the Dev Hub that builds the package |
+| `orgfarm-f9608e03d1` | Owns the namespace `ai4hb`. The name is permanent, so keep this login |
+
+The package source is outside this repo, in `ai4hb-salesforce-package` next to it. It holds a link to the app, never the key or secret. To build a new beta, sign in to the main org with `sf org login web --alias ai4hb-hub`, then run this in that folder:
+
+```bash
+sf package version create --package AI4HB --installation-key-bypass --code-coverage --wait 30 --target-dev-hub ai4hb-hub
+```
+
+The app has refresh token rotation on, so every renewal must save the new refresh token (`withRenewalLock()` in `salesforce-service.js`).
 
 ## Commands
 

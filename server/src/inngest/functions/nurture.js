@@ -13,6 +13,7 @@ import { getOrCreateLeadBookingToken } from "../../lib/public-tokens.js";
 import { LEAD_STATUS } from "../../lib/lead-statuses.js";
 import { Templates } from "../../services/templates.js";
 import { companyHasFeature } from "../../lib/features.js";
+import { ACCESS_SELECT, canSpend, canSpendWhere } from "../../lib/billing.js";
 
 export function nextStepFrom(steps, currentPosition) {
   return (steps || []).find((s) => s.position >= currentPosition) || null;
@@ -39,6 +40,10 @@ const calculateDelayTime = (value, unit) => {
 
 const ALREADY_HANDLED = { status: "stopped", reason: "Another run already handled this step" };
 
+// Out of credits or trial ended: the enrollment stays ACTIVE on this step, and the stalled-run
+// sweep starts it again once the company can spend.
+const HELD_NO_CREDITS = { status: "held", reason: "Company credits exhausted or trial ended" };
+
 // Only ever moves forward. False means another run for this enrollment is past
 // this step, so sending it here would be a duplicate.
 async function advancePast(enrollmentId, position) {
@@ -57,10 +62,20 @@ const markWaitingUntil = (enrollmentId, when) =>
     data: { nextRunAt: new Date(when) },
   });
 
+// A sleeping run can outlive its enrollment: the lead exits and is enrolled again on the same row, or
+// the campaign is paused and resumed. Every wait is recorded in nextRunAt, so a run that finds another
+// position, or a wait that has not ended, has been replaced and must stop.
+const EARLY_WAKE_MS = 60 * 1000;
+const ownsStep = (row, position) =>
+  row?.status === "ACTIVE" &&
+  (row.currentStepPosition || 1) === position &&
+  !(row.nextRunAt && new Date(row.nextRunAt).getTime() > Date.now() + EARLY_WAKE_MS);
+
 const ENROLLMENT_SELECT = {
   id: true,
   status: true,
   currentStepPosition: true,
+  nextRunAt: true,
   lead: {
     select: {
       id: true,
@@ -79,7 +94,9 @@ const ENROLLMENT_SELECT = {
     select: {
       id: true,
       name: true,
-      versionPolicy: true,
+      kind: true,
+      status: true,
+      company: { select: { suspendedAt: true, ...ACCESS_SELECT } },
       steps: {
         orderBy: { position: "asc" },
         select: {
@@ -114,38 +131,40 @@ export const runNurtureCampaign = inngest.createFunction(
   async ({ event, step }) => {
     const { leadId, campaignId, enrollmentId } = event.data;
     console.log(`[Nurture] === START === event received for lead=${leadId}, campaign=${campaignId}, enrollment=${enrollmentId}`);
-    const e = await step.run("load-enrollment", async () =>
+    const enrollment = await step.run("load-enrollment", async () =>
       prisma.campaignEnrollment.findUnique({
         where: { id: enrollmentId },
-        select: ENROLLMENT_SELECT,
+        select: { id: true, status: true, currentStepPosition: true, nextRunAt: true },
       }),
     );
-
-    const lead = e?.lead;
-    const campaign = e?.campaign;
-    const enrollment = e;
 
     if (!enrollment || enrollment.status !== "ACTIVE") {
       console.log(`[Nurture] SKIPPED: enrollment status=${enrollment?.status || 'NOT FOUND'}`);
       return { status: "skipped", reason: "Enrollment not active or not found" };
     }
 
-    const migrate = (campaign.versionPolicy || "FINISH_OLD") === "MIGRATE";
-    let workingSteps = campaign.steps;
-    console.log(`[Nurture] Processing ${workingSteps.length} steps (versionPolicy=${campaign.versionPolicy || "FINISH_OLD"}). currentStepPosition=${enrollment.currentStepPosition}`);
     let currentPosition = enrollment.currentStepPosition || 1;
 
+    // A campaign resumed in the middle of a wait finishes the wait instead of sending the next step now.
+    if (enrollment.nextRunAt && new Date(enrollment.nextRunAt).getTime() > Date.now()) {
+      await step.sleepUntil("finish-current-wait", enrollment.nextRunAt);
+    }
+
     while (true) {
-      if (migrate) {
-        workingSteps = await step.run(`reload-steps-${currentPosition}`, async () =>
-          prisma.campaignStep.findMany({
-            where: { campaignId },
-            orderBy: { position: "asc" },
-            select: ENROLLMENT_SELECT.campaign.select.steps.select,
-          }),
-        );
-      }
-      const currentStep = nextStepFrom(workingSteps, currentPosition);
+      // Read again for every step: a run can last 180 days, and the lead's contact details or the
+      // steps can change in that time. Editing a live FINISH_OLD campaign creates a new campaign, so
+      // its own steps never change here.
+      const live = await step.run(`load-step-${currentPosition}`, async () => {
+        const row = await prisma.campaignEnrollment.findUnique({ where: { id: enrollmentId }, select: ENROLLMENT_SELECT });
+        if (!ownsStep(row, currentPosition)) return null;
+        return {
+          step: nextStepFrom(row.campaign.steps, currentPosition),
+          lead: row.lead,
+          kind: row.campaign.kind,
+        };
+      });
+      if (!live) return ALREADY_HANDLED;
+      const { step: currentStep, lead } = live;
       if (!currentStep) break;
       console.log(`[Nurture] Executing step position=${currentStep.position}, type=${currentStep.type}`);
 
@@ -190,7 +209,7 @@ export const runNurtureCampaign = inngest.createFunction(
       // ponytail: one check a day; a run held for years would hit Inngest's step limit — fine for an on/off switch.
       for (let hold = 0; ; hold++) {
         const on = await step.run(`feature-check-${currentStep.position}-${hold}`, () =>
-          companyHasFeature(lead.companyId, campaign.kind === "AUTO_180" ? "sales.nurture" : "sales.campaigns"),
+          companyHasFeature(lead.companyId, live.kind === "AUTO_180" ? "sales.nurture" : "sales.campaigns"),
         );
         if (on) break;
         const until = await step.run(`feature-hold-${currentStep.position}-${hold}`, async () => {
@@ -234,7 +253,7 @@ export const runNurtureCampaign = inngest.createFunction(
       while (true) {
         complianceCheck = await step.run(
           `compliance-${currentStep.position}-${quietHoursAttempts}`,
-          async () => ComplianceService.validateOutboundMessage(lead.id, currentStep.type),
+          async () => ComplianceService.validateOutboundMessage(lead.id, currentStep.type, { marketing: true }),
         );
         console.log(`[Nurture] Compliance check result: allowed=${complianceCheck.allowed}, reason=${complianceCheck.reason || 'none'}`);
 
@@ -244,10 +263,8 @@ export const runNurtureCampaign = inngest.createFunction(
 
         quietHoursAttempts += 1;
         const resumeAt = await step.run(`calc-quiet-hours-${currentStep.position}-${quietHoursAttempts}`, async () => {
-          const tz = getLeadTimezone(lead.state, lead.phone);
-          const target = getNextValidSendWindow(new Date(Date.now() + 60000), tz, "Mon,Tue,Wed,Thu,Fri,Sat,Sun", "08:00", "21:00");
-          await markWaitingUntil(enrollment.id, target);
-          return new Date(target).toISOString();
+          await markWaitingUntil(enrollment.id, complianceCheck.resumeAt);
+          return complianceCheck.resumeAt;
         });
         await step.sleepUntil(`wait-for-quiet-hours-${currentStep.position}-${quietHoursAttempts}`, resumeAt);
       }
@@ -262,18 +279,26 @@ export const runNurtureCampaign = inngest.createFunction(
 
       // The run can sleep for days between steps; a reply, a booking or a paused
       // campaign in the meantime must stop it before anything else goes out.
-      const stillActive = await step.run(`still-active-${currentStep.position}`, async () => {
-        const row = await prisma.campaignEnrollment.findUnique({
-          where: { id: enrollment.id },
-          select: { status: true, campaign: { select: { status: true, company: { select: { suspendedAt: true } } } } },
-        });
+      const latest = await step.run(`final-check-${currentStep.position}`, async () => {
+        const row = await prisma.campaignEnrollment.findUnique({ where: { id: enrollment.id }, select: ENROLLMENT_SELECT });
         // A suspended company pauses like a paused campaign: the enrollment stays
         // ACTIVE and the stalled-run sweep resumes it after reactivation.
-        return row?.status === "ACTIVE" && row.campaign.status === "Active" && !row.campaign.company?.suspendedAt;
+        if (!ownsStep(row, currentPosition) || row.campaign.status !== "Active" || row.campaign.company?.suspendedAt) return null;
+        if (!canSpend(row.campaign.company)) return { noCredits: true };
+        // The step may have been edited while this run waited for a send window or quiet hours. New
+        // wording is used. A step that was removed, switched off or changed type needs its checks
+        // again, so stop here and let the stalled-run sweep start it fresh.
+        const fresh = nextStepFrom(row.campaign.steps, currentPosition);
+        if (fresh?.position !== currentStep.position || fresh.type !== currentStep.type || fresh.enabled === false) return null;
+        return { step: fresh, lead: row.lead, campaign: { id: row.campaign.id, name: row.campaign.name } };
       });
-      if (!stillActive) {
-        console.log(`[Nurture] Stopping before step ${currentStep.position}: enrollment exited or campaign paused.`);
-        return { status: "stopped", reason: "Enrollment no longer active or campaign paused" };
+      if (latest?.noCredits) {
+        console.warn(`[Nurture] Holding step ${currentStep.position}: company ${lead.companyId} can't spend credits.`);
+        return HELD_NO_CREDITS;
+      }
+      if (!latest) {
+        console.log(`[Nurture] Stopping before step ${currentStep.position}: enrollment exited, campaign paused or step changed.`);
+        return { status: "stopped", reason: "Enrollment no longer active, campaign paused or step changed" };
       }
 
       // Its own step, so a retry of the send below keeps this run's claim. A run
@@ -284,6 +309,7 @@ export const runNurtureCampaign = inngest.createFunction(
       if (!claimed) return ALREADY_HANDLED;
 
       const sendResult = await step.run(`send-step-${currentStep.position}`, async () => {
+        const { step: currentStep, lead, campaign } = latest;
         // Credentials are read here, not once per run: they stay out of the job
         // engine's persisted step state, and a mid-campaign rotation is picked up.
         const { replyTo } = await getSenderIdentity(lead.companyId);
@@ -400,7 +426,7 @@ export const runNurtureCampaign = inngest.createFunction(
           return {
             channel: "SMS",
             attempted: true,
-            outcome: smsResult.outcome,
+            outcome: smsResult.creditsExhausted ? "credits_exhausted" : smsResult.outcome,
             success: smsSent(smsResult),
             error: smsSent(smsResult) ? null : (smsResult.error || "Unknown error"),
             body: finalBody,
@@ -408,6 +434,17 @@ export const runNurtureCampaign = inngest.createFunction(
         }
         return { channel: currentStep.type, attempted: false };
       });
+
+      // The last credits went between the check above and the send. Nothing went out, so put the step back.
+      if (sendResult.outcome === "credits_exhausted") {
+        await step.run(`unclaim-step-${currentStep.position}`, async () =>
+          prisma.campaignEnrollment.updateMany({
+            where: { id: enrollment.id, status: "ACTIVE", currentStepPosition: nextPosition },
+            data: { currentStepPosition: currentStep.position },
+          }),
+        );
+        return HELD_NO_CREDITS;
+      }
 
       if (sendResult.attempted && sendResult.outcome === "not_configured") {
         const exited = await step.run(`exit-not-configured-${currentStep.position}`, async () => {
@@ -471,7 +508,7 @@ export const resumeStalledEnrollments = inngest.createFunction(
           status: "ACTIVE",
           updatedAt: { lt: cutoff },
           OR: [{ nextRunAt: null }, { nextRunAt: { lt: cutoff } }],
-          campaign: { status: "Active", company: { suspendedAt: null } },
+          campaign: { status: "Active", company: { suspendedAt: null, ...canSpendWhere() } },
         },
         select: {
           id: true,

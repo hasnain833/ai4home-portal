@@ -100,7 +100,7 @@ export const salesforceCallback = async (req, res) => {
       return res.redirect(`${baseUrl}${returnPage}?sf_error=invalid_state`);
     }
 
-    // Super Admin > Salesforce shares this callback (the URL the Connected App allows).
+    // Super Admin > Salesforce shares this callback (the URL our Salesforce app allows).
     if (stateData.platform) return res.redirect(await finishPlatformSalesforceConnect(stateData, code));
 
     const { companyId, environment, codeVerifier } = stateData;

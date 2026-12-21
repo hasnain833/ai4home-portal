@@ -1016,7 +1016,7 @@ function SettingsPageContent() {
                           className="h-4 w-4 accent-[#b48c3c]"
                         />
                         <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                          {smsQuietHoursEnabled ? "Enforced" : "Off (send anytime)"}
+                          {smsQuietHoursEnabled ? "Your own hours" : "Standard (8am–9pm)"}
                         </span>
                       </label>
                     </div>
@@ -1057,12 +1057,12 @@ function SettingsPageContent() {
                       </div>
                     ) : (
                       <p className="text-[11px] text-muted-foreground leading-relaxed">
-                        Quiet-hours filtering is off — messages send whenever they&apos;re queued. Set the exact time yourself using the scheduled send time on each announcement/campaign. You remain responsible for TCPA compliance.
+                        Campaign, announcement and automation texts go out only from 8am to 9pm in the contact&apos;s local time (11am to 8pm Eastern when their location is unknown). Turn this on to set narrower hours. You remain responsible for TCPA compliance.
                       </p>
                     )}
                     {smsQuietHoursEnabled && (
                       <p className="text-[10px] text-muted-foreground leading-relaxed">
-                        SMS outside this window are skipped. Leave the timezone blank to infer it per recipient (state / area code); set one to apply a single timezone to everyone.
+                        Campaign and announcement texts outside these hours wait for the next allowed time; other texts are skipped. Marketing texts also stay within 8am to 9pm in the contact&apos;s local time. Leave the timezone blank to infer it per recipient (state / area code); set one to apply a single timezone to everyone.
                       </p>
                     )}
                   </div>

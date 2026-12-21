@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PlanFinder } from "@/components/pricing/PlanFinder";
 import { api, errorMessage } from "@/lib/api";
+import { recommendPlan, type Needs, type Plan } from "@/lib/recommend-plan";
 import { cn } from "@/lib/utils";
 
-type Limits = { teamSeats: number | null; kbDocuments: number | null; nurturedLeads: number | null; monthlyCreditsMicros: number };
-type Plan = { id: string; name: string; monthlyCents: number; yearlyCents: number; selfServe: boolean; limits: Limits; adds: string[] };
 type PriceList = { trial: { days: number; creditsMicros: number }; setupFee: { minCents: number; maxCents: number }; plans: Plan[] };
 
 const SIGNUP = "/login?mode=signup";
@@ -21,6 +22,9 @@ export default function PricingPage() {
   const [data, setData] = useState<PriceList>();
   const [error, setError] = useState("");
   const [yearly, setYearly] = useState(false);
+  // Null until the visitor answers something, so no plan is highlighted before that.
+  const [needs, setNeeds] = useState<Needs | null>(null);
+  const result = data && needs ? recommendPlan(data.plans, needs, yearly) : null;
 
   useEffect(() => {
     api.get<PriceList>("/api/public/plans").then(setData).catch((e) => setError(errorMessage(e)));
@@ -48,7 +52,12 @@ export default function PricingPage() {
             Every plan includes the AI sales agent and the AI warranty agent, set up with our prompts and knowledge base.
             {data && ` Start with a ${data.trial.days}-day free trial and ${usd(data.trial.creditsMicros / 10_000)} of credits. No card needed.`}
           </p>
-          <div role="group" aria-label="Billing period" className="mt-8 inline-flex rounded-lg border bg-muted p-1">
+        </section>
+
+        {data && <PlanFinder needs={needs} onChange={setNeeds} result={result} yearly={yearly} signupHref={SIGNUP} />}
+
+        <div className="mt-12 text-center">
+          <div role="group" aria-label="Billing period" className="inline-flex rounded-lg border bg-muted p-1">
             {[false, true].map((value) => (
               <button key={String(value)} type="button" aria-pressed={yearly === value} onClick={() => setYearly(value)}
                 className={cn("rounded-md px-4 py-1.5 text-sm font-medium transition-colors", yearly === value ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
@@ -56,15 +65,18 @@ export default function PricingPage() {
               </button>
             ))}
           </div>
-        </section>
+        </div>
 
         {error ? (
           <p role="alert" className="mt-12 text-center text-sm text-destructive">{error}</p>
         ) : (
-          <section aria-label="Plans" className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <section aria-label="Plans" className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {!data ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[30rem] rounded-xl" />) : data.plans.map((plan, i) => (
-              <article key={plan.id} className="flex flex-col rounded-xl border bg-card p-6 shadow-sm">
-                <h2 className="text-lg font-semibold">{plan.name}</h2>
+              <article key={plan.id} id={`plan-${plan.id}`} className={cn("flex scroll-mt-6 flex-col rounded-xl border bg-card p-6 shadow-sm", result?.plan.id === plan.id && "border-primary ring-2 ring-primary")}>
+                <div className="flex min-h-7 items-center justify-between gap-2">
+                  <h2 className="text-lg font-semibold">{plan.name}</h2>
+                  {result?.plan.id === plan.id && <Badge>Best fit for you</Badge>}
+                </div>
                 <p className="mt-4">
                   <span className="text-4xl font-bold tabular-nums">{usd(yearly ? plan.yearlyCents : plan.monthlyCents)}</span>
                   <span className="text-sm text-muted-foreground"> / {yearly ? "year" : "month"}</span>

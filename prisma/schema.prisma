@@ -138,6 +138,8 @@ model Company {
   warrantyEnabled         Boolean                 @default(true)
   /// Explicit Super Admin overrides ({ "sales.blog": false }); missing keys use the plan defaults. See server/src/lib/features.js.
   features                Json?
+  /// Super Admin limits for this company ({ "teamSeats": 10, "nurturedLeads": null }); null = unlimited, missing keys use the plan's limit. See server/src/lib/plan-limits.js.
+  limits                  Json?
   verificationStatus      String                  @default("PENDING")
   suspendedAt             DateTime?
   verificationDocUrl      String?

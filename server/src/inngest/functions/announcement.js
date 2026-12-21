@@ -14,7 +14,7 @@ import { Templates } from "../../services/templates.js";
 import { companyHasFeature } from "../../lib/features.js";
 
 const CHUNK_SIZE = 50;
-// Texts held by another sender's conversation are retried this many times, then skipped.
+// Texts held by quiet hours or another sender's conversation are retried this many times, then skipped.
 const MAX_HOLD_ROUNDS = 3;
 
 function channelsFor(channel) {
@@ -90,11 +90,13 @@ async function alreadySent(leadId, announcementId, channel) {
   return Boolean(row);
 }
 
-// Sends one announcement text. Returns "sent", "failed" or "skipped", or { heldUntil } when
-// another sender is in a conversation with this phone on the shared number (same lock as nurture).
+// Sends one announcement text. Returns "sent", "failed" or "skipped", or { heldUntil } in
+// quiet hours, or when another sender is in a conversation with this phone on the shared number
+// (same lock as nurture).
 async function sendAnnouncementSms(announcement, lead, tag) {
   if (await alreadySent(lead.id, announcement.id, "SMS")) return "skipped";
-  const compliance = await ComplianceService.validateOutboundMessage(lead.id, "SMS");
+  const compliance = await ComplianceService.validateOutboundMessage(lead.id, "SMS", { marketing: true });
+  if (compliance.resumeAt) return { heldUntil: compliance.resumeAt };
   if (!compliance.allowed) return "skipped";
 
   const until = await smsConversationHold(lead.phone, announcement.companyId);
@@ -253,7 +255,7 @@ export const sendAnnouncement = inngest.createFunction(
       waiting.push(...chunkResult.held);
     }
 
-    // Texts held by another sender's conversation: wait until the last hold ends, then try again.
+    // Texts held by quiet hours or another sender's conversation: wait until the last hold ends, then try again.
     for (let round = 0; waiting.length && round < MAX_HOLD_ROUNDS; round++) {
       const until = new Date(Math.max(...waiting.map((h) => Date.parse(h.until))));
       await step.sleepUntil(`wait-for-sms-hold-${round}`, until);

@@ -10,6 +10,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
+    "pretest": "node -e \"if (!require('fs').globSync('server/src/**/*.test.js').length) { console.error('No test files found.'); process.exit(1) }\"",
     "test": "node --test --experimental-test-module-mocks \"server/src/**/*.test.js\""
   },
   "dependencies": {

@@ -1,9 +1,37 @@
 import { recordUsage, aiCostMicros } from "./usage.js";
+import prisma from "./prisma.js";
 
 const AI_PROVIDER = "ANTHROPIC";
 const DEFAULT_MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5";
 const FAST_MODEL = process.env.ANTHROPIC_FAST_MODEL || "claude-haiku-4-5";
 
+export const AI_MODELS_SETTING_KEY = "ai.models";
+// The models a Super Admin can choose. Add one only if usage.js has its price and it accepts a forced
+// tool call, which every agent here uses (Opus 5.5 and Sonnet 5.5 answer those with an error).
+export const AI_MODELS = [
+  { id: "claude-sonnet-5", name: "Claude Sonnet 5" },
+  { id: "claude-opus-5", name: "Claude Opus 5" },
+  { id: "claude-haiku-4-5", name: "Claude Haiku 4.5" },
+];
+export const SERVER_MODELS = { main: DEFAULT_MODEL, fast: FAST_MODEL };
+
+const MODELS_TTL_MS = 30_000;
+let modelsCache = { at: 0, value: null };
+export const forgetAiModels = () => { modelsCache = { at: 0, value: null }; };
+
+/** The Super Admin's models; a missing or unknown one falls back to the server's own. */
+export async function getAiModels() {
+  if (modelsCache.value && Date.now() - modelsCache.at < MODELS_TTL_MS) return modelsCache.value;
+  try {
+    const saved = (await prisma.platformSetting.findUnique({ where: { key: AI_MODELS_SETTING_KEY } }))?.value;
+    const pick = (tier) => (AI_MODELS.some((m) => m.id === saved?.[tier]) ? saved[tier] : SERVER_MODELS[tier]);
+    modelsCache = { at: Date.now(), value: { main: pick("main"), fast: pick("fast") } };
+  } catch (error) {
+    console.error("[AI Config] Model setting lookup failed:", error.message);
+    return modelsCache.value || SERVER_MODELS;
+  }
+  return modelsCache.value;
+}
 
 const EFFORT_UNSUPPORTED = ["haiku", "sonnet-4-5", "opus-4-5", "sonnet-3", "opus-3"];
 
@@ -27,8 +55,8 @@ export function effortForPhase(phase) {
 
 export function toFastTier(cfg) {
   if (!cfg?.provider) return cfg;
-  if (!FAST_MODEL || FAST_MODEL === cfg.model) return cfg;
-  return { ...cfg, model: FAST_MODEL, tier: "fast" };
+  if (!cfg.fastModel || cfg.fastModel === cfg.model) return cfg;
+  return { ...cfg, model: cfg.fastModel, tier: "fast" };
 }
 
 const AI_UNAVAILABLE = {
@@ -45,7 +73,7 @@ export function getPlatformAiKey() {
   return key || null;
 }
 
-export function resolveAiConfig() {
+export async function resolveAiConfig() {
   const apiKey = getPlatformAiKey();
   if (!apiKey) {
     console.error(
@@ -53,10 +81,12 @@ export function resolveAiConfig() {
     );
     return { provider: null, reason: "PLATFORM_KEY_MISSING" };
   }
+  const { main, fast } = await getAiModels();
   return {
     provider: AI_PROVIDER,
     apiKey,
-    model: DEFAULT_MODEL,
+    model: main,
+    fastModel: fast,
     source: "platform",
   };
 }
@@ -70,7 +100,7 @@ export function hasAi() {
 }
 
 export function aiUnavailableMessage() {
-  return describeAiUnavailable(resolveAiConfig().reason);
+  return describeAiUnavailable("PLATFORM_KEY_MISSING");
 }
 
 export function recordAiUsage(companyId, cfg, usage, source = null) {

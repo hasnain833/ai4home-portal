@@ -13,6 +13,19 @@ export class PlanLimitError extends Error {
   }
 }
 
+export const COUNT_LIMITS = ["teamSeats", "kbDocuments", "nurturedLeads"];
+const MAX_LIMIT = 1_000_000;
+
+/** Valid Super Admin overrides only: a whole number, or null for unlimited. */
+export function cleanLimitOverrides(input) {
+  return Object.fromEntries(COUNT_LIMITS
+    .filter((key) => input && Object.hasOwn(input, key) && (input[key] === null || (Number.isInteger(input[key]) && input[key] >= 0 && input[key] <= MAX_LIMIT)))
+    .map((key) => [key, input[key]]));
+}
+
+/** The plan's limits with this company's own limits on top. */
+export const companyLimits = (company) => ({ ...getPlan(company.plan).limits, ...cleanLimitOverrides(company.limits) });
+
 export const planLimitResponse = (error) => ({
   message: error.message, code: error.code, limit: error.limit, maximum: error.maximum,
 });
@@ -25,7 +38,7 @@ export function withCompanyPlan(companyId, action) {
     await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${companyId} FOR UPDATE`;
     const company = await tx.company.findUnique({ where: { id: companyId } });
     if (!company) throw new Error("Company not found.");
-    return action(tx, getPlan(company.plan), company);
+    return action(tx, { ...getPlan(company.plan), limits: companyLimits(company) }, company);
   });
 }
 
@@ -33,21 +46,26 @@ export async function assertPlanCapacity(tx, companyId, plan, limit) {
   const maximum = plan.limits[limit];
   if (maximum === undefined) throw new Error(`Unknown plan limit: ${limit}`);
   if (maximum === null) return;
-  let used;
+  const used = await countUsed(tx, companyId, limit);
+  if (used >= maximum) throw new PlanLimitError(limit, maximum);
+}
+
+/** How much of a limit a company uses now. */
+export async function countUsed(tx, companyId, limit) {
   if (limit === "teamSeats") {
-    used = await tx.user.count({ where: { companyId, role: { in: ["ADMIN", "STAFF"] } } });
+    return tx.user.count({ where: { companyId, role: { in: ["ADMIN", "STAFF"] } } });
   } else if (limit === "kbDocuments") {
     const [warranty, sales] = await Promise.all([
       tx.warrantyKB.count({ where: { companyId, scope: "COMPANY", isActive: true } }),
       tx.salesKB.count({ where: { companyId, scope: "COMPANY", isDeleted: false } }),
     ]);
-    used = warranty + sales;
+    return warranty + sales;
   } else if (limit === "nurturedLeads") {
-    used = await tx.campaignEnrollment.count({
+    return tx.campaignEnrollment.count({
       where: { campaign: { companyId, kind: "AUTO_180" }, status: { in: ["ACTIVE", "PAUSED"] } },
     });
-  } else throw new Error(`Unsupported count limit: ${limit}`);
-  if (used >= maximum) throw new PlanLimitError(limit, maximum);
+  }
+  throw new Error(`Unsupported count limit: ${limit}`);
 }
 
 export function createWithPlanLimit(companyId, limit, create) {

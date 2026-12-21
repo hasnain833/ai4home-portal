@@ -16,6 +16,8 @@ type Limits = { teamSeats: number | null; kbDocuments: number | null; nurturedLe
 type PlanInfo = {
   plan: string;
   name: string;
+  /** This company's limits: the plan's, with any set by AI4Home on top. */
+  limits: Limits;
   usage: { teamSeats: number; kbDocuments: number; nurturedLeads: number };
   plans: { id: string; name: string; limits: Limits; initialCreditsMicros: number }[];
 };
@@ -53,10 +55,13 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
   useEffect(() => {
     let active = true;
     const fail = (e: unknown) => { if (active) setError(errorMessage(e)); };
-    if (new URLSearchParams(window.location.search).get("checkout") === "success") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the Stripe return
-      setNotice("Payment received. Your plan and credits update within a minute.");
-    }
+    const params = new URLSearchParams(window.location.search);
+    const done = params.get("checkout") === "success" ? "Payment received. Your plan and credits update within a minute."
+      : params.get("billing") === "changed" ? "Plan changed. This page updates within a minute; refresh to see it."
+      : params.get("billing") === "cancelled" ? "Plan cancelled. It keeps working until the end of the paid period."
+      : "";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the Stripe return
+    if (done) setNotice(done);
     api.get<PlanInfo>("/api/company/plan").then((v) => active && setPlan(v)).catch(fail);
     api.get<Subscription>("/api/billing").then((v) => active && setSub(v)).catch(fail);
     const refresh = () => api.get<CreditSummary>("/api/credits").then((v) => active && setWallet(v)).catch(fail);
@@ -77,6 +82,9 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
 
   const current = plan?.plans.find((p) => p.id === plan.plan);
   const canBuy = !!sub?.canManage && !!sub.configured;
+  // A failed payment is settled, and a cancelled plan kept, in Manage billing first.
+  const canSwitch = canBuy && !!sub?.live && sub.status !== "past_due" && !sub.cancelAtPeriodEnd;
+  const rank = (id: string) => sub?.prices.findIndex((p) => p.id === id) ?? -1;
   const trialEnds = user?.access?.inTrial && user.access.trialEndsAt;
   const byChannel = Object.entries(
     (wallet?.usage ?? []).reduce<Record<string, number>>((acc, row) => ({ ...acc, [row.channel]: (acc[row.channel] ?? 0) + row.micros }), {}),
@@ -128,9 +136,16 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                   </p>
                   {sub.status === "past_due" && <p className="text-sm text-destructive">Update your card in Manage billing.</p>}
                   {canBuy && sub.hasCustomer && (
-                    <Button variant="outline" size="sm" className="mt-auto w-fit" disabled={!!busy} onClick={() => go("portal", "/api/billing/portal", {})}>
-                      {busy === "portal" && <Loader2 className="h-4 w-4 animate-spin" />} Manage billing
-                    </Button>
+                    <div className="mt-auto flex flex-wrap gap-2">
+                      <Button variant="outline" size="sm" disabled={!!busy} onClick={() => go("portal", "/api/billing/portal", {})}>
+                        {busy === "portal" && <Loader2 className="h-4 w-4 animate-spin" />} Manage billing
+                      </Button>
+                      {sub.live && !sub.cancelAtPeriodEnd && (
+                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={!!busy} onClick={() => go("cancel", "/api/billing/portal", { action: "cancel" })}>
+                          {busy === "cancel" && <Loader2 className="h-4 w-4 animate-spin" />} Cancel plan
+                        </Button>
+                      )}
+                    </div>
                   )}
                 </>
               )}
@@ -164,7 +179,7 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
             <CardContent className="space-y-3 p-5">
               <div className="text-sm text-muted-foreground">Plan limits</div>
               {!plan || !current ? <Skeleton className="h-20 w-full" /> : LIMIT_ROWS.map(([key, label]) => {
-                const limit = current.limits[key];
+                const limit = plan.limits[key];
                 const used = plan.usage[key];
                 const pct = limit === null ? 0 : limit === 0 ? 100 : Math.min(100, (used / limit) * 100);
                 return (
@@ -185,7 +200,13 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
               <h2 className="text-lg font-semibold">Plans</h2>
               {sub && !sub.configured && <p className="text-sm text-muted-foreground">Online payment isn&apos;t set up yet. Contact AI for Homebuilders to change your plan.</p>}
               {sub?.configured && !sub.canManage && <p className="text-sm text-muted-foreground">A company admin can change the plan.</p>}
-              {sub?.live && <p className="text-sm text-muted-foreground">Change or cancel your plan in Manage billing.</p>}
+              {sub?.live && canBuy && (
+                <p className="text-sm text-muted-foreground">
+                  {sub.cancelAtPeriodEnd ? "Your plan is cancelled. To keep it, open Manage billing."
+                    : sub.status === "past_due" ? "Update your card in Manage billing before changing plans."
+                    : "A change starts at once. Stripe shows the exact price before you confirm."}
+                </p>
+              )}
             </div>
             <div role="group" aria-label="Billing period" className="inline-flex rounded-lg border bg-muted p-1">
               {(["month", "year"] as const).map((value) => (
@@ -228,10 +249,16 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                       )}
                       <div className="mt-auto pt-2">
                         {!price.selfServe ? <p className="text-sm text-muted-foreground">Call us to set up Enterprise.</p>
-                          : isCurrent && sub.live ? <Button className="w-full" variant="outline" disabled>Your plan</Button>
+                          : isCurrent && sub.live && (!canSwitch || period === sub.interval) ? <Button className="w-full" variant="outline" disabled>Your plan</Button>
                           : canBuy && !sub.live ? (
                             <Button className="w-full" disabled={!!busy} onClick={() => go(price.id, "/api/billing/checkout", { plan: price.id, interval: period })}>
                               {busy === price.id && <Loader2 className="h-4 w-4 animate-spin" />} Choose {price.name}
+                            </Button>
+                          ) : canSwitch ? (
+                            <Button className="w-full" variant={rank(price.id) > rank(plan.plan) ? "default" : "outline"} disabled={!!busy}
+                              onClick={() => go(price.id, "/api/billing/portal", { plan: price.id, interval: period })}>
+                              {busy === price.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                              {isCurrent ? `Switch to ${period === "year" ? "yearly" : "monthly"}` : `${rank(price.id) > rank(plan.plan) ? "Upgrade" : "Downgrade"} to ${price.name}`}
                             </Button>
                           ) : null}
                       </div>

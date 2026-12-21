@@ -256,7 +256,7 @@ export const getMessagingSpend = async (req, res) => {
     prisma.messageUsage.groupBy({
       by: ["companyId", "channel"],
       where: { createdAt: { gte: monthStart } },
-      _sum: { units: true, costMicros: true },
+      _sum: { units: true, costMicros: true, chargedMicros: true },
     }),
     prisma.messageUsage.groupBy({
       by: ["channel", "outcome"],
@@ -305,11 +305,13 @@ export const getMessagingSpend = async (req, res) => {
         companyId: row.companyId,
         name: nameOf.get(row.companyId) || "Unattributed",
         costMicros: 0,
+        chargedMicros: 0,
         channels: {},
       });
     }
     const t = tenants.get(id);
     t.costMicros += row._sum.costMicros || 0;
+    t.chargedMicros += row._sum.chargedMicros || 0;
     t.channels[row.channel] = {
       units: row._sum.units || 0,
       costMicros: row._sum.costMicros || 0,
@@ -338,6 +340,7 @@ export const getMessagingSpend = async (req, res) => {
     monthToDate: {
       tenants: [...tenants.values()].sort((a, b) => b.costMicros - a.costMicros),
       totalCostMicros: [...tenants.values()].reduce((sum, t) => sum + t.costMicros, 0),
+      totalChargedMicros: [...tenants.values()].reduce((sum, t) => sum + t.chargedMicros, 0),
     },
     byChannel: byChannel.map((r) => ({
       channel: r.channel,

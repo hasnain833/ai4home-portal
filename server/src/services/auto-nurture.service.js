@@ -31,7 +31,7 @@ export async function enrollAutomaticLead(campaign, lead, { olderLeads = false }
       const enrollment = await tx.campaignEnrollment.upsert({
         where: { leadId_campaignId: { leadId: lead.id, campaignId: campaign.id } },
         create: { leadId: lead.id, campaignId: campaign.id, status: "ACTIVE", currentStepPosition: start },
-        update: { status: "ACTIVE", currentStepPosition: start, exitedReason: null },
+        update: { status: "ACTIVE", currentStepPosition: start, exitedReason: null, nextRunAt: null },
       });
       return { enrollment };
     });

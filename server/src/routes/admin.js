@@ -9,6 +9,7 @@ import {
 } from "../controllers/admin.controller.js";
 import {
   getCompanies,
+  getCompanyRecord,
   getCompaniesOverview,
   getUsers,
   updateCompanyWorkspaces,
@@ -22,6 +23,7 @@ import {
   updateCompanyPlan,
   updateCompanySetupFee,
 } from "../admin/superadmin.controller.js";
+import * as companyBilling from "../admin/company-billing.controller.js";
 import {
   getDefaultNewsSources,
   updateDefaultNewsSources,
@@ -90,6 +92,7 @@ router.get("/messaging/spend", requireAuth, requireAdmin("costs"), getMessagingS
 router.patch("/messaging/pricing", requireAuth, requireAdmin("costs"), setMessagingPricing);
 
 router.get("/companies", requireAuth, requireAdmin("companies.view", "support"), getCompanies);
+router.get("/companies/:companyId", requireAuth, requireAdmin("companies.view"), getCompanyRecord);
 router.get("/companies-overview", requireAuth, requireAdmin("companies.view", "support"), getCompaniesOverview);
 router.get("/users", requireAuth, requireAdmin("companies.view"), getUsers);
 router.patch(
@@ -105,7 +108,16 @@ router.patch("/companies/:companyId/plan", requireAuth, requireAdmin("companies.
 router.patch("/companies/:companyId/setup-fee", requireAuth, requireAdmin("companies.manage"), updateCompanySetupFee);
 router.patch("/companies/:companyId/onboarding", requireAuth, requireAdmin("companies.manage"), updateCompanyOnboarding);
 router.patch("/companies/:companyId/suspension", requireAuth, requireAdmin("companies.manage"), setCompanySuspension);
-router.patch("/companies/:companyId/sms", requireAuth, requireAdmin("companies.manage"), updateCompanySms);router.get("/news-defaults", requireAuth, requireAdmin("integrations"), getDefaultNewsSources);
+router.patch("/companies/:companyId/sms", requireAuth, requireAdmin("companies.manage"), updateCompanySms);
+router.get("/companies/:companyId/billing", requireAuth, requireAdmin("companies.view", "companies.manage"), companyBilling.getCompanyBilling);
+router.post("/companies/:companyId/credits", requireAuth, requireAdmin("companies.manage"), companyBilling.adjustCompanyCredits);
+router.post("/companies/:companyId/trial", requireAuth, requireAdmin("companies.manage"), companyBilling.extendCompanyTrial);
+router.put("/companies/:companyId/limits", requireAuth, requireAdmin("companies.manage"), companyBilling.updateCompanyLimits);
+// No area listed: Super Admin only.
+router.get("/history", requireAuth, requireAdmin(), companyBilling.getAdminHistory);
+router.get("/ai-models", requireAuth, requireAdmin(), companyBilling.getModels);
+router.put("/ai-models", requireAuth, requireAdmin(), companyBilling.updateModels);
+router.get("/news-defaults", requireAuth, requireAdmin("integrations"), getDefaultNewsSources);
 router.put("/news-defaults", requireAuth, requireAdmin("integrations"), updateDefaultNewsSources);
 router.get("/news", requireAuth, requireAdmin("integrations"), adminNews.listNews);
 router.post("/news", requireAuth, requireAdmin("integrations"), adminNews.createNews);

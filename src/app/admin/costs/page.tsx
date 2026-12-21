@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { AiModels } from "@/components/admin/AiModels";
 
 interface ChannelUsage {
   units: number;
@@ -38,6 +40,7 @@ interface TenantSpend {
   companyId: string | null;
   name: string;
   costMicros: number;
+  chargedMicros: number;
   channels: Record<string, ChannelUsage>;
 }
 
@@ -93,7 +96,7 @@ const PRICING_FIELDS: { key: string; label: string; help: string }[] = [
 ];
 
 interface SpendData {
-  monthToDate: { tenants: TenantSpend[]; totalCostMicros: number };
+  monthToDate: { tenants: TenantSpend[]; totalCostMicros: number; totalChargedMicros: number };
   byChannel: ChannelRow[];
   monthly: { month: string; costMicros: number }[];
   pricing: Pricing;
@@ -124,6 +127,7 @@ const UNIT_LABEL: Record<string, string> = {
 };
 
 export default function AdminCostsPage() {
+  const { user } = useAuth();
   const [data, setData] = useState<SpendData | null>(null);
   const [loading, setLoading] = useState(true);
   const [rates, setRates] = useState<Pricing | null>(null);
@@ -355,15 +359,19 @@ export default function AdminCostsPage() {
         </CardContent>
       </Card>
 
+      {user?.isSuperAdmin && <AiModels />}
+
       {/* Per-tenant spend */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
             Spend this month
             <span className="ml-2 text-muted-foreground font-normal">
-              {money(data.monthToDate.totalCostMicros)} total
+              {money(data.monthToDate.totalCostMicros)} cost, {money(data.monthToDate.totalChargedMicros)} credits used,{" "}
+              {money(data.monthToDate.totalChargedMicros - data.monthToDate.totalCostMicros)} profit
             </span>
           </CardTitle>
+          <p className="text-sm text-muted-foreground">Profit is the credits builders used less what the usage cost us. Plan fees are not included. Platform usage has no charge.</p>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           {data.monthToDate.tenants.length === 0 ? (
@@ -378,7 +386,9 @@ export default function AdminCostsPage() {
                   <TableHead>Email</TableHead>
                   <TableHead>SMS</TableHead>
                   <TableHead>AI</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">Cost</TableHead>
+                  <TableHead className="text-right">Credits used</TableHead>
+                  <TableHead className="text-right">Profit</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -394,6 +404,10 @@ export default function AdminCostsPage() {
                     ))}
                     <TableCell className="text-right font-semibold">
                       {money(t.costMicros)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{money(t.chargedMicros)}</TableCell>
+                    <TableCell className={`text-right font-semibold tabular-nums ${t.chargedMicros < t.costMicros ? "text-rose-600" : "text-emerald-600"}`}>
+                      {money(t.chargedMicros - t.costMicros)}
                     </TableCell>
                   </TableRow>
                 ))}

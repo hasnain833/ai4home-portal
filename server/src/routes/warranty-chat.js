@@ -12,6 +12,33 @@ import {
 } from "../services/warranty-photos.service.js";
 import { processWarrantyTurn } from "../lib/warranty-orchestrator.js";
 
+// One turn at a time per conversation: a turn reads the whole chat and writes it back, so two at once
+// would lose a message. The lease sits in issueState because API calls may run on different servers.
+const TURN_LEASE_MS = 3 * 60 * 1000; // a turn normally takes seconds; one that crashed frees itself after this
+const TURN_WAIT_MS = 60 * 1000;
+const TURN_POLL_MS = 500;
+
+/** Waits for its turn. Returns the lease to release, or null when the turn before is still running. */
+export async function claimTurn(conversationId, waitMs = TURN_WAIT_MS) {
+  const giveUpAt = Date.now() + waitMs;
+  for (;;) {
+    const lease = new Date(Date.now() + TURN_LEASE_MS).toISOString();
+    const claimed = await prisma.$executeRaw`
+      UPDATE "WarrantyConversation"
+      SET "issueState" = (CASE WHEN jsonb_typeof("issueState") = 'object' THEN "issueState" ELSE '{}'::jsonb END)
+        || jsonb_build_object('turnLease', ${lease}::text)
+      WHERE id = ${conversationId}
+        AND COALESCE("issueState"->>'turnLease', '') < ${new Date().toISOString()}`;
+    if (claimed) return lease;
+    if (Date.now() >= giveUpAt) return null;
+    await new Promise((resolve) => setTimeout(resolve, TURN_POLL_MS));
+  }
+}
+
+export const releaseTurn = (conversationId, lease) => prisma.$executeRaw`
+  UPDATE "WarrantyConversation" SET "issueState" = "issueState" - 'turnLease'
+  WHERE id = ${conversationId} AND "issueState"->>'turnLease' = ${lease}`;
+
 const IDLE_MINUTES = Number(process.env.WARRANTY_SESSION_IDLE_MINUTES || 30);
 
 function isStale(convo) {
@@ -119,7 +146,17 @@ async function postMessage(req, res) {
     if (!canSpend(company)) return res.json({ conversationId: convo.id, reply: "Thanks for your message. We'll get back to you.", phase: convo.phase, options: [] });
     // A homeowner signed in to the portal can open their Home Manual, so the agent may link to it.
     const portalHomeowner = Boolean(actor.viaSession && homeownerId && homeownerId === req.user?.id);
-    const result = await processWarrantyTurn({ company, convo, newMsg: message, photoStepDone, portalHomeowner });
+    const lease = await claimTurn(convo.id);
+    if (!lease) return res.status(409).json({ error: "I'm still working on your last message. Please send this again in a moment." });
+    let result;
+    try {
+      // The turn before may have just finished: carry on from what it saved.
+      convo = await prisma.warrantyConversation.findUnique({ where: { id: convo.id } });
+      result = await processWarrantyTurn({ company, convo, newMsg: message, photoStepDone, portalHomeowner });
+    } finally {
+      // Before the response: a serverless function can be frozen once it has replied.
+      await releaseTurn(convo.id, lease).catch((err) => console.error("[Warranty chat] Could not release the turn:", err.message));
+    }
 
     return res.json({
       conversationId: convo.id,

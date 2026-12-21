@@ -1,8 +1,10 @@
 import prisma from "../lib/prisma.js";
-import { getLeadTimezone } from "../lib/timezone.js";
+import { getLeadTimezone, resolveLeadTimezone, sendHoursFor } from "../lib/timezone.js";
 import { toE164 } from "./sms.service.js";
 import { setB2BSmsOptOut } from "../lib/b2b.js";
 import { Templates } from "./templates.js";
+
+const QUARTER_HOUR_MS = 15 * 60 * 1000;
 
 const COMPLAINT_RATE_WINDOW_HOURS = 24;
 const COMPLAINT_RATE_THRESHOLD = 0.001;
@@ -10,14 +12,14 @@ const COMPLAINT_RATE_MIN_VOLUME = 100;
 
 export class ComplianceService {
 
-  static checkSendingHours(timeZone, startHour = 8, endHour = 21) {
+  static checkSendingHours(timeZone, startHour = 8, endHour = 21, at = new Date()) {
     try {
       const formatter = new Intl.DateTimeFormat("en-US", {
         timeZone,
         hour: "numeric",
         hour12: false,
       });
-      const hour = parseInt(formatter.format(new Date()), 10) % 24;
+      const hour = parseInt(formatter.format(at), 10) % 24;
       const start = Math.min(24, Math.max(0, startHour));
       const end = Math.min(24, Math.max(0, endHour));
       return start <= end ? hour >= start && hour < end : hour >= start || hour < end;
@@ -30,7 +32,45 @@ export class ComplianceService {
     }
   }
 
-  static async validateOutboundMessage(leadId, channel) {
+  /**
+   * The hours a text to this lead must fall in (every window must hold). A marketing text always keeps
+   * to 8am-9pm on the lead's own clock (TCPA), narrower when their location is unknown; the
+   * company's own quiet hours can only narrow that. Replies and appointment messages follow
+   * only the company's setting.
+   */
+  static smsWindows(lead, marketing) {
+    const { company } = lead;
+    const windows = [];
+    if (marketing) {
+      const { timezone, known } = resolveLeadTimezone(lead.state, lead.phone);
+      const hours = sendHoursFor(known);
+      windows.push({ tz: timezone, start: parseInt(hours.start, 10), end: parseInt(hours.end, 10) });
+    }
+    if (company.smsQuietHoursEnabled !== false) {
+      windows.push({
+        tz: company.quietHoursTimezone || getLeadTimezone(lead.state, lead.phone),
+        start: company.quietHoursStart ?? 8,
+        end: company.quietHoursEnd ?? 21,
+      });
+    }
+    return windows;
+  }
+
+  /** The first quarter hour, from `from` on, that is inside every window. Null when there is none in two days. */
+  static nextSendTime(windows, from = new Date()) {
+    const first = Math.ceil(from.getTime() / QUARTER_HOUR_MS) * QUARTER_HOUR_MS;
+    for (let i = 0; i < 2 * 24 * 4; i++) {
+      const at = new Date(first + i * QUARTER_HOUR_MS);
+      if (windows.every((w) => this.checkSendingHours(w.tz, w.start, w.end, at))) return at;
+    }
+    return null;
+  }
+
+  /**
+   * May this message go out now? Pass `marketing: true` for nurture, announcement and automation texts.
+   * A text stopped by quiet hours also returns `resumeAt` (ISO), the next time it may go out.
+   */
+  static async validateOutboundMessage(leadId, channel, { marketing = false } = {}) {
     const lead = await prisma.lead.findUnique({
       where: { id: leadId },
       include: { company: true },
@@ -101,16 +141,19 @@ export class ComplianceService {
       }
     }
 
-    if (channel === "SMS" && company.smsQuietHoursEnabled !== false) {
-      const start = company.quietHoursStart ?? 8;
-      const end = company.quietHoursEnd ?? 21;
-      const tz = company.quietHoursTimezone || getLeadTimezone(lead.state, lead.phone);
-      const isWithinHours = this.checkSendingHours(tz, start, end);
-      if (!isWithinHours) {
+    if (channel === "SMS") {
+      const windows = this.smsWindows(lead, marketing);
+      const closed = windows.find((w) => !this.checkSendingHours(w.tz, w.start, w.end));
+      if (closed) {
+        const resumeAt = this.nextSendTime(windows);
+        if (!resumeAt) {
+          return { allowed: false, reason: "The company's SMS hours never overlap the hours this contact may be texted" };
+        }
         const fmt = (h) => `${String(h % 24).padStart(2, "0")}:00`;
         return {
           allowed: false,
-          reason: `Quiet Hours active in timezone (${tz}). Sending allowed between ${fmt(start)} and ${fmt(end)}.`,
+          reason: `Quiet Hours active in timezone (${closed.tz}). Sending allowed between ${fmt(closed.start)} and ${fmt(closed.end)}.`,
+          resumeAt: resumeAt.toISOString(),
         };
       }
     }
@@ -343,6 +386,18 @@ export class ComplianceService {
     return leads;
   }
 
+  /** "Don't contact me again", in the lead's own words: stops both email and texts from this company. */
+  static async optOutEverywhere(lead, sourceLabel) {
+    let stopped = 0;
+    for (const [channel, contact] of [["SMS", lead.phone], ["EMAIL", lead.email]]) {
+      const normalizedValue = this.normalizeContact(channel, contact);
+      if (!normalizedValue) continue;
+      await this.suppressAndOptOut({ companyId: lead.companyId, channel, normalizedValue, reason: "UNSUBSCRIBE", sourceLabel });
+      stopped += 1;
+    }
+    return stopped;
+  }
+
   static async handleMessageEvent({
     companyId,
     channel,
@@ -431,8 +486,14 @@ export class ComplianceService {
     const windowHours = COMPLAINT_RATE_WINDOW_HOURS;
     const threshold = COMPLAINT_RATE_THRESHOLD;
     const minVolume = COMPLAINT_RATE_MIN_VOLUME;
-    const sentCount = 0;
-    const complaintCount = 0;
+    const since = new Date(Date.now() - windowHours * 3600 * 1000);
+    const [sentCount, suppressed] = await Promise.all([
+      // Only messages to leads: mail to the builder's own staff would hide the real rate.
+      prisma.messageUsage.count({ where: { companyId, channel, outcome: "sent", leadId: { not: null }, createdAt: { gte: since } } }),
+      prisma.suppressionList.count({ where: { companyId, reason: "COMPLAINT", createdAt: { gte: since } } }),
+    ]);
+    // Called after a complaint, so there is at least one, even from an address suppressed earlier.
+    const complaintCount = Math.max(1, suppressed);
 
     const rate = sentCount > 0 ? complaintCount / sentCount : 0;
 

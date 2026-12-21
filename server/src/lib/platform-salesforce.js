@@ -1,7 +1,7 @@
 // AI4Home's own Salesforce org, connected by the Super Admin. Builders' orgs live in SalesforceConnection.
 import prisma from "./prisma.js";
 import { encrypt, decryptSafe } from "./crypto.js";
-import { SalesforceClient } from "../services/salesforce-service.js";
+import { SalesforceClient, withRenewalLock } from "../services/salesforce-service.js";
 
 const CONNECTION_KEY = "platform.salesforce";
 const SETTINGS_KEY = "platform.salesforce.settings";
@@ -11,11 +11,11 @@ export const PLATFORM_SYNC_LOG_ID = "platform";
 // Salesforce doesn't say when an access token expires; the org default session is 2 hours.
 const TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 
-const read = async (key) => (await prisma.platformSetting.findUnique({ where: { key } }))?.value || null;
-const write = (key, value) =>
+const read = async (key, db = prisma) => (await db.platformSetting.findUnique({ where: { key } }))?.value || null;
+const write = (key, value, db = prisma) =>
   value === null
-    ? prisma.platformSetting.deleteMany({ where: { key } })
-    : prisma.platformSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
+    ? db.platformSetting.deleteMany({ where: { key } })
+    : db.platformSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
 
 export const appCredentials = () => ({ clientId: process.env.SALESFORCE_CLIENT_ID, clientSecret: process.env.SALESFORCE_CLIENT_SECRET });
 
@@ -50,30 +50,39 @@ export class PlatformSalesforceError extends Error {}
 
 /** A ready client for AI4Home's org, refreshing the token when it's due. Throws when it needs reconnecting. */
 export async function platformSalesforceClient() {
-  const conn = await platformSalesforceConnection();
+  let conn = await platformSalesforceConnection();
   if (!conn) throw new PlatformSalesforceError("Salesforce isn't connected.");
-  let accessToken = decryptSafe(conn.accessToken);
   if (Date.now() > new Date(conn.tokenExpiresAt).getTime() - 5 * 60 * 1000) {
-    const { clientId, clientSecret } = appCredentials();
+    const stale = conn.accessToken;
     try {
-      const refreshed = await SalesforceClient.refreshAccessToken({
-        refreshToken: decryptSafe(conn.refreshToken),
-        clientId,
-        clientSecret,
-        environment: conn.environment,
+      conn = await withRenewalLock("platform", async (tx) => {
+        const latest = await read(CONNECTION_KEY, tx);
+        if (!latest) throw new Error("Salesforce was disconnected");
+        if (latest.accessToken !== stale) return latest; // another request renewed it while this one waited
+        const refreshed = await SalesforceClient.refreshAccessToken({
+          ...appCredentials(),
+          refreshToken: decryptSafe(latest.refreshToken),
+          environment: latest.environment,
+        });
+        const renewed = {
+          ...latest,
+          accessToken: encrypt(refreshed.access_token),
+          refreshToken: refreshed.refresh_token ? encrypt(refreshed.refresh_token) : latest.refreshToken,
+          instanceUrl: refreshed.instance_url || latest.instanceUrl,
+          tokenExpiresAt: new Date(Date.now() + TOKEN_TTL_MS).toISOString(),
+          error: null,
+        };
+        await write(CONNECTION_KEY, renewed, tx);
+        return renewed;
       });
-      accessToken = refreshed.access_token;
-      conn.accessToken = encrypt(accessToken);
-      conn.instanceUrl = refreshed.instance_url || conn.instanceUrl;
-      conn.tokenExpiresAt = new Date(Date.now() + TOKEN_TTL_MS).toISOString();
-      conn.error = null;
-      await write(CONNECTION_KEY, conn);
     } catch (error) {
-      conn.error = "Salesforce refused to renew access. Disconnect and connect again.";
-      await write(CONNECTION_KEY, conn);
+      const message = "Salesforce refused to renew access. Disconnect and connect again.";
+      const latest = await platformSalesforceConnection();
+      // Never put old tokens back over a newer connection.
+      if (latest?.accessToken === stale) await write(CONNECTION_KEY, { ...latest, error: message });
       console.error("[Platform Salesforce] Token refresh failed:", error.message);
-      throw new PlatformSalesforceError(conn.error);
+      throw new PlatformSalesforceError(message);
     }
   }
-  return new SalesforceClient(conn.instanceUrl, accessToken);
+  return new SalesforceClient(conn.instanceUrl, decryptSafe(conn.accessToken));
 }

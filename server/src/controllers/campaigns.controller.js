@@ -564,6 +564,7 @@ export const enrollCampaign = async (req, res) => {
             status: "ACTIVE",
             currentStepPosition: 1,
             exitedReason: null,
+            nextRunAt: null,
           },
         });
 

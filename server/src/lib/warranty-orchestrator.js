@@ -322,6 +322,19 @@ export function reviewOutcome(check, { escalationAllowed = true } = {}) {
   };
 }
 
+const TROUBLE_CONNECTING = "I'm having trouble connecting to my system. Please try again in a moment.";
+
+/**
+ * The reply when the safety review could not run: the model's own words are never sent unreviewed.
+ * Text the server wrote (a ticket number, the property found) stays. `held` = nothing else was left.
+ */
+export function withoutUnreviewedText(replyText, modelText) {
+  const draft = String(modelText || "").trim();
+  if (!draft || !replyText.includes(draft)) return { text: replyText, held: false };
+  const rest = replyText.replace(draft, () => "").trim();
+  return rest ? { text: rest, held: false } : { text: TROUBLE_CONNECTING, held: true };
+}
+
 const CLAIMED_ACTION_RE =
   /\b(?:i(?:'ve|\s+have)|we(?:'ve|\s+have)|(?:has|have)\s+been|is\s+now)\s+(?:now\s+|already\s+|also\s+)?(?:logged|filed|recorded|submitted|created|opened|escalated|flagged|dispatched|scheduled|booked|notified|forwarded|passed)\b/i;
 const PROMISED_CONTACT_RE =
@@ -1008,7 +1021,7 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
       issueState.safetyAdvised = true;
       issueState.hazardKey = hazard.key;
     }
-    return finish(`${safety}I'm having trouble connecting to my system. Please try again in a moment.`, currentPhase);
+    return finish(`${safety}${TROUBLE_CONNECTING}`, currentPhase);
   }
 
   let replyText = input.message || "";
@@ -1242,8 +1255,15 @@ export async function processWarrantyTurn({ company, convo, newMsg, sandboxMode 
     escalationAllowed: !issueState.emergencyFlagged && convo.status !== "ESCALATED",
   });
   if (!review.reviewed) {
-    // Fail open: the deterministic guards below still run. Not a guarantee.
-    console.warn("[Warranty Agent] Compliance review unavailable; sending the draft with deterministic checks only.");
+    // The deterministic guards below still run, so a hazard keeps its safety line.
+    console.warn("[Warranty Agent] Compliance review unavailable; not sending the model's draft.");
+    const safe = withoutUnreviewedText(replyText, input.message);
+    replyText = safe.text;
+    if (safe.held) {
+      // They never saw the draft, so the conversation stays where it was.
+      nextPhase = currentPhase;
+      turnOptions = [];
+    }
   }
 
   if (review.needsCorrection) {

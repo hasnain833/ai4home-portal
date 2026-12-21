@@ -103,6 +103,7 @@ export class SalesforceClient {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString(),
+      signal: AbortSignal.timeout(15_000), // renewals hold a database lock
     });
 
     if (!res.ok) {
@@ -252,6 +253,16 @@ export class SalesforceClient {
 }
 
 
+/**
+ * One token renewal at a time per connection. Salesforce replaces the refresh token on every renewal
+ * and the old one stops working, so `fn` must re-read the saved tokens and save the new ones through `tx`.
+ */
+export const withRenewalLock = (key, fn) =>
+  prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`salesforce-renew:${key}`}))`;
+    return fn(tx);
+  }, { maxWait: 10_000, timeout: 40_000 });
+
 export async function getAuthenticatedClient(companyId) {
   const connection = await prisma.salesforceConnection.findUnique({
     where: { companyId },
@@ -260,29 +271,37 @@ export async function getAuthenticatedClient(companyId) {
   if (!connection || !connection.isActive) return null;
 
   let accessToken = decrypt(connection.accessToken);
-  const refreshToken = decrypt(connection.refreshToken);
-  const clientSecret = decrypt(connection.clientSecret);
+  let storedToken = connection.accessToken;
   const tokenExpiry = new Date(connection.tokenExpiresAt);
   const now = new Date();
   const bufferMs = 5 * 60 * 1000;
 
-  const refresh = async () => {
+  const refresh = () => withRenewalLock(companyId, async (tx) => {
+    const latest = await tx.salesforceConnection.findUnique({ where: { companyId } });
+    if (!latest?.isActive) throw new Error("Salesforce was disconnected");
+    // Another request renewed it while this one waited.
+    if (latest.accessToken !== storedToken) {
+      storedToken = latest.accessToken;
+      return decrypt(latest.accessToken);
+    }
     const refreshResult = await SalesforceClient.refreshAccessToken({
-      refreshToken,
-      clientId: connection.clientId,
-      clientSecret,
-      environment: connection.environment,
+      refreshToken: decrypt(latest.refreshToken),
+      clientId: latest.clientId,
+      clientSecret: decrypt(latest.clientSecret),
+      environment: latest.environment,
     });
-    await prisma.salesforceConnection.update({
+    storedToken = encrypt(refreshResult.access_token);
+    await tx.salesforceConnection.update({
       where: { companyId },
       data: {
-        accessToken: encrypt(refreshResult.access_token),
-        instanceUrl: refreshResult.instance_url || connection.instanceUrl,
+        accessToken: storedToken,
+        ...(refreshResult.refresh_token ? { refreshToken: encrypt(refreshResult.refresh_token) } : {}),
+        instanceUrl: refreshResult.instance_url || latest.instanceUrl,
         tokenExpiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
       },
     });
     return refreshResult.access_token;
-  };
+  });
 
   if (now.getTime() > tokenExpiry.getTime() - bufferMs) {
     try {

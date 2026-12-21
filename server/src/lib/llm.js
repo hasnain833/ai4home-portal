@@ -18,23 +18,73 @@ function anthropicHeaders(cfg) {
   };
 }
 
-async function callAnthropic({ cfg, companyId, system, user, messages, maxTokens, source }) {
-  const response = await fetch(ANTHROPIC_MESSAGES_URL, {
-    method: "POST",
-    headers: anthropicHeaders(cfg),
-    body: JSON.stringify({
-      model: cfg.model,
-      max_tokens: maxTokens,
-      system,
-      messages: messages || [{ role: "user", content: user }],
-    }),
-  });
-  if (!response.ok) {
-    console.error("[LLM] Anthropic error:", await response.text());
-    return null;
+// 30s for a chat reply, longer for long documents (about 33 tokens a second at worst).
+const attemptTimeoutMs = (maxTokens) => Math.max(30_000, maxTokens * 30);
+const RETRY_DELAYS_MS = [500, 1500];
+const MAX_RETRY_AFTER_MS = 5_000;
+// No new attempt after this long: someone is usually waiting for the reply.
+const RETRY_BUDGET_MS = 60_000;
+const isRetryable = (status) => status === 408 || status === 409 || status === 429 || status >= 500;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** One Messages API call, retried on timeouts, dropped connections, rate limits and overloads. Null when it fails. */
+async function requestWithRetry(cfg, payload, startedAt) {
+  for (let attempt = 0; ; attempt++) {
+    let problem;
+    let retryAfterMs = 0;
+    try {
+      const response = await fetch(ANTHROPIC_MESSAGES_URL, {
+        method: "POST",
+        headers: anthropicHeaders(cfg),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(attemptTimeoutMs(payload.max_tokens)),
+      });
+      if (response.ok) return await response.json();
+      problem = `HTTP ${response.status}: ${await response.text()}`;
+      if (!isRetryable(response.status)) {
+        console.error("[LLM] Anthropic error:", problem);
+        return null;
+      }
+      retryAfterMs = Math.min(MAX_RETRY_AFTER_MS, (Number(response.headers?.get("retry-after")) || 0) * 1000);
+    } catch (err) {
+      problem = err.message;
+    }
+    if (attempt >= RETRY_DELAYS_MS.length || Date.now() - startedAt >= RETRY_BUDGET_MS) {
+      console.error(`[LLM] Anthropic failed after ${attempt + 1} attempt(s):`, problem);
+      return null;
+    }
+    console.warn(`[LLM] Anthropic attempt ${attempt + 1} failed, retrying:`, problem);
+    await wait(Math.max(RETRY_DELAYS_MS[attempt], retryAfterMs));
   }
-  const data = await response.json();
+}
+
+/**
+ * The reply, or null. An answer cut off at the token limit is asked for once more with twice the
+ * room; one still cut off is dropped, so callers never act on half an answer.
+ */
+async function requestComplete({ cfg, companyId, payload, source }) {
+  const startedAt = Date.now();
+  let data = await requestWithRetry(cfg, payload, startedAt);
   await recordAiUsage(companyId, cfg, data?.usage, source);
+  if (data?.stop_reason !== "max_tokens") return data;
+
+  const label = payload.tools ? `tool call "${payload.tools[0].name}"` : "reply";
+  console.warn(`[LLM] Anthropic ${label} was cut off at ${payload.max_tokens} tokens; asking again with twice the room.`);
+  data = await requestWithRetry(cfg, { ...payload, max_tokens: payload.max_tokens * 2 }, startedAt);
+  await recordAiUsage(companyId, cfg, data?.usage, source);
+  if (data?.stop_reason !== "max_tokens") return data;
+  console.error(`[LLM] Anthropic ${label} was cut off again; not using it.`);
+  return null;
+}
+
+async function callAnthropic({ cfg, companyId, system, user, messages, maxTokens, source }) {
+  const data = await requestComplete({ cfg, companyId, source, payload: {
+    model: cfg.model,
+    max_tokens: maxTokens,
+    system,
+    messages: messages || [{ role: "user", content: user }],
+  } });
+  if (!data) return null;
   // The first text block, not simply the first block: a reply can open with a
   // non-text block, and reading [0] alone returned null for a good answer.
   const text = data?.content?.find((b) => b.type === "text" && b.text)?.text || null;
@@ -49,7 +99,7 @@ async function callAnthropic({ cfg, companyId, system, user, messages, maxTokens
 export async function chat({ companyId, system, user, messages, maxTokens = 700, source = null }) {
   // Same as "no provider": callers already handle null. Customer chats send their own holding reply.
   if (!(await hasCredits(companyId))) return null;
-  const cfg = resolveAiConfig();
+  const cfg = await resolveAiConfig();
   if (!cfg.provider) {
     console.warn(`[LLM] No AI provider available for company=${companyId} (${cfg.reason}).`);
     return null;
@@ -67,30 +117,15 @@ async function anthropicToolCall({ cfg, companyId, system, messages, tool, maxTo
   const outputConfig =
     effort && supportsEffort(cfg.model) ? { output_config: { effort } } : {};
 
-  const response = await fetch(ANTHROPIC_MESSAGES_URL, {
-    method: "POST",
-    headers: anthropicHeaders(cfg),
-    body: JSON.stringify({
-      model: cfg.model,
-      max_tokens: maxTokens,
-      system,
-      tools: [tool],
-      tool_choice: { type: "tool", name: tool.name },
-      messages,
-      ...outputConfig,
-    }),
-  });
-  if (!response.ok) {
-    console.error("[LLM] Anthropic tool error:", await response.text());
-    return null;
-  }
-  const data = await response.json();
-  await recordAiUsage(companyId, cfg, data?.usage, source);
-  if (data?.stop_reason === "max_tokens") {
-    console.warn(
-      `[LLM] Anthropic tool call "${tool.name}" hit max_tokens (${maxTokens}); arguments are truncated.`,
-    );
-  }
+  const data = await requestComplete({ cfg, companyId, source, payload: {
+    model: cfg.model,
+    max_tokens: maxTokens,
+    system,
+    tools: [tool],
+    tool_choice: { type: "tool", name: tool.name },
+    messages,
+    ...outputConfig,
+  } });
   const block = data?.content?.find((b) => b.type === "tool_use" && b.name === tool.name);
   return block?.input || null;
 }
@@ -106,7 +141,7 @@ export async function toolCall({
   source = null,
 }) {
   if (!(await hasCredits(companyId))) return null;
-  let cfg = resolveAiConfig();
+  let cfg = await resolveAiConfig();
   if (!cfg.provider) {
     console.warn(`[LLM] No AI provider available for company=${companyId} (${cfg.reason}).`);
     return null;
@@ -118,6 +153,17 @@ export async function toolCall({
     console.error("[LLM] Anthropic tool exception:", err.message);
     return null;
   }
+}
+
+/** One small forced tool call, the way the agents call it: does this model work with our key? */
+export async function modelWorks(model) {
+  const cfg = await resolveAiConfig();
+  if (!cfg.provider) return false;
+  return !!(await anthropicToolCall({
+    cfg: { ...cfg, model }, companyId: null, system: "You check a connection.", maxTokens: 700, source: "model-check",
+    messages: [{ role: "user", content: "Call the tool with ok set to true." }],
+    tool: { name: "respond", description: "Report the result.", input_schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] } },
+  }).catch(() => null));
 }
 
 /** Chat transcript -> Anthropic messages: merges back-to-back turns and starts on a user turn. */

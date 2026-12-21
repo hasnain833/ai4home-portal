@@ -3,7 +3,7 @@
 // stores its state, so out-of-order events settle on the latest state.
 import Stripe from "stripe";
 import prisma from "./prisma.js";
-import { planFromLookupKey } from "./plans.js";
+import { planFromLookupKey, priceLookupKey } from "./plans.js";
 
 // past_due keeps the plan so Stripe's card retries can recover before a lockout.
 export const LIVE_STATUSES = new Set(["active", "trialing", "past_due"]);
@@ -46,6 +46,17 @@ export function trialLockBlocks({ isSuperAdmin, role, method, url, company }, no
 /** Email, SMS and AI may spend: credits left and the account isn't read-only. */
 export const canSpend = (company) => Number(company?.creditBalanceMicros) > 0 && !accessState(company).locked;
 
+/** canSpend as a Prisma filter on Company, for jobs that pick work in bulk. Keep the two in step. */
+export const canSpendWhere = (now = new Date()) => ({
+  creditBalanceMicros: { gt: 0 },
+  OR: [
+    { plan: { not: "trial" } },
+    { trialEndsAt: null },
+    { trialEndsAt: { gt: now } },
+    { subscriptionStatus: { in: [...LIVE_STATUSES] } },
+  ],
+});
+
 export const ACCESS_SELECT = { plan: true, trialEndsAt: true, subscriptionStatus: true, creditBalanceMicros: true };
 
 let client = null;
@@ -80,7 +91,9 @@ export function subscriptionFields(subscription) {
     currentPeriodEnd: end ? new Date(end * 1000) : null,
     cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end),
   };
-  const paid = planFromLookupKey(item?.price?.lookup_key);
+  // A price that was replaced has lost its lookup key to the new one; its metadata still names the plan.
+  const { plan, interval } = item?.price?.metadata || {};
+  const paid = planFromLookupKey(item?.price?.lookup_key) || planFromLookupKey(priceLookupKey(plan, interval));
   if (paid) fields.billingInterval = paid.interval;
   // A mid-cycle plan switch changes features now; the new plan's monthly credits arrive with the
   // next paid invoice (the renewal grant), not at the moment of the switch.

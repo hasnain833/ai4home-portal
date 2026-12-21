@@ -9,9 +9,10 @@ export const DEFAULT_PRICING = {
   FAILED_SEND: 0,
 };
 
+// USD per 1M tokens, from https://platform.claude.com/docs/en/about-claude/pricing (checked Dec 21, 2026).
 const AI_RATES = {
-  "claude-opus-5": { in: 15, out: 75 },
-  "claude-sonnet-5": { in: 3, out: 15 },
+  "claude-opus-5": { in: 5, out: 25 },
+  "claude-sonnet-5": { in: 2, out: 10 },
   "claude-haiku-4-5": { in: 1, out: 5 },
 };
 

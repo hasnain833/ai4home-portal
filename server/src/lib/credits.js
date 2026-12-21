@@ -69,9 +69,31 @@ export async function applyPayment(companyId, reference, pack, renewal) {
 }
 
 /**
+ * A Super Admin adds (positive) or removes (negative) credits. Added credits count as purchased, so the
+ * monthly reset keeps them. The balance never goes below zero. Returns what was applied.
+ */
+export async function adjustCredits(companyId, micros, reference) {
+  return prisma.$transaction(async tx => {
+    const company = await locked(tx, companyId);
+    const before = Number(company.creditBalanceMicros);
+    const applied = Math.max(-before, micros);
+    const balance = before + applied;
+    await tx.company.update({ where: { id: companyId }, data: {
+      creditBalanceMicros: balance,
+      creditPurchasedMicros: Math.min(balance, Number(company.creditPurchasedMicros) + Math.max(0, applied)),
+      creditBudgetMicros: Math.max(balance, Number(company.creditBudgetMicros) + applied),
+    } });
+    await tx.creditLedger.create({ data: { companyId, kind: "admin_adjustment", reference, amountMicros: applied, balanceMicros: balance } });
+    return { appliedMicros: applied, balanceMicros: balance };
+  });
+}
+
+/**
  * Takes back credits granted by a payment that was refunded or disputed. `grantReference` is the
  * ledger reference of the grant ("checkout:<session>" or "invoice:<id>"); `share` is the refunded
  * fraction (0..1), cumulative: entries already written under `priorPrefix` count as taken back.
+ * A plan refund takes only what is left of the plan's monthly credits, never purchased ones, and nothing
+ * once a newer invoice or plan has replaced that month.
  * Idempotent by `reference`. The balance never goes below zero: what was already
  * spent is logged, not recovered.
  */
@@ -82,17 +104,33 @@ export async function reverseCredit(grantReference, reference, share, priorPrefi
     if (await tx.creditLedger.findUnique({ where: { reference } })) return { reversed: 0, reason: "done" };
     const company = await locked(tx, grant.companyId);
     const prior = await tx.creditLedger.findMany({ where: { reference: { startsWith: priorPrefix } }, select: { amountMicros: true } });
-    const alreadyTaken = prior.reduce((sum, e) => sum - Number(e.amountMicros), 0);
-    const wanted = Math.max(0, Math.round(Math.max(0, Number(grant.amountMicros)) * Math.min(1, Math.max(0, share))) - alreadyTaken);
+    const purchased = Number(company.creditPurchasedMicros);
     const before = Number(company.creditBalanceMicros);
-    const taken = Math.min(before, wanted);
+    let granted = Math.max(0, Number(grant.amountMicros));
+    let available = before;
+    const isPlan = grant.kind === "monthly_reset";
+    if (isPlan) {
+      // Later "monthly:" grants are months of the same yearly invoice, so they don't replace it.
+      const replaced = await tx.creditLedger.findFirst({ where: {
+        companyId: company.id, kind: "monthly_reset", createdAt: { gt: grant.createdAt },
+        OR: [{ reference: { startsWith: "invoice:" } }, { reference: { startsWith: "plan:" } }],
+      } });
+      // The ledger stores the balance change, which is less than the monthly credits when some were left over.
+      // ponytail: uses today's plan, so a partial refund after a mid-cycle plan switch is approximate;
+      // store the granted amount on the ledger if that matters.
+      granted = getPlan(company.plan).limits.monthlyCreditsMicros || granted;
+      available = replaced ? 0 : Math.max(0, before - purchased);
+    }
+    const alreadyTaken = prior.reduce((sum, e) => sum - Number(e.amountMicros), 0);
+    const wanted = Math.max(0, Math.round(granted * Math.min(1, Math.max(0, share))) - alreadyTaken);
+    const taken = Math.min(available, wanted);
     const balance = before - taken;
     await tx.company.update({ where: { id: company.id }, data: {
       creditBalanceMicros: balance,
-      creditPurchasedMicros: Math.min(balance, Math.max(0, Number(company.creditPurchasedMicros) - taken)),
+      creditPurchasedMicros: Math.min(balance, Math.max(0, purchased - (isPlan ? 0 : taken))),
     } });
     await tx.creditLedger.create({ data: { companyId: company.id, kind: "refund", reference, amountMicros: -taken, balanceMicros: balance } });
-    if (taken < wanted) console.error(`[Credits] Refund ${reference}: ${wanted - taken} micros were already spent by company ${company.id}.`);
+    if (taken < wanted) console.error(`[Credits] Refund ${reference}: ${wanted - taken} micros were already spent or expired for company ${company.id}.`);
     return { reversed: taken, companyId: company.id };
   });
 }

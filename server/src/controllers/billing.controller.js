@@ -26,6 +26,7 @@ export const publicPlans = (req, res) => {
       monthlyCents: PLAN_PRICES[id], yearlyCents: PLAN_PRICES[id] * 10,
       selfServe: SELF_SERVE_PLANS.includes(id),
       limits: plan.limits,
+      features: Object.keys(plan.features).filter((key) => plan.features[key]),
       adds: Object.keys(plan.features).filter((key) => plan.features[key] && !before[key] && names[key]).map((key) => names[key]),
     };
   });
@@ -114,13 +115,53 @@ export async function createCheckoutSession(req, res) {
   res.json({ url: session.url });
 }
 
+/**
+ * The Stripe billing portal. `action: "cancel"` opens its cancel page and `plan` + `interval` opens its
+ * confirm page for that plan; the builder confirms there. With neither, the portal home opens.
+ */
 export async function createPortalSession(req, res) {
+  const { action, plan, interval } = req.body || {};
+  const change = plan !== undefined;
+  if (change && (!SELF_SERVE_PLANS.includes(plan) || !Object.hasOwn(INTERVALS, interval))) {
+    return res.status(400).json({ message: "Choose Basic, Pro or Premium, billed monthly or yearly." });
+  }
   if (!configured()) return res.status(503).json(NOT_CONFIGURED);
   const company = await load(req.user.companyId);
   if (!company?.stripeCustomerId) return res.status(400).json({ message: "No billing account yet. Choose a plan first." });
+
+  const back = appUrl() + billingPath(req.body?.workspace);
+  let flow = null;
+  if (change || action === "cancel") {
+    if (!company.stripeSubscriptionId || !LIVE_STATUSES.has(company.subscriptionStatus)) {
+      return res.status(409).json({ message: "There is no active subscription to change." });
+    }
+    if (company.cancelAtPeriodEnd) {
+      return res.status(409).json({ message: "This plan is already cancelled. Open Manage billing to keep it." });
+    }
+    const subscription = company.stripeSubscriptionId;
+    if (change) {
+      // Checkout adds the setup fee to the first invoice; a portal plan change can't.
+      if (plan === "premium" && setupFeeOwed(company)) {
+        return res.status(409).json({ message: "Premium has a one-time setup fee. Contact AI for Homebuilders to upgrade." });
+      }
+      const [{ data: [price] }, current] = await Promise.all([
+        stripe().prices.list({ lookup_keys: [priceLookupKey(plan, interval)], active: true, limit: 1 }),
+        stripe().subscriptions.retrieve(subscription),
+      ]);
+      if (!price) return res.status(503).json({ message: "This plan isn't available online yet." });
+      const [item] = current.items.data;
+      if (item.price.id === price.id) return res.status(409).json({ message: "You already pay for this plan." });
+      flow = { type: "subscription_update_confirm", subscription_update_confirm: { subscription, items: [{ id: item.id, price: price.id, quantity: 1 }] } };
+    } else {
+      flow = { type: "subscription_cancel", subscription_cancel: { subscription } };
+    }
+    flow.after_completion = { type: "redirect", redirect: { return_url: `${back}?billing=${change ? "changed" : "cancelled"}` } };
+  }
+
   const session = await stripe().billingPortal.sessions.create({
     customer: company.stripeCustomerId,
-    return_url: appUrl() + billingPath(req.body?.workspace),
+    return_url: back,
+    ...(flow && { flow_data: flow }),
     // The portal configuration lists the plans builders may switch between (stripe-setup.js prints it).
     ...(process.env.STRIPE_PORTAL_CONFIGURATION_ID && { configuration: process.env.STRIPE_PORTAL_CONFIGURATION_ID }),
   });
@@ -176,8 +217,14 @@ async function paymentReversed(charge, reference, refundedCents, priorPrefix = r
   let grantReference = invoiceId ? "invoice:" + invoiceId : null;
   if (!grantReference && charge.payment_intent) {
     const intent = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent.id;
-    const { data: [session] } = await stripe().checkout.sessions.list({ payment_intent: intent, limit: 1 });
-    if (session) grantReference = "checkout:" + session.id;
+    // Current Stripe API versions have no charge.invoice; the invoice is found through its payment.
+    const { data: [paid] } = await stripe().invoicePayments.list({ payment: { type: "payment_intent", payment_intent: intent }, limit: 1 });
+    if (paid) {
+      grantReference = "invoice:" + (typeof paid.invoice === "string" ? paid.invoice : paid.invoice.id);
+    } else {
+      const { data: [session] } = await stripe().checkout.sessions.list({ payment_intent: intent, limit: 1 });
+      if (session) grantReference = "checkout:" + session.id;
+    }
   }
   if (!grantReference) return console.warn(`[Billing] ${reference}: no credit grant found for charge ${charge.id}.`);
   const result = await reverseCredit(grantReference, reference, share, priorPrefix);

@@ -9,6 +9,50 @@ import { applyPayment } from "../lib/credits.js";
 import { LIVE_STATUSES } from "../lib/billing.js";
 import { FEATURES, cleanFeatureOverrides, resolveFeatures } from "../lib/features.js";
 import { SMS_STATUS, forgetCompanySender, toE164 } from "../services/sms.service.js";
+
+/** Company rows with this month's texts, cost and charges, and short-lived links to their documents. */
+async function companyRows(where) {
+const monthStart = new Date();
+monthStart.setUTCDate(1);
+monthStart.setUTCHours(0, 0, 0, 0);
+const [companies, spend, smsCounts, sharedNumberSends] = await Promise.all([
+  prisma.company.findMany({ where, orderBy: { createdAt: "desc" } }),
+  prisma.messageUsage.groupBy({
+    by: ["companyId"],
+    where: { companyId: where?.id ?? { not: null }, createdAt: { gte: monthStart } },
+    _sum: { costMicros: true, chargedMicros: true },
+  }),
+  prisma.messageUsage.groupBy({
+    by: ["companyId"],
+    where: { channel: "SMS", outcome: "sent", companyId: where?.id ?? { not: null }, createdAt: { gte: monthStart } },
+    _count: { _all: true },
+  }),
+  prisma.messageUsage.groupBy({
+    by: ["companyId"],
+    where: { channel: "SMS", outcome: "sent", companyId: where?.id ?? { not: null }, fromNumber: null },
+    _max: { createdAt: true },
+  }),
+]);
+const spendOf = new Map(spend.map((row) => [row.companyId, row._sum]));
+const smsThisMonth = new Map(smsCounts.map((row) => [row.companyId, row._count._all]));
+const lastSharedSms = new Map(sharedNumberSends.map((row) => [row.companyId, row._max.createdAt]));
+return Promise.all(
+  companies.map(async (company) => ({
+    ...company,
+    monthCostMicros: spendOf.get(company.id)?.costMicros || 0,
+    monthChargedMicros: spendOf.get(company.id)?.chargedMicros || 0,
+    smsThisMonth: smsThisMonth.get(company.id) || 0,
+    smsLastSharedAt: lastSharedSms.get(company.id) || null,
+    verificationDocUrl: await resolveDownloadUrl(company.verificationDocUrl, {
+      expiresIn: 900,
+    }),
+    agreementDocUrl: await resolveDownloadUrl(company.agreementDocUrl, {
+      expiresIn: 900,
+    }),
+  })),
+);
+}
+
 export const getCompanies = async (req, res) => {
   try {
     const session = req.user;
@@ -16,44 +60,16 @@ export const getCompanies = async (req, res) => {
     if (!session || !(session.isSuperAdmin || req.adminAccess === true)) {
       return res.status(403).json({ message: "Unauthorized" });
     }
-
-    const monthStart = new Date();
-    monthStart.setUTCDate(1);
-    monthStart.setUTCHours(0, 0, 0, 0);
-    const [companies, smsCounts, sharedNumberSends] = await Promise.all([
-      prisma.company.findMany({ orderBy: { createdAt: "desc" } }),
-      prisma.messageUsage.groupBy({
-        by: ["companyId"],
-        where: { channel: "SMS", outcome: "sent", companyId: { not: null }, createdAt: { gte: monthStart } },
-        _count: { _all: true },
-      }),
-      prisma.messageUsage.groupBy({
-        by: ["companyId"],
-        where: { channel: "SMS", outcome: "sent", companyId: { not: null }, fromNumber: null },
-        _max: { createdAt: true },
-      }),
-    ]);
-    const smsThisMonth = new Map(smsCounts.map((row) => [row.companyId, row._count._all]));
-    const lastSharedSms = new Map(sharedNumberSends.map((row) => [row.companyId, row._max.createdAt]));
-    const withSignedDocs = await Promise.all(
-      companies.map(async (company) => ({
-        ...company,
-        smsThisMonth: smsThisMonth.get(company.id) || 0,
-        smsLastSharedAt: lastSharedSms.get(company.id) || null,
-        verificationDocUrl: await resolveDownloadUrl(company.verificationDocUrl, {
-          expiresIn: 900,
-        }),
-        agreementDocUrl: await resolveDownloadUrl(company.agreementDocUrl, {
-          expiresIn: 900,
-        }),
-      })),
-    );
-
-    return res.json(withSignedDocs);
+    return res.json(await companyRows());
   } catch (error) {
     console.error("Error fetching companies:", error);
     return res.status(500).json({ message: "Error fetching companies" });
   }
+};
+
+export const getCompanyRecord = async (req, res) => {
+  const [company] = await companyRows({ id: req.params.companyId });
+  return company ? res.json(company) : res.status(404).json({ message: "Company not found." });
 };
 
 const OVERVIEW_COMPANIES = 6;
@@ -191,8 +207,12 @@ const featureState = (company) => ({
   resolved: resolveFeatures(company),
   workspaces: { warranty: company.warrantyEnabled !== false, sales: company.salesEnabled !== false },
   setupFee: { cents: company.setupFeeCents, paidAt: company.setupFeePaidAt },
+  stripeLive: LIVE_STATUSES.has(company.subscriptionStatus),
 });
-const FEATURE_SELECT = { id: true, plan: true, features: true, warrantyEnabled: true, salesEnabled: true, setupFeeCents: true, setupFeePaidAt: true };
+const FEATURE_SELECT = { id: true, plan: true, features: true, warrantyEnabled: true, salesEnabled: true, setupFeeCents: true, setupFeePaidAt: true, subscriptionStatus: true };
+
+/** Stripe keeps charging whatever we change here, so a change on a paying company needs an explicit yes. */
+const needsStripeConfirm = (company, req) => LIVE_STATUSES.has(company.subscriptionStatus) && req.body?.confirm !== true;
 
 /** Premium setup fee in whole dollars ($500–$1,500), or null for none. Charged once at Premium checkout. */
 export const updateCompanySetupFee = async (req, res) => {
@@ -220,8 +240,11 @@ export const updateCompanyPlan = async (req, res) => {
     return res.status(400).json({ message: "Choose a valid company plan." });
   }
   const { companyId } = req.params;
-  const before = await prisma.company.findUnique({ where: { id: companyId }, select: { ...FEATURE_SELECT, subscriptionStatus: true } });
+  const before = await prisma.company.findUnique({ where: { id: companyId }, select: FEATURE_SELECT });
   if (!before) return res.status(404).json({ message: "Company not found." });
+  if (plan !== before.plan && needsStripeConfirm(before, req)) {
+    return res.status(409).json({ code: "STRIPE_LIVE", message: "This company pays through Stripe. Stripe keeps charging the old price, and its next update puts the old plan back. Confirm to change the plan anyway." });
+  }
   await prisma.company.update({ where: { id: companyId }, data: { plan } });
   // Without a live Stripe subscription nothing else grants credits: start the plan's month now.
   // The daily billing job renews it each month after.
@@ -239,7 +262,7 @@ export const updateCompanyPlan = async (req, res) => {
   const company = await prisma.company.findUnique({ where: { id: companyId }, select: FEATURE_SELECT });
   await writeAuditLog({
     req, action: "company.plan_updated", companyId, targetType: "Company", targetId: companyId,
-    metadata: { before: before.plan, after: plan },
+    metadata: { before: before.plan, after: plan, ...(LIVE_STATUSES.has(before.subscriptionStatus) && { payingThroughStripe: true }) },
   });
   return res.json(featureState(company));
 };
@@ -378,6 +401,11 @@ export const setCompanySuspension = async (req, res) => {
     if (typeof req.body?.suspended !== "boolean") {
       return res.status(400).json({ message: "suspended must be true or false" });
     }
+    const before = await prisma.company.findUnique({ where: { id: req.params.companyId }, select: { subscriptionStatus: true } });
+    if (!before) return res.status(404).json({ message: "Company not found" });
+    if (req.body.suspended && needsStripeConfirm(before, req)) {
+      return res.status(409).json({ code: "STRIPE_LIVE", message: "This company pays through Stripe, and suspending does not stop the charges. Cancel the subscription in Stripe too, or confirm to suspend anyway." });
+    }
     const company = await prisma.company.update({
       where: { id: req.params.companyId },
       data: { suspendedAt: req.body.suspended ? new Date() : null },
@@ -472,6 +500,7 @@ export const updateCompanyOnboarding = async (req, res) => {
       data,
       select: { id: true, contractSignedAt: true, goLiveAt: true },
     });
+    await writeAuditLog({ req, action: "COMPANY_ONBOARDING_UPDATED", companyId: company.id, targetType: "Company", targetId: company.id, metadata: data });
     return res.json(company);
   } catch (error) {
     if (error?.code === "P2025") return res.status(404).json({ message: "Company not found" });

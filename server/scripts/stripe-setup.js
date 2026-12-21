@@ -3,7 +3,8 @@
 //   node --env-file=server/.env server/scripts/stripe-setup.js --live    (production, on purpose)
 // Creates one Product per plan with monthly and yearly Prices whose lookup keys
 // ("pro_monthly", "pro_yearly"…) the webhook maps to Company.plan, then a customer
-// portal configuration that lets builders switch between Basic, Pro and Premium.
+// portal configuration that lets builders switch between Basic, Pro and Premium (updated in place when
+// STRIPE_PORTAL_CONFIGURATION_ID is set), and subscribes the billing webhook to the events we handle.
 import Stripe from "stripe";
 import { PLANS, PLAN_PRICES, SELF_SERVE_PLANS, INTERVALS, priceLookupKey } from "../src/lib/plans.js";
 
@@ -50,7 +51,8 @@ for (const [plan, monthlyCents] of Object.entries(PLAN_PRICES)) {
   if (SELF_SERVE_PLANS.includes(plan)) portalProducts.push({ product: productId, prices: priceIds });
 }
 
-const portal = await stripe.billingPortal.configurations.create({
+const portalId = process.env.STRIPE_PORTAL_CONFIGURATION_ID;
+const portalSettings = {
   business_profile: { headline: "Manage your AI4Home plan" },
   features: {
     invoice_history: { enabled: true },
@@ -64,5 +66,27 @@ const portal = await stripe.billingPortal.configurations.create({
       products: portalProducts,
     },
   },
-});
-console.log(`\nSet in server/.env:\nSTRIPE_PORTAL_CONFIGURATION_ID=${portal.id}`);
+};
+if (portalId) {
+  await stripe.billingPortal.configurations.update(portalId, portalSettings);
+  console.log(`Updated billing portal ${portalId}`);
+} else {
+  const portal = await stripe.billingPortal.configurations.create(portalSettings);
+  console.log(`\nSet in server/.env:\nSTRIPE_PORTAL_CONFIGURATION_ID=${portal.id}`);
+}
+
+// Must match the switch in stripeWebhook (src/controllers/billing.controller.js).
+const WEBHOOK_EVENTS = [
+  "checkout.session.completed", "checkout.session.async_payment_succeeded",
+  "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted",
+  "customer.subscription.paused", "customer.subscription.resumed",
+  "invoice.paid", "invoice.payment_failed", "charge.refunded", "charge.dispute.created",
+];
+const { data: endpoints } = await stripe.webhookEndpoints.list({ limit: 100 });
+const billingEndpoints = endpoints.filter((e) => new URL(e.url).pathname === "/api/billing/webhook");
+if (!billingEndpoints.length) console.warn("No /api/billing/webhook endpoint in this Stripe account: add one in Stripe.");
+for (const { id, url, enabled_events: on } of billingEndpoints) {
+  const missing = on.includes("*") ? [] : WEBHOOK_EVENTS.filter((e) => !on.includes(e));
+  if (missing.length) await stripe.webhookEndpoints.update(id, { enabled_events: [...on, ...missing] });
+  console.log(`Webhook ${url}: ${missing.length ? "added " + missing.join(", ") : "events up to date"}`);
+}

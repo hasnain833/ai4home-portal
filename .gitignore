@@ -57,3 +57,7 @@ graphify-out/
 
 # Local design-review tool data (impeccable)
 .impeccable/
+
+# automated tests (kept on this machine only)
+/server/src/**/*.test.js
+/server/src/test-support/

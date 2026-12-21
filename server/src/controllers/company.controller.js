@@ -6,9 +6,10 @@ import { Templates } from "../services/templates.js";
 import { hasSalesPermission } from "../lib/permissions.js";
 import { featureOn, resolveFeatures } from "../lib/features.js";
 import { PLANS, getPlan } from "../lib/plans.js";
+import { companyLimits } from "../lib/plan-limits.js";
 
 export const getCompanyPlan = async (req, res) => {
-  const company = await prisma.company.findUnique({ where: { id: req.user.companyId }, select: { plan: true } });
+  const company = await prisma.company.findUnique({ where: { id: req.user.companyId }, select: { plan: true, limits: true } });
   if (!company) return res.status(404).json({ message: "Company not found." });
   const [teamSeats, warrantyDocs, salesDocs, nurturedLeads] = await Promise.all([
     prisma.user.count({ where: { companyId: req.user.companyId, role: { in: ["ADMIN", "STAFF"] } } }),
@@ -17,7 +18,7 @@ export const getCompanyPlan = async (req, res) => {
     prisma.campaignEnrollment.count({ where: { campaign: { companyId: req.user.companyId, kind: "AUTO_180" }, status: { in: ["ACTIVE", "PAUSED"] } } }),
   ]);
   return res.json({
-    plan: company.plan, name: getPlan(company.plan).name,
+    plan: company.plan, name: getPlan(company.plan).name, limits: companyLimits(company),
     usage: { teamSeats, kbDocuments: warrantyDocs + salesDocs, nurturedLeads },
     plans: Object.entries(PLANS).map(([id, plan]) => ({ id, name: plan.name, limits: plan.limits, initialCreditsMicros: plan.initialCreditsMicros })),
   });

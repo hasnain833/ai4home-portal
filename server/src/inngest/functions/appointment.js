@@ -382,26 +382,10 @@ export const appointmentSchedulingAgent = inngest.createFunction(
 
     if (decision.optout_request) {
       await step.run("act-optout", async () => {
-        const isSms = channel === "SMS" && !!lead.phone;
         await sendLeadMessage(lead, channel, decision.message, "You've been removed from our list");
 
-        const normalizedValue = isSms
-          ? lead.phone.replace(/\D/g, "")
-          : (lead.email || "").trim().toLowerCase();
-
-        if (normalizedValue) {
-          await ComplianceService.suppressAndOptOut({
-            companyId: lead.companyId,
-            channel: isSms ? "SMS" : "EMAIL",
-            normalizedValue,
-            reason: "UNSUBSCRIBE",
-            sourceLabel: "Scheduling agent — plain-language opt-out request",
-          });
-        } else {
-          console.error(
-            `[Appointment Agent] lead=${lead.id} asked to opt out but has no usable ${isSms ? "phone" : "email"} to suppress.`,
-          );
-        }
+        const stopped = await ComplianceService.optOutEverywhere(lead, "Scheduling agent — plain-language opt-out request");
+        if (!stopped) console.error(`[Appointment Agent] lead=${lead.id} asked to opt out but has no phone or email to suppress.`);
 
         const finalTranscript = [
           ...transcript,

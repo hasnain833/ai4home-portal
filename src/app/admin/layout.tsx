@@ -25,6 +25,7 @@ import {
   Route,
   ArrowRightLeft,
   UserCog,
+  History,
   PenSquare,
   Cloud,
   type LucideIcon,
@@ -55,6 +56,7 @@ const adminNavItems: { name: string; href: string; icon: LucideIcon; perm: Admin
   { name: "Usage & Costs", href: "/admin/costs", icon: Receipt, perm: ["costs"] },
   { name: "Prompt Lab", href: "/admin/prompt-lab", icon: FlaskConical, perm: ["prompt-lab"] },
   { name: "Staff", href: "/admin/staff", icon: UserCog, perm: null },
+  { name: "History", href: "/admin/history", icon: History, perm: null },
 ];
 
 const navItemFor = (pathname: string) =>

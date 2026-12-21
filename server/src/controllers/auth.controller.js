@@ -612,7 +612,8 @@ export const signup = async (req, res) => {
         phone: companyPhone || null,
         address: companyAddress || null,
         warrantyEnabled: true,
-        salesEnabled: false,
+        // Every plan includes both workspaces (lib/plans.js); the Super Admin can switch one off.
+        salesEnabled: true,
         verificationStatus: "VERIFIED",
       },
     });

@@ -35,7 +35,7 @@ const NEEDED = { Lead: ["read", "create", "edit", "delete"], Event: ["read", "cr
 const CHECKED_OBJECTS = ["Lead", "Event", "Task", "Contact", "Account", "Opportunity", "Campaign", "CampaignMember", "User"];
 
 const portalUrl = () => process.env.NEXT_PUBLIC_URL || "";
-// The Connected App already allows this URL for builders; the state says which flow it is.
+// Our Salesforce app already allows this URL for builders; the state says which flow it is.
 const redirectUri = () => `${portalUrl()}/api/sales/salesforce/callback`;
 const loginBase = (environment) => (environment === "production" ? "https://login.salesforce.com" : "https://test.salesforce.com");
 

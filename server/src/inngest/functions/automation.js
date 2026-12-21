@@ -113,7 +113,7 @@ export async function executeAction(action, lead, ctx = {}) {
         enrollment = await prisma.campaignEnrollment.upsert({
           where: { leadId_campaignId: { leadId: lead.id, campaignId } },
           create: { leadId: lead.id, campaignId, status: "ACTIVE", currentStepPosition: 1 },
-          update: { status: "ACTIVE", currentStepPosition: 1, exitedReason: null },
+          update: { status: "ACTIVE", currentStepPosition: 1, exitedReason: null, nextRunAt: null },
         });
       }
       if (lead.status === LEAD_STATUS.NEW) {
@@ -122,7 +122,13 @@ export async function executeAction(action, lead, ctx = {}) {
           data: { status: LEAD_STATUS.NURTURING },
         });
       }
-      if (campaign.status === "Active") {
+      // A campaign completes when its last lead finishes; a new lead opens it again. Only this lead
+      // starts at step 1: every enrollment keeps its own position, and finished leads stay finished.
+      const { count: reopened } = await prisma.campaign.updateMany({
+        where: { id: campaignId, status: "Completed" },
+        data: { status: "Active" },
+      });
+      if (reopened || campaign.status === "Active") {
         await inngest.send({
           name: "campaign.enrollment.started",
           data: { leadId: lead.id, campaignId, enrollmentId: enrollment.id, companyId: lead.companyId },
@@ -200,7 +206,7 @@ export async function executeAction(action, lead, ctx = {}) {
       if (budget && budget.remaining <= 0) return { type, skipped: "daily cap reached" };
       // Same gate as campaigns: suppression and quiet hours (TCPA). ponytail: a text in quiet hours
       // is skipped, not delayed; add a sleep-until-morning step if builders need it delivered.
-      const gate = await ComplianceService.validateOutboundMessage(lead.id, "SMS");
+      const gate = await ComplianceService.validateOutboundMessage(lead.id, "SMS", { marketing: true });
       if (!gate.allowed) return { type, skipped: gate.reason };
       // Shared number: while another sender is in a conversation with this phone, a text from us
       // would mix the two and route the reply wrongly. Skipped like quiet hours, not delayed.
@@ -254,7 +260,8 @@ function countSentActions(runs) {
   return n;
 }
 
-export async function evaluateRulesForTrigger({ companyId, leadId, triggerEvent }) {
+/** ruleId: a date-based event is sent for one rule and must run only that one. */
+export async function evaluateRulesForTrigger({ companyId, leadId, triggerEvent, ruleId }) {
   const company = await prisma.company.findUnique({
     where: { id: companyId },
     select: { automationsKillSwitch: true, automationDailyCap: true },
@@ -267,7 +274,7 @@ export async function evaluateRulesForTrigger({ companyId, leadId, triggerEvent 
   }
 
   const rules = await prisma.marketingRule.findMany({
-    where: { companyId, triggerEvent, isActive: true },
+    where: { companyId, triggerEvent, isActive: true, ...(ruleId ? { id: ruleId } : {}) },
   });
   if (rules.length === 0) return { status: "no-rules", triggerEvent };
 
@@ -341,7 +348,8 @@ export async function evaluateRulesForTrigger({ companyId, leadId, triggerEvent 
 export const runAutomationRules = inngest.createFunction(
   {
     id: "run-automation-rules",
-    concurrency: [{ key: "event.data.companyId", limit: 5 }],
+    // One run at a time per lead: two at once would both pass the cooldown check and send twice.
+    concurrency: [{ key: "event.data.companyId", limit: 5 }, { key: "event.data.leadId", limit: 1 }],
     triggers: [{ event: "automation.trigger" }],
     onFailure: async ({ event, error }) =>
       deadLetterJob({ functionId: "run-automation-rules", event, error }),
@@ -361,7 +369,7 @@ export const runAutomationRules = inngest.createFunction(
     }
 
     return await step.run("evaluate-rules", async () =>
-      evaluateRulesForTrigger({ companyId, leadId, triggerEvent })
+      evaluateRulesForTrigger({ companyId, leadId, triggerEvent, ruleId: context?.ruleId })
     );
   }
 );
@@ -378,6 +386,7 @@ export const automationDateTriggers = inngest.createFunction(
       }),
     );
 
+    const day = await step.run("today", () => new Date().toISOString().slice(0, 10));
     let enqueued = 0;
     for (const rule of rules) {
       let cursor = null;
@@ -392,6 +401,8 @@ export const automationDateTriggers = inngest.createFunction(
           const events = leads
             .filter((lead) => evaluateConditions(lead, rule.conditions))
             .map((lead) => ({
+              // Inngest drops a repeated id, so a retried page does not run the rule twice.
+              id: `date-rule-${rule.id}-${lead.id}-${day}`,
               name: "automation.trigger",
               data: { companyId: rule.companyId, leadId: lead.id, event: "DATE_BASED", context: { ruleId: rule.id } },
             }));
