@@ -53,7 +53,7 @@ const adminNavItems: { name: string; href: string; icon: LucideIcon; perm: Admin
     icon: CalendarRange,
     perm: ["appointments"],
   },
-  { name: "Usage & Costs", href: "/admin/costs", icon: Receipt, perm: ["costs"] },
+  { name: "Finance", href: "/admin/costs", icon: Receipt, perm: null },
   { name: "Prompt Lab", href: "/admin/prompt-lab", icon: FlaskConical, perm: ["prompt-lab"] },
   { name: "Staff", href: "/admin/staff", icon: UserCog, perm: null },
   { name: "History", href: "/admin/history", icon: History, perm: null },

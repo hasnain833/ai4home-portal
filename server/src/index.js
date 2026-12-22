@@ -39,7 +39,7 @@ import propertiesRouter from "./routes/properties.js";
 import creditsRouter from "./routes/credits.js";
 import billingRouter from "./routes/billing.js";
 import { publicPlans } from "./controllers/billing.controller.js";
-import { yearlyMonthlyCredits } from "./inngest/functions/billing.js";
+import { yearlyMonthlyCredits, expireCredits } from "./inngest/functions/billing.js";
 import companyRouter from "./routes/company.js";
 import knowledgeBaseRouter from "./routes/knowledge-base.js";
 import integrationsRouter from "./routes/integrations.js";
@@ -266,6 +266,7 @@ app.use(
       registerBuilderSms,
       websiteInquiryDelivery,
       yearlyMonthlyCredits,
+      expireCredits,
     ],
   }),
 );

@@ -8,6 +8,7 @@ import { writeAuditLog } from "../lib/audit.js";
 export const submitTextingRegistration = async (req, res) => {
   try {
     if (!req.user?.companyId) return res.status(403).json({ message: "No company associated" });
+    if (req.user.plan === "trial") return res.status(403).json({ code: "FEATURE_DISABLED", message: "Choose a plan in Billing to register your own texting number." });
     const { company, status, message } = await submitRegistration(req.user.companyId, req.body);
     if (!company) return res.status(status).json({ message });
     await writeAuditLog({

@@ -96,6 +96,7 @@ model Company {
   setupFeeCents            Int?
   setupFeePaidAt           DateTime?
   creditLedger             CreditLedger[]
+  creditGrants             CreditGrant[]
   bookingNotificationEmail String?
   setupStep                Int @default(1)
   plan                    CompanyPlan             @default(trial)
@@ -865,6 +866,21 @@ model CreditLedger {
   reference String? @unique
   createdAt DateTime @default(now())
   @@index([companyId, createdAt])
+}
+
+// Credits from one top-up, spent oldest first until they expire.
+model CreditGrant {
+  id              String   @id @default(cuid())
+  companyId       String
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  kind            String
+  amountMicros    Decimal  @db.Decimal(18,0)
+  remainingMicros Decimal  @db.Decimal(18,0)
+  expiresAt       DateTime
+  reference       String?  @unique
+  createdAt       DateTime @default(now())
+  @@index([companyId, expiresAt])
+  @@index([expiresAt])
 }
 
 model MessageUsage {

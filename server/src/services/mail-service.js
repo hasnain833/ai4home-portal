@@ -1,4 +1,5 @@
 import { hasCredits } from "../lib/credits.js";
+import { dailyLimitReached } from "../lib/plan-limits.js";
 import nodemailer from "nodemailer";
 import { fileURLToPath } from "node:url";
 import { ticketRef } from "../lib/ticket-number.js";
@@ -76,6 +77,7 @@ export class MailService {
 
   static async sendEmail({ to, subject, html, fromName, fromEmail, replyTo, headers, companyId = null, source = null, noReply = false, track = null, branding, attachments = [] }) {
     if (!ACCOUNT_SOURCES.has(source) && !(await hasCredits(companyId))) return { success: false, outcome: "credits_exhausted", error: "Company credits exhausted." };
+    if (await dailyLimitReached(companyId, "EMAIL", source)) return { success: false, outcome: "daily_limit", error: "Daily email limit reached." };
     if (await isCompanySuspended(companyId)) {
       return { success: false, outcome: MAIL_OUTCOME.SUSPENDED, error: "Company is suspended." };
     }

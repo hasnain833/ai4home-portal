@@ -589,7 +589,7 @@ export default function PortalLayout({
           )}
         </AnimatePresence>
 
-        {user?.access?.locked && ["admin", "staff"].includes(user.role) && <div role="alert" className="border-b bg-muted px-5 py-3 text-sm">{user.access.reason === "credits_used" ? "Your free trial credits are used up." : "Your free trial has ended."} The portal is read-only until a plan is chosen; your data is kept. {billingLink("Choose a plan")}</div>}
+        {user?.access?.locked && ["admin", "staff"].includes(user.role) && <div role="alert" className="border-b bg-muted px-5 py-3 text-sm">{user.access.reason === "credits_used" ? "Your company is out of credits. The portal is read-only until credits are added or a plan is chosen; your data is kept." : "Your free trial has ended. The portal is read-only until a plan is chosen; your data is kept."} {billingLink("Go to Billing")}</div>}
         {user?.access?.inTrial && !user.access.locked && user.access.trialEndsAt && ["admin", "staff"].includes(user.role) && <div role="status" className="border-b bg-muted px-5 py-2 text-sm">Free trial: {Math.max(1, Math.ceil((Date.parse(user.access.trialEndsAt) - now) / 86_400_000))} days left. {billingLink("Choose a plan")}</div>}
         {user?.creditsExhausted && !user.access?.locked && ["admin", "staff"].includes(user.role) && <div role="status" className="border-b bg-muted px-5 py-3 text-sm">Your company has used all its credits. Email, SMS and AI replies are paused. {billingLink("View credits")}</div>}
         {workspace !== "trade" && !warrantyLocked && user?.role === "admin" && user.companyId && !user.isSuperAdmin && !user.access?.locked &&

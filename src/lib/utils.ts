@@ -5,6 +5,9 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+// 1 credit = 1,000 micros.
+export const formatCredits = (micros: number) => `${Math.trunc(micros / 1000).toLocaleString("en-US")} credits`;
+
 // Mirrors server/src/lib/ticket-number.js — the readable per-company number.
 export function ticketRef(ticket: { id: string; number?: number | null }) {
   return ticket.number ? `WC-${ticket.number}` : `#${ticket.id.slice(-6).toUpperCase()}`;

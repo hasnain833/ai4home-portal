@@ -11,20 +11,13 @@ export const LIVE_STATUSES = new Set(["active", "trialing", "past_due"]);
 // A subscription in one of these states no longer pays for a plan.
 export const ENDED_STATUSES = new Set(["canceled", "unpaid", "incomplete_expired", "paused"]);
 
-/**
- * Whether a company may still use the portal and spend credits.
- * Only a self-serve trial (trialEndsAt set at sign-up, or when a subscription ends)
- * ever locks: it ends after its days or when its credits run out, whichever is first.
- * Locked = read-only: data is kept, Billing still works. Older companies
- * (trialEndsAt null) and plans set by the Super Admin never lock.
- */
+// Read-only when credits run out (any plan) or the trial ends.
 export function accessState(company, now = new Date()) {
-  if (!company || company.plan !== "trial" || !company.trialEndsAt || LIVE_STATUSES.has(company.subscriptionStatus)) {
-    return { locked: false, reason: null, inTrial: false, trialEndsAt: null };
-  }
-  const trialEndsAt = new Date(company.trialEndsAt);
-  const reason = trialEndsAt <= now ? "trial_ended" : Number(company.creditBalanceMicros) <= 0 ? "credits_used" : null;
-  return { locked: !!reason, reason, inTrial: !reason, trialEndsAt };
+  if (!company) return { locked: false, reason: null, inTrial: false, trialEndsAt: null };
+  const trial = company.plan === "trial" && company.trialEndsAt && !LIVE_STATUSES.has(company.subscriptionStatus);
+  const trialEndsAt = trial ? new Date(company.trialEndsAt) : null;
+  const reason = trial && trialEndsAt <= now ? "trial_ended" : Number(company.creditBalanceMicros) <= 0 ? "credits_used" : null;
+  return { locked: !!reason, reason, inTrial: Boolean(trial) && !reason, trialEndsAt };
 }
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);

@@ -6,6 +6,7 @@ import {
   homeTotal,
   isCommunityType,
 } from "../lib/communities.js";
+import { createWithPlanLimit, PlanLimitError, planLimitResponse } from "../lib/plan-limits.js";
 
 const MANAGE_ROLES = ["ADMIN", "STAFF"];
 
@@ -74,14 +75,14 @@ export const createCommunity = async (req, res) => {
       return res.status(400).json({ message: "A community with that name already exists." });
     }
 
-    const community = await prisma.community.create({
+    const community = await createWithPlanLimit(companyId, "communities", (tx) => tx.community.create({
       data: {
         name: trimmed,
         type: type || "UNIT_HOMES",
         color: color || "#0F3B3D",
         companyId,
       },
-    });
+    }));
 
     return res.json({
       ...community,
@@ -92,6 +93,7 @@ export const createCommunity = async (req, res) => {
       isFull: false,
     });
   } catch (error) {
+    if (error instanceof PlanLimitError) return res.status(403).json(planLimitResponse(error));
     console.error("Error creating community:", error);
     return res.status(500).json({ message: "Error creating community" });
   }

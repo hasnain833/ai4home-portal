@@ -1,6 +1,6 @@
 import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
-import { applyPayment } from "../../lib/credits.js";
+import { applyPayment, expireGrants } from "../../lib/credits.js";
 import { PLANS } from "../../lib/plans.js";
 
 const MONTHLY_PLANS = Object.keys(PLANS).filter((id) => PLANS[id].limits.monthlyCreditsMicros > 0);
@@ -41,4 +41,9 @@ export const yearlyMonthlyCredits = inngest.createFunction(
       }
       return { yearly: yearly.length, manual: manual.length };
     }),
+);
+
+export const expireCredits = inngest.createFunction(
+  { id: "billing-expire-credits", triggers: [{ cron: "0 5 * * *" }] },
+  async ({ step }) => step.run("expire-credit-grants", () => expireGrants()),
 );

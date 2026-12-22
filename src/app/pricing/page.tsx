@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PlanFinder } from "@/components/pricing/PlanFinder";
 import { api, errorMessage } from "@/lib/api";
 import { recommendPlan, type Needs, type Plan } from "@/lib/recommend-plan";
-import { cn } from "@/lib/utils";
+import { cn, formatCredits } from "@/lib/utils";
 
 type PriceList = { trial: { days: number; creditsMicros: number }; setupFee: { minCents: number; maxCents: number }; plans: Plan[] };
 
@@ -50,7 +50,7 @@ export default function PricingPage() {
           <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl">One plan for your sales and warranty teams</h1>
           <p className="mt-4 text-lg text-muted-foreground">
             Every plan includes the AI sales agent and the AI warranty agent, set up with our prompts and knowledge base.
-            {data && ` Start with a ${data.trial.days}-day free trial and ${usd(data.trial.creditsMicros / 10_000)} of credits. No card needed.`}
+            {data && ` Start with a ${data.trial.days}-day free trial and ${formatCredits(data.trial.creditsMicros)}. No card needed.`}
           </p>
         </section>
 
@@ -86,7 +86,7 @@ export default function PricingPage() {
                 </p>
 
                 <ul className="mt-5 space-y-1.5 border-y py-4 text-sm">
-                  <li><strong>{usd(plan.limits.monthlyCreditsMicros / 10_000)}</strong> credits every month</li>
+                  <li><strong>{formatCredits(plan.limits.monthlyCreditsMicros)}</strong> every month</li>
                   <li>{count(plan.limits.teamSeats, "team members")}</li>
                   <li>{count(plan.limits.kbDocuments, "knowledge base documents")}</li>
                   <li>{plan.limits.nurturedLeads === 0 ? "No automatic nurture" : count(plan.limits.nurturedLeads, "leads in nurture")}</li>
@@ -113,11 +113,11 @@ export default function PricingPage() {
         <section className="mx-auto mt-16 grid max-w-4xl gap-8 text-sm sm:grid-cols-3">
           <div>
             <h3 className="font-semibold">How credits work</h3>
-            <p className="mt-2 text-muted-foreground">Emails, text messages and AI replies take a small amount from your credit balance. Each plan adds new credits every month.</p>
+            <p className="mt-2 text-muted-foreground">An email uses 2 credits, a text 4 credits and an AI reply about 6 credits. Each plan adds new credits every month, and unused credits carry over for 90 days.</p>
           </div>
           <div>
             <h3 className="font-semibold">Need more credits?</h3>
-            <p className="mt-2 text-muted-foreground">Paid plans can add $25, $50 or $100 of credits at any time from Billing. Credits you buy carry over.</p>
+            <p className="mt-2 text-muted-foreground">Paid plans can buy 2,400 credits for $25, 4,800 for $50 or 9,600 for $100 at any time from Billing. Credits you buy last 12 months.</p>
           </div>
           <div>
             <h3 className="font-semibold">After the free trial</h3>

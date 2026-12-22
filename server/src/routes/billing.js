@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth, requireCompany, requireRoles } from "../middlewares/auth.js";
-import { getBilling, createCheckoutSession, createPortalSession, stripeWebhook } from "../controllers/billing.controller.js";
+import { getBilling, getInvoices, createCheckoutSession, createPortalSession, stripeWebhook } from "../controllers/billing.controller.js";
 
 // Not behind feature or credit gates: a builder must always be able to pay.
 const router = Router();
@@ -10,6 +10,7 @@ router.post("/webhook", stripeWebhook);
 
 router.use(requireAuth, requireCompany, requireRoles(["ADMIN", "STAFF"]));
 router.get("/", getBilling);
+router.get("/invoices", requireRoles(["ADMIN"]), getInvoices);
 router.post("/checkout", requireRoles(["ADMIN"]), createCheckoutSession);
 router.post("/portal", requireRoles(["ADMIN"]), createPortalSession);
 

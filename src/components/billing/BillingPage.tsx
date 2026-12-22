@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, CreditCard, Loader2, Wallet } from "lucide-react";
+import { Check, CreditCard, Download, Loader2, Wallet } from "lucide-react";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, errorMessage } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn, formatCredits as credits } from "@/lib/utils";
 
 type Interval = "month" | "year";
 type Limits = { teamSeats: number | null; kbDocuments: number | null; nurturedLeads: number | null; monthlyCreditsMicros: number };
@@ -27,9 +27,10 @@ type Subscription = {
   setupFeeCents: number | null; configured: boolean; canManage: boolean;
   prices: { id: string; name: string; monthlyCents: number; yearlyCents: number; selfServe: boolean }[];
 };
+type Invoice = { id: string; number: string | null; date: string; amountCents: number; status: string; pdf: string | null; url: string | null };
 type CreditSummary = { balance: number; canBuy: boolean; usage: { day: string; channel: string; micros: number }[] };
 
-const CREDIT_PACKS = [25, 50, 100];
+const CREDIT_PACKS = { 25: 2_400_000, 50: 4_800_000, 100: 9_600_000 };
 const STATUS: Record<string, string> = {
   active: "Active", trialing: "Active", past_due: "Payment overdue", canceled: "Cancelled", unpaid: "Unpaid",
   incomplete: "Waiting for payment", incomplete_expired: "Payment not completed", paused: "Paused",
@@ -37,7 +38,6 @@ const STATUS: Record<string, string> = {
 const LIMIT_ROWS = [["teamSeats", "Team members"], ["kbDocuments", "Knowledge base documents"], ["nurturedLeads", "Leads in automatic nurture"]] as const;
 
 const usd = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-const credits = (micros: number) => (micros / 1_000_000).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: micros > 0 && micros < 10_000 ? 4 : 2 });
 const count = (value: number | null) => (value === null ? "Unlimited" : value.toLocaleString());
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const channelName = (channel: string) => channel.charAt(0).toUpperCase() + channel.slice(1).toLowerCase();
@@ -47,6 +47,7 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
   const [plan, setPlan] = useState<PlanInfo>();
   const [sub, setSub] = useState<Subscription>();
   const [wallet, setWallet] = useState<CreditSummary>();
+  const [invoices, setInvoices] = useState<Invoice[]>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
@@ -63,7 +64,11 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the Stripe return
     if (done) setNotice(done);
     api.get<PlanInfo>("/api/company/plan").then((v) => active && setPlan(v)).catch(fail);
-    api.get<Subscription>("/api/billing").then((v) => active && setSub(v)).catch(fail);
+    api.get<Subscription>("/api/billing").then((v) => {
+      if (!active) return;
+      setSub(v);
+      if (v.canManage) api.get<{ invoices: Invoice[] }>("/api/billing/invoices").then((r) => active && setInvoices(r.invoices)).catch(fail);
+    }).catch(fail);
     const refresh = () => api.get<CreditSummary>("/api/credits").then((v) => active && setWallet(v)).catch(fail);
     void refresh();
     const timer = setInterval(refresh, 30_000);
@@ -163,9 +168,9 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                   </p>
                   {wallet.canBuy && (
                     <div className="mt-auto flex flex-wrap gap-2">
-                      {CREDIT_PACKS.map((pack) => (
-                        <Button key={pack} size="sm" variant="outline" disabled={!!busy} onClick={() => go(`pack${pack}`, "/api/credits/checkout", { pack })}>
-                          {busy === `pack${pack}` && <Loader2 className="h-4 w-4 animate-spin" />} Add ${pack}
+                      {Object.entries(CREDIT_PACKS).map(([pack, micros]) => (
+                        <Button key={pack} size="sm" variant="outline" disabled={!!busy} onClick={() => go(`pack${pack}`, "/api/credits/checkout", { pack: Number(pack) })}>
+                          {busy === `pack${pack}` && <Loader2 className="h-4 w-4 animate-spin" />} ${pack} · {credits(micros)}
                         </Button>
                       ))}
                     </div>
@@ -238,7 +243,7 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                       {limits && (
                         <ul className="space-y-2 text-sm">
                           {[
-                            `${credits(limits.monthlyCreditsMicros)} credits / month`,
+                            `${credits(limits.monthlyCreditsMicros)} / month`,
                             `${count(limits.teamSeats)} team members`,
                             `${count(limits.kbDocuments)} knowledge base documents`,
                             limits.nurturedLeads === 0 ? null : `${count(limits.nurturedLeads)} leads in nurture`,
@@ -276,7 +281,7 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
           <Card>
             <CardContent className="p-5">
               {!wallet ? <Skeleton className="h-24 w-full" /> : !wallet.usage.length ? <p className="text-sm text-muted-foreground">No credits used in the last 30 days.</p> : (
-                <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <div className="max-w-xl">
                   <div className="space-y-3">
                     <div><div className="text-sm text-muted-foreground">Total used</div><div className="text-2xl font-semibold tabular-nums">{credits(usedTotal)}</div></div>
                     {byChannel.map(([channel, micros]) => (
@@ -286,28 +291,48 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                       </div>
                     ))}
                   </div>
-                  <div className="max-h-72 overflow-y-auto rounded-md border">
-                    <table className="w-full text-left text-sm">
-                      <caption className="sr-only">Credits used by day and channel</caption>
-                      <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
-                        <tr><th scope="col" className="px-3 py-2 font-medium">Date (UTC)</th><th scope="col" className="px-3 py-2 font-medium">Channel</th><th scope="col" className="px-3 py-2 text-right font-medium">Credits used</th></tr>
-                      </thead>
-                      <tbody className="divide-y">
-                        {wallet.usage.map((row) => (
-                          <tr key={row.day + row.channel}>
-                            <td className="px-3 py-2 tabular-nums">{row.day}</td>
-                            <td className="px-3 py-2">{channelName(row.channel)}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{credits(row.micros)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
                 </div>
               )}
             </CardContent>
           </Card>
         </section>
+
+        {sub?.canManage && (
+          <section className="space-y-4">
+            <h2 className="text-lg font-semibold">Invoices</h2>
+            <Card>
+              <CardContent className="p-5">
+                {!invoices ? <Skeleton className="h-24 w-full" /> : !invoices.length ? <p className="text-sm text-muted-foreground">No invoices yet. They appear here after your first payment.</p> : (
+                  <div className="max-h-80 overflow-y-auto rounded-md border">
+                    <table className="w-full text-left text-sm">
+                      <caption className="sr-only">Subscription invoices</caption>
+                      <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
+                        <tr><th scope="col" className="px-3 py-2 font-medium">Date</th><th scope="col" className="px-3 py-2 font-medium">Invoice</th><th scope="col" className="px-3 py-2 font-medium">Status</th><th scope="col" className="px-3 py-2 text-right font-medium">Amount</th><th scope="col" className="px-3 py-2"><span className="sr-only">Download</span></th></tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {invoices.map((inv) => (
+                          <tr key={inv.id}>
+                            <td className="px-3 py-2 tabular-nums">{date(inv.date)}</td>
+                            <td className="px-3 py-2">{inv.number ?? "—"}</td>
+                            <td className="px-3 py-2">{inv.status === "paid" ? "Paid" : "Due"}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{(inv.amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}</td>
+                            <td className="px-3 py-2 text-right">
+                              {(inv.pdf || inv.url) && (
+                                <a href={inv.pdf || inv.url || undefined} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+                                  <Download className="h-4 w-4" aria-hidden="true" /> {inv.pdf ? "PDF" : "View"}
+                                </a>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </section>
+        )}
       </div>
     </PortalLayout>
   );

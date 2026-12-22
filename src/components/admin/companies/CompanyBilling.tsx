@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, errorMessage } from "@/lib/api";
 import { Panel, day, money } from "./company-info";
+import { formatCredits } from "@/lib/utils";
 
 type LimitKey = "teamSeats" | "kbDocuments" | "nurturedLeads";
 type LimitMap = Partial<Record<LimitKey, number | null>>;
@@ -47,7 +48,7 @@ const LIMITS: { key: LimitKey; label: string; short: string }[] = [
   { key: "kbDocuments", label: "Knowledge base documents", short: "documents" },
   { key: "nurturedLeads", label: "Leads in automatic nurture", short: "nurtured leads" },
 ];
-const signed = (micros: number) => `${micros > 0 ? "+" : ""}${money(micros)}`;
+const signed = (micros: number) => `${micros > 0 ? "+" : ""}${formatCredits(micros)}`;
 const SELECT = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring";
 const PRIMARY = "bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90";
 
@@ -148,8 +149,8 @@ export function CompanyBilling({ companyId, canManage, onChanged }: { companyId:
     <div className="space-y-5">
       <Panel>
         <div className="grid gap-6 sm:grid-cols-3">
-          <Stat label="Credits left" value={money(state.balanceMicros)} hint={`of ${money(state.budgetMicros)}`} tone={state.balanceMicros <= 0 ? "text-rose-700 dark:text-rose-400" : ""} />
-          <Stat label={`Used in ${month}`} value={money(state.month.chargedMicros)} hint="email, texts and AI" />
+          <Stat label="Credits left" value={formatCredits(state.balanceMicros)} hint={`of ${formatCredits(state.budgetMicros)}`} tone={state.balanceMicros <= 0 ? "text-rose-700 dark:text-rose-400" : ""} />
+          <Stat label={`Used in ${month}`} value={formatCredits(state.month.chargedMicros)} hint="email, texts and AI" />
           <Stat label="Our profit on usage" value={money(profit)} hint={`after a cost of ${money(state.month.costMicros)}, plan fee not included`} tone={profit < 0 ? "text-rose-700 dark:text-rose-400" : ""} />
         </div>
       </Panel>
@@ -241,7 +242,7 @@ function EditForm({ what, state, url, onCancel, onSaved }: {
       ready: Number(amount) > 0 && reason.trim().length >= 5,
       label: direction === "add" ? "Add credits" : "Remove credits",
       done: direction === "add" ? "Credits added." : "Credits removed.",
-      send: () => api.post(`${url}/credits`, { dollars: direction === "add" ? Number(amount) : -Number(amount), reason: reason.trim() }),
+      send: () => api.post(`${url}/credits`, { credits: direction === "add" ? Number(amount) : -Number(amount), reason: reason.trim() }),
     },
     plan: {
       ready: plan !== state.plan,
@@ -293,8 +294,8 @@ function EditForm({ what, state, url, onCancel, onSaved }: {
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="credit-amount">Amount (USD)</Label>
-              <Input id="credit-amount" className="h-10" type="number" required min={0.01} max={10000} step={0.01} value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Label htmlFor="credit-amount">Credits</Label>
+              <Input id="credit-amount" className="h-10" type="number" required min={1} max={10000000} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
           </div>
           <div className="space-y-1.5">
@@ -302,7 +303,7 @@ function EditForm({ what, state, url, onCancel, onSaved }: {
             <Input id="credit-reason" className="h-10" required minLength={5} maxLength={500} placeholder="Why is this changing?" value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
           {direction === "remove" && (
-            <p className="text-sm text-rose-700 dark:text-rose-400">They have {money(state.balanceMicros)}. At zero, AI replies, emails and texts stop until credits are added.</p>
+            <p className="text-sm text-rose-700 dark:text-rose-400">They have {formatCredits(state.balanceMicros)}. At zero, AI replies, emails and texts stop until credits are added.</p>
           )}
         </div>
       )}

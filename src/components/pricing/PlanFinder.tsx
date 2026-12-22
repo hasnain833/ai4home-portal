@@ -86,9 +86,9 @@ export function PlanFinder({ needs, onChange, result, yearly, signupHref }: {
                     </ul>
                   </div>
                 ) : <p>{result.below.name} covers this too, but costs more once you buy the extra credits.</p>}
-              {result.creditCents > 0 && (
+              {result.credits > 0 && (
                 <p>
-                  You would use about {usd(result.creditCents)} of credits a month. {result.plan.name} includes {usd(result.plan.limits.monthlyCreditsMicros / 10_000)}
+                  You would use about {result.credits.toLocaleString("en-US")} credits a month. {result.plan.name} includes {(result.plan.limits.monthlyCreditsMicros / 1_000).toLocaleString("en-US")}
                   {result.topUpCents > 0 ? `, so plan for about ${usd(result.topUpCents)} more a month.` : "."} This is an estimate.
                 </p>
               )}

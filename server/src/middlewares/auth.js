@@ -15,7 +15,7 @@ import { SUSPENDED_MESSAGE } from "../lib/company-suspension.js";
 import { resolveFeatures } from "../lib/features.js";
 export { requireFeature } from "../lib/features.js";
 import { featureUpgradePlans } from "../lib/plans.js";
-import { ACCESS_SELECT, trialLockBlocks } from "../lib/billing.js";
+import { ACCESS_SELECT, accessState, trialLockBlocks } from "../lib/billing.js";
 
 const TRADE_API_PREFIXES = ["/api/trade/", "/api/auth/"];
 // Read-only lock rules (methods, exempt routes and roles) live in lib/billing.js trialLockBlocks.
@@ -277,13 +277,11 @@ export async function requireAuth(req, res, next) {
       upgradePlans: featureUpgradePlans(isSuperAdmin ? null : dbUser.company),
     };
 
-    // An ended trial makes the portal read-only (data kept) until a plan is paid.
-    // Billing and sign-in/out keep working so the builder can choose a plan.
+    // Read-only until a plan or credits are bought; Billing and sign-in still work.
     if (trialLockBlocks({ isSuperAdmin, role: dbUser.role, method: req.method, url: req.originalUrl, company: dbUser.company })) {
-      return res.status(403).json({
-        code: "TRIAL_ENDED",
-        message: "Your free trial has ended. The portal is read-only until a plan is chosen in Billing.",
-      });
+      return res.status(403).json(accessState(dbUser.company).reason === "trial_ended"
+        ? { code: "TRIAL_ENDED", message: "Your free trial has ended. The portal is read-only until a plan is chosen in Billing." }
+        : { code: "CREDITS_USED", message: "Your company is out of credits. The portal is read-only until credits are added in Billing." });
     }
 
     next();

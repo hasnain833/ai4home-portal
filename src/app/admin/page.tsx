@@ -224,7 +224,7 @@ export default function SuperAdminOverviewPage() {
               </div>
               <Button variant="outline" size="sm" asChild className="w-full gap-2">
                 <Link href="/admin/costs">
-                  Review messaging <RefreshCw className="h-3.5 w-3.5" />
+                  Open Finance <RefreshCw className="h-3.5 w-3.5" />
                 </Link>
               </Button>
             </CardContent>

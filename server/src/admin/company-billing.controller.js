@@ -10,7 +10,7 @@ import { COUNT_LIMITS, cleanLimitOverrides, countUsed } from "../lib/plan-limits
 import { AI_MODELS, AI_MODELS_SETTING_KEY, SERVER_MODELS, forgetAiModels, getAiModels } from "../lib/ai-config.js";
 import { modelWorks } from "../lib/llm.js";
 
-const MAX_CREDIT_DOLLARS = 10_000;
+const MAX_CREDITS = 10_000_000;
 const MAX_TRIAL_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -68,19 +68,18 @@ export const getCompanyBilling = async (req, res) => {
 };
 
 export const adjustCompanyCredits = async (req, res) => {
-  const { dollars } = req.body || {};
+  const { credits } = req.body || {};
   const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 500) : "";
-  const cents = typeof dollars === "number" ? Math.round(dollars * 100) : NaN;
-  if (!cents || Math.abs(cents) > MAX_CREDIT_DOLLARS * 100) {
-    return res.status(400).json({ message: `Enter an amount up to $${MAX_CREDIT_DOLLARS.toLocaleString("en-US")}.` });
+  if (!Number.isInteger(credits) || !credits || Math.abs(credits) > MAX_CREDITS) {
+    return res.status(400).json({ message: `Enter whole credits, up to ${MAX_CREDITS.toLocaleString("en-US")}.` });
   }
   if (reason.length < 5) return res.status(400).json({ message: "Give a short reason (5 characters or more). It is kept in the history." });
   const { companyId } = req.params;
   if (!(await load(companyId))) return res.status(404).json(NOT_FOUND);
 
   const reference = `admin:${randomUUID()}`;
-  const result = await adjustCredits(companyId, cents * 10_000, reference);
-  await audit(req, "company.credits_adjusted", { requestedMicros: cents * 10_000, ...result, reason, reference });
+  const result = await adjustCredits(companyId, credits * 1000, reference);
+  await audit(req, "company.credits_adjusted", { requestedMicros: credits * 1000, ...result, reason, reference });
   return res.json(await billingState(await load(companyId)));
 };
 

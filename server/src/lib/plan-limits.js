@@ -3,7 +3,7 @@ import { getPlan } from "./plans.js";
 
 export class PlanLimitError extends Error {
   constructor(limit, maximum) {
-    const label = { teamSeats: "team members", kbDocuments: "knowledge base documents", nurturedLeads: "leads in automatic nurture" }[limit];
+    const label = { teamSeats: "team members", kbDocuments: "knowledge base documents", nurturedLeads: "leads in automatic nurture", communities: "communities" }[limit];
     super(`Your plan allows ${maximum} ${label}. Upgrade your plan to add more.`);
     this.status = 403;
     this.expose = true;
@@ -13,7 +13,7 @@ export class PlanLimitError extends Error {
   }
 }
 
-export const COUNT_LIMITS = ["teamSeats", "kbDocuments", "nurturedLeads"];
+export const COUNT_LIMITS = ["teamSeats", "kbDocuments", "nurturedLeads", "communities"];
 const MAX_LIMIT = 1_000_000;
 
 /** Valid Super Admin overrides only: a whole number, or null for unlimited. */
@@ -64,8 +64,29 @@ export async function countUsed(tx, companyId, limit) {
     return tx.campaignEnrollment.count({
       where: { campaign: { companyId, kind: "AUTO_180" }, status: { in: ["ACTIVE", "PAUSED"] } },
     });
+  } else if (limit === "communities") {
+    return tx.community.count({ where: { companyId } });
   }
   throw new Error(`Unsupported count limit: ${limit}`);
+}
+
+const DAILY = { EMAIL: "emailsPerDay", SMS: "smsSegmentsPerDay", AI: "aiCallsPerDay" };
+// Email and SMS limits count marketing only; ticket and booking messages always go.
+const MARKETING_SOURCES = ["nurture", "announcement", "automation"];
+
+/** True when the company has used today's (UTC) limit for this channel. */
+export async function dailyLimitReached(companyId, channel, source = null) {
+  if (!companyId || (channel !== "AI" && !MARKETING_SOURCES.includes(source))) return false;
+  const company = await prisma.company.findUnique({ where: { id: companyId }, select: { plan: true, limits: true } });
+  const max = company ? companyLimits(company)[DAILY[channel]] : null;
+  if (max == null) return false;
+  const since = new Date();
+  since.setUTCHours(0, 0, 0, 0);
+  const where = { companyId, channel, outcome: "sent", createdAt: { gte: since }, ...(channel !== "AI" && { source: { in: MARKETING_SOURCES } }) };
+  const used = channel === "SMS"
+    ? (await prisma.messageUsage.aggregate({ where, _sum: { units: true } }))._sum.units || 0
+    : await prisma.messageUsage.count({ where });
+  return used >= max;
 }
 
 export function createWithPlanLimit(companyId, limit, create) {

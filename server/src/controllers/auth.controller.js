@@ -601,13 +601,15 @@ export const signup = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const trialGrant = getPlan("trial").initialCreditsMicros;
+    const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
     const newCompany = await prisma.company.create({
       data: {
         name: companyName,
-        trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000),
+        trialEndsAt,
         creditBalanceMicros: trialGrant,
         creditBudgetMicros: trialGrant,
         creditLedger: { create: { kind: "grant", amountMicros: trialGrant, balanceMicros: trialGrant } },
+        creditGrants: { create: { kind: "trial", amountMicros: trialGrant, remainingMicros: trialGrant, expiresAt: trialEndsAt } },
         email: companyEmail,
         phone: companyPhone || null,
         address: companyAddress || null,

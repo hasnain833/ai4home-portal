@@ -2,6 +2,7 @@ import { inngest } from "../lib/inngest.js";
 import prisma from "../lib/prisma.js";
 import { validateLeadRow, leadDedupKeys } from "../lib/csv-validation.js";
 import { toCsv } from "../lib/utils.js";
+import { companyLimits } from "../lib/plan-limits.js";
 import { parseCsvText, parseCsvWithAliases, suggestLeadMapping, leadsFromMapping } from "../lib/csv-parse.js";
 
 const leadsFromBody = ({ headers, rows, mapping } = {}) =>
@@ -173,6 +174,12 @@ export const handleCsvUpload = async (req, res) => {
     return res.status(400).json({
       message: "Maximum 100,000 rows allowed per file.",
     });
+  }
+
+  const company = await prisma.company.findUnique({ where: { id: req.user.companyId }, select: { plan: true, limits: true } });
+  const maxRows = company && companyLimits(company).csvImportRows;
+  if (maxRows && leadsList.length > maxRows) {
+    return res.status(403).json({ code: "PLAN_LIMIT_REACHED", limit: "csvImportRows", maximum: maxRows, message: `Your plan allows up to ${maxRows} rows per import.` });
   }
 
   const job = await prisma.csvImportJob.create({

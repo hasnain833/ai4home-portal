@@ -5,6 +5,8 @@ import { FEATURES } from "../lib/features.js";
 import { LIVE_STATUSES, appUrl, ensureCustomer, stripe, stripeConfigured, syncSubscription } from "../lib/billing.js";
 
 export const CREDIT_PACKS = [25, 50, 100];
+/** Credits (micros of real cost) each pack price buys: 32% of the price, so packs keep a 68% margin. */
+export const CREDIT_PACK_MICROS = Object.freeze({ 25: 2_400_000, 50: 4_800_000, 100: 9_600_000 });
 
 // Plan extras that are not per-company switches.
 const EXTRA_FEATURE_NAMES = {
@@ -14,7 +16,6 @@ const EXTRA_FEATURE_NAMES = {
   "warranty.customPrompts": "Custom AI prompts",
 };
 
-/** Public price list for the pricing page: no company, no auth. Each plan lists what it adds to the one before. */
 export const publicPlans = (req, res) => {
   const names = Object.fromEntries([...FEATURES.map((f) => [f.key, f.name]), ...Object.entries(EXTRA_FEATURE_NAMES)]);
   const order = ["basic", "pro", "premium", "enterprise"];
@@ -72,6 +73,17 @@ export async function getBilling(req, res) {
   });
 }
 
+// Paid and open Stripe invoices, newest first, with their PDF links.
+export async function getInvoices(req, res) {
+  const company = await load(req.user.companyId);
+  if (!company?.stripeCustomerId || !stripeConfigured()) return res.json({ invoices: [] });
+  const { data } = await stripe().invoices.list({ customer: company.stripeCustomerId, limit: 24 });
+  res.json({ invoices: data.filter((i) => i.status === "paid" || i.status === "open").map((i) => ({
+    id: i.id, number: i.number, date: new Date(i.created * 1000).toISOString(), amountCents: i.status === "paid" ? i.amount_paid : i.amount_due,
+    status: i.status, pdf: i.invoice_pdf, url: i.hosted_invoice_url,
+  })) });
+}
+
 export async function createCheckoutSession(req, res) {
   const { plan, interval, workspace } = req.body || {};
   if (!SELF_SERVE_PLANS.includes(plan) || !Object.hasOwn(INTERVALS, interval)) {
@@ -94,7 +106,6 @@ export async function createCheckoutSession(req, res) {
   const lineItems = [{ price: price.id, quantity: 1 }];
   const setupFee = plan === "premium" ? setupFeeOwed(company) : null;
   if (setupFee) {
-    // A one-time line item in subscription mode is charged once, on the first invoice.
     lineItems.push({ quantity: 1, price_data: { currency: "usd", unit_amount: setupFee, product_data: { name: "Premium setup" } } });
   }
 
@@ -107,7 +118,6 @@ export async function createCheckoutSession(req, res) {
     subscription_data: { metadata: { companyId: company.id } },
     metadata: { purpose: "subscription", companyId: company.id, ...(setupFee && { setupFeeCents: String(setupFee) }) },
     allow_promotion_codes: true,
-    // A stale tab can't be paid later, after another one already started the subscription.
     expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
     success_url: `${back}?checkout=success`,
     cancel_url: `${back}?checkout=cancelled`,
@@ -115,10 +125,6 @@ export async function createCheckoutSession(req, res) {
   res.json({ url: session.url });
 }
 
-/**
- * The Stripe billing portal. `action: "cancel"` opens its cancel page and `plan` + `interval` opens its
- * confirm page for that plan; the builder confirms there. With neither, the portal home opens.
- */
 export async function createPortalSession(req, res) {
   const { action, plan, interval } = req.body || {};
   const change = plan !== undefined;
@@ -178,7 +184,7 @@ export async function createCreditCheckout(req, res) {
   const session = await stripe().checkout.sessions.create({
     mode: "payment",
     customer: await ensureCustomer(company),
-    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: pack * 100, product_data: { name: "Portal credits — $" + pack } } }],
+    line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: pack * 100, product_data: { name: `Portal credits — ${(CREDIT_PACK_MICROS[pack] / 1000).toLocaleString("en-US")} credits` } } }],
     metadata: { purpose: "credit_pack", companyId: company.id, pack: String(pack) },
     success_url: back,
     cancel_url: back,
@@ -195,7 +201,7 @@ async function creditPackPaid(session) {
   if (!company || company.id !== session.metadata.companyId) {
     throw Object.assign(new Error("Credit pack customer does not match its company."), { status: 400 });
   }
-  await applyPayment(company.id, "checkout:" + session.id, pack * 1_000_000, null);
+  await applyPayment(company.id, "checkout:" + session.id, CREDIT_PACK_MICROS[pack], null);
 }
 
 async function subscriptionCheckoutDone(session) {
@@ -206,10 +212,6 @@ async function subscriptionCheckoutDone(session) {
   }
 }
 
-/**
- * A refund or dispute takes back the credits its payment granted, in proportion. Credit packs were
- * granted under "checkout:<session>", monthly credits under "invoice:<id>".
- */
 async function paymentReversed(charge, reference, refundedCents, priorPrefix = reference) {
   if (!charge?.amount || !refundedCents) return;
   const share = refundedCents / charge.amount;

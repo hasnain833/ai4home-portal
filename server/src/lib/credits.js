@@ -1,31 +1,62 @@
 import prisma from "./prisma.js";
-import { getPlan } from "./plans.js";
+import { monthlyCredits } from "./plans.js";
 import { ACCESS_SELECT, canSpend } from "./billing.js";
 
-/** False when the company's credits are spent or its trial has ended (read-only). No company = platform. */
 export const hasCredits = async (id) => !id || canSpend(await prisma.company.findUnique({ where: { id }, select: ACCESS_SELECT }));
 
 async function locked(tx, id) {
-  const [company] = await tx.$queryRaw`SELECT id, plan, "creditBalanceMicros", "creditPurchasedMicros", "creditBudgetMicros", "creditRenewedAt" FROM "Company" WHERE id = ${id} FOR UPDATE`;
+  const [company] = await tx.$queryRaw`SELECT id, plan, "billingInterval", "creditBalanceMicros", "creditPurchasedMicros", "creditBudgetMicros", "creditRenewedAt" FROM "Company" WHERE id = ${id} FOR UPDATE`;
   if (!company) throw new Error("Company not found");
   return company;
 }
 
+// Credits per action (per text segment, per AI call). Balances store 1 credit as 1,000.
+export const CREDIT_PRICES = Object.freeze({ EMAIL: 2, SMS: 4, AI: 3 });
+// Floor: never below real cost at $0.0025 a credit.
+const COST_PER_CREDIT_MICROS = 2_500;
+
+export function creditCharge({ channel, units = 1, costMicros = 0, outcome = "sent" }) {
+  const listed = outcome === "sent" ? (CREDIT_PRICES[channel] ?? 0) * (channel === "AI" ? 1 : units) : 0;
+  return Math.max(listed * 1000, Math.ceil((costMicros * 1000) / COST_PER_CREDIT_MICROS));
+}
+
+const DAY = 86_400_000;
+const LIFE_DAYS = { monthly: 90, purchased: 365, admin: 365 };
+const SPEND_ORDER = { trial: 0, monthly: 0, purchased: 1, admin: 1 };
+
+export function addGrant(tx, companyId, kind, micros, reference = null, expiresAt = new Date(Date.now() + LIFE_DAYS[kind] * DAY)) {
+  return tx.creditGrant.create({ data: { companyId, kind, amountMicros: micros, remainingMicros: micros, expiresAt, reference } });
+}
+
+// Monthly and trial credits first, then bought ones; soonest expiry first. Caller holds the company lock.
+async function takeFromGrants(tx, companyId, micros, firstReference = null) {
+  const grants = (await tx.creditGrant.findMany({ where: { companyId, remainingMicros: { gt: 0 } } }))
+    .sort((a, b) => (b.reference === firstReference) - (a.reference === firstReference)
+      || SPEND_ORDER[a.kind] - SPEND_ORDER[b.kind] || a.expiresAt - b.expiresAt);
+  let left = micros;
+  for (const grant of grants) {
+    if (left <= 0) break;
+    const take = Math.min(left, Number(grant.remainingMicros));
+    await tx.creditGrant.update({ where: { id: grant.id }, data: { remainingMicros: Number(grant.remainingMicros) - take } });
+    left -= take;
+  }
+}
+
 export async function meterUsage(data) {
-  if (!data.companyId || !data.costMicros) return prisma.messageUsage.create({ data });
+  const charge = creditCharge(data);
+  if (!data.companyId || !charge) return prisma.messageUsage.create({ data });
   const companyId = data.companyId;
   const thresholds = await prisma.$transaction(async tx => {
     const company = await locked(tx, companyId);
     const before = Number(company.creditBalanceMicros);
-    const charge = Math.min(before, data.costMicros * 2);
-    if (charge < data.costMicros * 2) console.warn(`[Credits] Company ${companyId} ran out of credits: ${data.costMicros * 2 - charge} micros of ${data.channel} usage not charged.`);
     const balance = before - charge;
     const usage = await tx.messageUsage.create({ data: { ...data, chargedMicros: charge } });
     await tx.company.update({ where: { id: companyId }, data: {
-      creditBalanceMicros: balance, creditPurchasedMicros: Math.min(balance, Number(company.creditPurchasedMicros)),
+      creditBalanceMicros: balance, creditPurchasedMicros: Math.max(0, Math.min(balance, Number(company.creditPurchasedMicros))),
     } });
     await tx.creditLedger.create({ data: { companyId, kind: "usage", reference: usage.id, amountMicros: -charge, balanceMicros: balance } });
-    return [80, 100].filter(percent => {
+    await takeFromGrants(tx, companyId, charge);
+    return [50, 80, 100].filter(percent => {
       const boundary = Number(company.creditBudgetMicros) * (100 - percent) / 100;
       return before > boundary && balance <= boundary;
     });
@@ -53,30 +84,27 @@ export async function applyPayment(companyId, reference, pack, renewal) {
     if (renewal && company.creditRenewedAt && renewal <= company.creditRenewedAt) return;
     const before = Number(company.creditBalanceMicros);
     const purchased = Number(company.creditPurchasedMicros) + pack;
-    const monthly = getPlan(company.plan).limits.monthlyCreditsMicros;
+    const monthly = monthlyCredits(company.plan, company.billingInterval);
     if (renewal && !monthly) {
       console.error(`[Credits] Renewal ${reference} skipped: company ${companyId} is on plan "${company.plan}", which has no monthly credits.`);
       return;
     }
-    const balance = renewal ? purchased + monthly : before + pack;
+    const balance = renewal ? before + monthly + pack : before + pack;
     await tx.company.update({ where: { id: companyId }, data: {
       creditBalanceMicros: balance, creditPurchasedMicros: purchased,
       creditBudgetMicros: renewal ? balance : Number(company.creditBudgetMicros) + pack,
       ...(renewal && { creditRenewedAt: renewal }),
     } });
     await tx.creditLedger.create({ data: { companyId, reference, kind: renewal ? "monthly_reset" : "top_up", amountMicros: balance - before, balanceMicros: balance } });
+    await addGrant(tx, companyId, renewal ? "monthly" : "purchased", balance - before, reference);
   });
 }
 
-/**
- * A Super Admin adds (positive) or removes (negative) credits. Added credits count as purchased, so the
- * monthly reset keeps them. The balance never goes below zero. Returns what was applied.
- */
 export async function adjustCredits(companyId, micros, reference) {
   return prisma.$transaction(async tx => {
     const company = await locked(tx, companyId);
     const before = Number(company.creditBalanceMicros);
-    const applied = Math.max(-before, micros);
+    const applied = Math.max(-Math.max(0, before), micros);
     const balance = before + applied;
     await tx.company.update({ where: { id: companyId }, data: {
       creditBalanceMicros: balance,
@@ -84,19 +112,12 @@ export async function adjustCredits(companyId, micros, reference) {
       creditBudgetMicros: Math.max(balance, Number(company.creditBudgetMicros) + applied),
     } });
     await tx.creditLedger.create({ data: { companyId, kind: "admin_adjustment", reference, amountMicros: applied, balanceMicros: balance } });
+    if (applied > 0) await addGrant(tx, companyId, "admin", applied, reference);
+    else await takeFromGrants(tx, companyId, -applied);
     return { appliedMicros: applied, balanceMicros: balance };
   });
 }
 
-/**
- * Takes back credits granted by a payment that was refunded or disputed. `grantReference` is the
- * ledger reference of the grant ("checkout:<session>" or "invoice:<id>"); `share` is the refunded
- * fraction (0..1), cumulative: entries already written under `priorPrefix` count as taken back.
- * A plan refund takes only what is left of the plan's monthly credits, never purchased ones, and nothing
- * once a newer invoice or plan has replaced that month.
- * Idempotent by `reference`. The balance never goes below zero: what was already
- * spent is logged, not recovered.
- */
 export async function reverseCredit(grantReference, reference, share, priorPrefix = reference) {
   return prisma.$transaction(async tx => {
     const grant = await tx.creditLedger.findUnique({ where: { reference: grantReference } });
@@ -107,18 +128,14 @@ export async function reverseCredit(grantReference, reference, share, priorPrefi
     const purchased = Number(company.creditPurchasedMicros);
     const before = Number(company.creditBalanceMicros);
     let granted = Math.max(0, Number(grant.amountMicros));
-    let available = before;
+    let available = Math.max(0, before);
     const isPlan = grant.kind === "monthly_reset";
     if (isPlan) {
-      // Later "monthly:" grants are months of the same yearly invoice, so they don't replace it.
       const replaced = await tx.creditLedger.findFirst({ where: {
         companyId: company.id, kind: "monthly_reset", createdAt: { gt: grant.createdAt },
         OR: [{ reference: { startsWith: "invoice:" } }, { reference: { startsWith: "plan:" } }],
       } });
-      // The ledger stores the balance change, which is less than the monthly credits when some were left over.
-      // ponytail: uses today's plan, so a partial refund after a mid-cycle plan switch is approximate;
-      // store the granted amount on the ledger if that matters.
-      granted = getPlan(company.plan).limits.monthlyCreditsMicros || granted;
+      granted = monthlyCredits(company.plan, company.billingInterval) || granted;
       available = replaced ? 0 : Math.max(0, before - purchased);
     }
     const alreadyTaken = prior.reduce((sum, e) => sum - Number(e.amountMicros), 0);
@@ -130,7 +147,29 @@ export async function reverseCredit(grantReference, reference, share, priorPrefi
       creditPurchasedMicros: Math.min(balance, Math.max(0, purchased - (isPlan ? 0 : taken))),
     } });
     await tx.creditLedger.create({ data: { companyId: company.id, kind: "refund", reference, amountMicros: -taken, balanceMicros: balance } });
+    await takeFromGrants(tx, company.id, taken, grantReference);
     if (taken < wanted) console.error(`[Credits] Refund ${reference}: ${wanted - taken} micros were already spent or expired for company ${company.id}.`);
     return { reversed: taken, companyId: company.id };
   });
+}
+
+/** Zeroes expired grants and takes them off the balance. */
+export async function expireGrants(now = new Date()) {
+  const due = await prisma.creditGrant.findMany({ where: { expiresAt: { lte: now }, remainingMicros: { gt: 0 } }, select: { id: true, companyId: true } });
+  for (const { id, companyId } of due) {
+    await prisma.$transaction(async tx => {
+      const company = await locked(tx, companyId);
+      const grant = await tx.creditGrant.findUnique({ where: { id } });
+      const left = Number(grant.remainingMicros);
+      if (left <= 0) return;
+      const before = Number(company.creditBalanceMicros);
+      const balance = before - Math.min(left, Math.max(0, before));
+      const bought = grant.kind === "purchased" || grant.kind === "admin";
+      const purchased = Number(company.creditPurchasedMicros) - (bought ? before - balance : 0);
+      await tx.creditGrant.update({ where: { id }, data: { remainingMicros: 0 } });
+      await tx.company.update({ where: { id: companyId }, data: { creditBalanceMicros: balance, creditPurchasedMicros: Math.max(0, Math.min(balance, purchased)) } });
+      await tx.creditLedger.create({ data: { companyId, kind: "expired", reference: `expire:${id}`, amountMicros: balance - before, balanceMicros: balance } });
+    });
+  }
+  return due.length;
 }

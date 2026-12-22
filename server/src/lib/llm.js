@@ -1,4 +1,5 @@
 import { hasCredits } from "../lib/credits.js";
+import { dailyLimitReached } from "../lib/plan-limits.js";
 import {
   resolveAiConfig,
   recordAiUsage,
@@ -98,7 +99,7 @@ async function callAnthropic({ cfg, companyId, system, user, messages, maxTokens
 
 export async function chat({ companyId, system, user, messages, maxTokens = 700, source = null }) {
   // Same as "no provider": callers already handle null. Customer chats send their own holding reply.
-  if (!(await hasCredits(companyId))) return null;
+  if (!(await hasCredits(companyId)) || (await dailyLimitReached(companyId, "AI"))) return null;
   const cfg = await resolveAiConfig();
   if (!cfg.provider) {
     console.warn(`[LLM] No AI provider available for company=${companyId} (${cfg.reason}).`);
@@ -140,7 +141,7 @@ export async function toolCall({
   effort,
   source = null,
 }) {
-  if (!(await hasCredits(companyId))) return null;
+  if (!(await hasCredits(companyId)) || (await dailyLimitReached(companyId, "AI"))) return null;
   let cfg = await resolveAiConfig();
   if (!cfg.provider) {
     console.warn(`[LLM] No AI provider available for company=${companyId} (${cfg.reason}).`);

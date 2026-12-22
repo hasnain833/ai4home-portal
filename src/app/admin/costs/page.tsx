@@ -1,149 +1,100 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Download, Loader2, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  CheckCircle2,
-  Loader2,
-  Mail,
-  MessageSquare,
-  RefreshCw,
-  Sparkles,
-} from "lucide-react";
-import { toast } from "sonner";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, errorMessage } from "@/lib/api";
-import { useAuth } from "@/contexts/AuthContext";
 import { AiModels } from "@/components/admin/AiModels";
 
-interface ChannelUsage {
-  units: number;
-  costMicros: number;
-}
-
-interface TenantSpend {
-  companyId: string | null;
-  name: string;
-  costMicros: number;
-  chargedMicros: number;
-  channels: Record<string, ChannelUsage>;
-}
-
-interface ChannelRow {
-  channel: string;
-  outcome: string;
-  units: number;
-  costMicros: number;
-}
-
-interface FailureCategory {
-  key: string;
-  channel: string;
-  outcome: string;
-  attempts: number;
-  units: number;
-  costMicros: number;
-}
-
-interface FailureEntry {
+interface CompanyRow {
   id: string;
-  channel: string;
-  provider: string | null;
-  outcome: string;
-  source: string | null;
-  recipient: string | null;
-  units: number;
-  costMicros: number;
-  createdAt: string;
-  companyName: string;
+  name: string;
+  plan: string;
+  interval: string | null;
+  planPriceCents: number;
+  revenueCents: number | null;
+  costCents: number;
+  creditsUsed: number;
+  creditsLeft: number;
+  costShare: number | null;
+  profitCents: number | null;
 }
 
-type Pricing = Record<string, number>;
+interface FinanceData {
+  month: string;
+  pricing: Record<string, number>;
+  overview: { revenueCents: number | null; costCents: number; fixedCents: number; profitCents: number | null; margin: number | null; stripeError: string | null };
+  companies: CompanyRow[];
+  actions: { channel: string; count: number; units: number; costCents: number; creditsCharged: number }[];
+  credits: { outstanding: Record<string, number>; expiringIn30Days: number; expiredThisMonth: number };
+}
 
-// Where each number comes from. None of these providers expose a per-unit price
-// the app can read back, so they are set from the plan or invoice by hand.
-const PRICING_FIELDS: { key: string; label: string; help: string }[] = [
-  {
-    key: "EMAIL",
-    label: "Email (per email)",
-    help: "Brevo bills per plan, not per email — divide your monthly cost by the emails it includes.",
-  },
-  {
-    key: "TELNYX_SMS",
-    label: "Telnyx (per segment)",
-    help: "Telnyx long-code list price is $0.004. Volume commitments lower this.",
-  },
-  {
-    key: "FAILED_SEND",
-    label: "Rejected send",
-    help: "Rejected before reaching a carrier, so normally free. Raise it only if your provider bills for these.",
-  },
+const PRICING_FIELDS = [
+  { key: "EMAIL", label: "Email (per email)", help: "Brevo bills per plan: divide the monthly cost by the emails it includes." },
+  { key: "TELNYX_SMS", label: "Telnyx (per segment)", help: "Telnyx long-code list price is $0.004." },
+  { key: "FAILED_SEND", label: "Rejected send", help: "Normally free. Raise it only if the provider bills for these." },
 ];
+const ACTION_UNIT: Record<string, string> = { EMAIL: "Email", SMS: "Text segment", AI: "AI call" };
+const CAP = 0.3;
 
-interface SpendData {
-  monthToDate: { tenants: TenantSpend[]; totalCostMicros: number; totalChargedMicros: number };
-  byChannel: ChannelRow[];
-  monthly: { month: string; costMicros: number }[];
-  pricing: Pricing;
-  emailSender: { configured: boolean; sendingAddress: string };
-  failures: {
-    categories: FailureCategory[];
-    recent: FailureEntry[];
-  };
+const usd = (cents: number | null) => (cents === null ? "—" : (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }));
+const num = (n: number) => Math.round(n).toLocaleString("en-US");
+const pct = (n: number | null) => (n === null ? "—" : `${Math.round(n * 100)}%`);
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+function Stat({ label, value, hint, bad }: { label: string; value: string; hint?: string; bad?: boolean }) {
+  return (
+    <Card>
+      <CardContent className="p-5">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className={`mt-1 text-2xl font-semibold tabular-nums ${bad ? "text-rose-600" : ""}`}>{value}</p>
+        {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      </CardContent>
+    </Card>
+  );
 }
 
-// Costs are stored in millionths of a dollar to keep the ledger integer-only.
-const money = (micros: number) =>
-  `$${(micros / 1_000_000).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+function exportCsv(data: FinanceData) {
+  const head = ["Company", "Plan", "Interval", "Plan price", "Revenue", "Usage cost", "% of price", "Credits used", "Credits left", "Profit"];
+  const rows = data.companies.map((c) => [
+    c.name, c.plan, c.interval ?? "", c.planPriceCents / 100, c.revenueCents === null ? "" : c.revenueCents / 100,
+    c.costCents / 100, c.costShare === null ? "" : Math.round(c.costShare * 100), Math.round(c.creditsUsed), Math.round(c.creditsLeft),
+    c.profitCents === null ? "" : c.profitCents / 100,
+  ]);
+  const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  link.download = `finance-${data.month}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
 
-const CHANNEL_META: Record<string, { label: string; icon: typeof Mail }> = {
-  EMAIL: { label: "Email", icon: Mail },
-  SMS: { label: "SMS", icon: MessageSquare },
-  AI: { label: "AI", icon: Sparkles },
-};
-
-const UNIT_LABEL: Record<string, string> = {
-  EMAIL: "emails",
-  SMS: "segments",
-  AI: "tokens",
-};
-
-export default function AdminCostsPage() {
-  const { user } = useAuth();
-  const [data, setData] = useState<SpendData | null>(null);
+export default function AdminFinancePage() {
+  const [month, setMonth] = useState(thisMonth);
+  const [data, setData] = useState<FinanceData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [rates, setRates] = useState<Pricing | null>(null);
-  const [savingRates, setSavingRates] = useState(false);
+  const [fixed, setFixed] = useState("");
+  const [rates, setRates] = useState<Record<string, number> | null>(null);
+  const [saving, setSaving] = useState("");
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
-      const body = await api.get<SpendData>("/api/admin/messaging/spend");
+      const body = await api.get<FinanceData>(`/api/admin/finance?month=${month}`);
       setData(body);
       setRates(body.pricing);
+      setFixed(String(body.overview.fixedCents / 100));
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [month]);
 
   useEffect(() => {
     void (async () => {
@@ -151,271 +102,173 @@ export default function AdminCostsPage() {
     })();
   }, [load]);
 
-  const saveRates = async () => {
-    if (!rates) return;
-    setSavingRates(true);
+  const save = async (key: string, send: () => Promise<unknown>) => {
+    setSaving(key);
     try {
-      await api.patch("/api/admin/messaging/pricing", { pricing: rates });
-      toast.success("Rates updated");
+      await send();
+      toast.success("Saved");
       await load();
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
-      setSavingRates(false);
+      setSaving("");
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-24 text-muted-foreground">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
-  }
-
-  if (!data) return null;
-
-  const totals = data.byChannel.reduce<Record<string, ChannelUsage>>((acc, row) => {
-    const bucket = acc[row.channel] || { units: 0, costMicros: 0 };
-    acc[row.channel] = {
-      units: bucket.units + row.units,
-      costMicros: bucket.costMicros + row.costMicros,
-    };
-    return acc;
-  }, {});
+  const o = data?.overview;
+  const outstanding = data ? Object.entries(data.credits.outstanding) : [];
 
   return (
-    <div className="space-y-6 p-4 md:p-6 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold">Usage &amp; Costs</h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            What the platform is spending on email, SMS and AI across every tenant.
-          </p>
+          <h1 className="text-2xl font-bold md:text-3xl">Finance</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Revenue, real costs and profit. Only the Super Admin sees this page.</p>
         </div>
-        <Button variant="outline" onClick={load} className="gap-2">
-          <RefreshCw className="h-4 w-4" />
-          Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Label htmlFor="finance-month" className="sr-only">Month</Label>
+          <Input id="finance-month" type="month" value={month} max={thisMonth()} onChange={(e) => setMonth(e.target.value || thisMonth())} className="w-40" />
+          <Button variant="outline" onClick={load} className="gap-2"><RefreshCw className="h-4 w-4" /> Refresh</Button>
+          <Button variant="outline" onClick={() => data && exportCsv(data)} disabled={!data} className="gap-2"><Download className="h-4 w-4" /> Export CSV</Button>
+        </div>
       </div>
 
-      {/* Channel totals */}
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
-        {["EMAIL", "SMS", "AI"].map((channel) => {
-          const meta = CHANNEL_META[channel];
-          const Icon = meta.icon;
-          const t = totals[channel] || { units: 0, costMicros: 0 };
-          return (
-            <Card key={channel}>
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-2 text-muted-foreground text-xs font-semibold uppercase">
-                  <Icon className="h-4 w-4" />
-                  {meta.label}
-                </div>
-                <p className="text-2xl font-bold mt-2">{money(t.costMicros)}</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {t.units.toLocaleString()} {UNIT_LABEL[channel]} · last 6 months
-                </p>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Sending identity */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Email sender</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div>
-            {data.emailSender.configured ? (
-              <p className="flex items-center gap-2 text-sm">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Sending as{" "}
-                <span className="font-mono">{data.emailSender.sendingAddress}</span>
-              </p>
-            ) : (
-              <p className="text-sm text-amber-600">
-                No platform SMTP credentials are set — no email can be sent.
-              </p>
-            )}
+      {loading && !data ? (
+        <div className="flex justify-center py-24 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" /></div>
+      ) : data && o ? (
+        <>
+          {o.stripeError && <p role="alert" className="rounded-md border border-rose-300 px-4 py-3 text-sm text-rose-700">Stripe revenue could not be loaded: {o.stripeError}</p>}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <Stat label="Revenue" value={usd(o.revenueCents)} hint={o.revenueCents === null ? "Stripe is not set up" : "Paid invoices and credit packs"} />
+            <Stat label="Usage cost" value={usd(o.costCents)} hint="AI, email and texts" />
+            <Stat label="Fixed costs" value={usd(o.fixedCents)} hint="Set below" />
+            <Stat label="Profit" value={usd(o.profitCents)} bad={o.profitCents !== null && o.profitCents < 0} />
+            <Stat label="Margin" value={pct(o.margin)} hint="Target 60–70%" bad={o.margin !== null && o.margin < 0.6} />
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Delivery failures */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Delivery failures</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Failed and unconfigured messaging attempts recorded in the last 6 months.
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          {data.failures.categories.length === 0 ? (
-            <div className="flex items-center gap-2 py-3 text-sm text-emerald-700 dark:text-emerald-400">
-              <CheckCircle2 className="h-4 w-4" />
-              No delivery failures recorded.
-            </div>
-          ) : (
-            <>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {data.failures.categories.map((category) => (
-                  <div key={category.key} className="rounded-md border bg-muted/20 p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="font-semibold">
-                        {CHANNEL_META[category.channel]?.label || category.channel}
-                      </p>
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                        {category.outcome.replaceAll("_", " ")}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-2xl font-bold">{category.attempts.toLocaleString()}</p>
-                    <p className="text-xs text-muted-foreground">
-                      attempts · {category.units.toLocaleString()} {UNIT_LABEL[category.channel] || "units"}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="overflow-x-auto rounded-md border">
-                <div className="border-b bg-muted/20 px-4 py-2 text-xs font-medium text-muted-foreground">
-                  Latest 5 failures
-                </div>
+          <Card>
+            <CardHeader><CardTitle className="text-base">Companies</CardTitle></CardHeader>
+            <CardContent className="overflow-x-auto p-0">
+              {!data.companies.length ? <p className="py-12 text-center text-sm text-muted-foreground">No paying companies or usage this month.</p> : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Tenant</TableHead>
-                      <TableHead>Recipient</TableHead>
-                      <TableHead>Source</TableHead>
-                      <TableHead className="text-right">When</TableHead>
+                      <TableHead>Company</TableHead>
+                      <TableHead>Plan</TableHead>
+                      <TableHead className="text-right">Plan price / month</TableHead>
+                      <TableHead className="text-right">Revenue</TableHead>
+                      <TableHead className="text-right">Usage cost</TableHead>
+                      <TableHead className="text-right">Of plan price</TableHead>
+                      <TableHead className="text-right">Credits used</TableHead>
+                      <TableHead className="text-right">Credits left</TableHead>
+                      <TableHead className="text-right">Profit</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {data.failures.recent.map((failure) => (
-                      <TableRow key={failure.id}>
-                        <TableCell className="font-medium">
-                          {CHANNEL_META[failure.channel]?.label || failure.channel} · {failure.outcome.replaceAll("_", " ")}
-                        </TableCell>
-                        <TableCell>{failure.companyName}</TableCell>
-                        <TableCell className="font-mono text-xs">{failure.recipient || "Not recorded"}</TableCell>
-                        <TableCell className="text-muted-foreground">{failure.source || failure.provider || "Unknown"}</TableCell>
-                        <TableCell className="whitespace-nowrap text-right text-muted-foreground">
-                          {new Date(failure.createdAt).toLocaleString()}
-                        </TableCell>
+                    {data.companies.map((c) => (
+                      <TableRow key={c.id}>
+                        <TableCell className="font-medium">{c.name}</TableCell>
+                        <TableCell>{c.plan}{c.interval === "year" ? " (yearly)" : ""}</TableCell>
+                        <TableCell className="text-right tabular-nums">{c.planPriceCents ? usd(c.planPriceCents) : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{usd(c.revenueCents)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{usd(c.costCents)}</TableCell>
+                        <TableCell className={`text-right tabular-nums ${c.costShare !== null && c.costShare > CAP ? "font-semibold text-rose-600" : ""}`}>{pct(c.costShare)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{num(c.creditsUsed)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{num(c.creditsLeft)}</TableCell>
+                        <TableCell className={`text-right tabular-nums ${c.profitCents !== null && c.profitCents < 0 ? "text-rose-600" : ""}`}>{usd(c.profitCents)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
+              )}
+            </CardContent>
+          </Card>
 
-      {/* Rates */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Rates</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            What each unit costs you, in millionths of a dollar — 1250 is $0.00125.
-            These start at each provider&apos;s published list price; correct them from
-            your own invoices, since neither Brevo nor Telnyx exposes a per-unit
-            rate this page could read automatically. Every figure above is derived
-            from these, and changing one affects new sends only, not spend already
-            recorded.
-          </p>
-          <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-            {rates &&
-              PRICING_FIELDS.map(({ key, label, help }) => (
-                <div key={key} className="space-y-1.5">
-                  <Label htmlFor={`rate-${key}`} className="text-xs font-semibold">
-                    {label}
-                  </Label>
-                  <Input
-                    id={`rate-${key}`}
-                    type="number"
-                    min="0"
-                    value={rates[key] ?? 0}
-                    onChange={(e) =>
-                      setRates((r) => ({ ...(r || {}), [key]: Number(e.target.value) }))
-                    }
-                  />
-                  <p className="text-[11px] font-medium">
-                    ${((rates[key] ?? 0) / 1_000_000).toFixed(6)}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground leading-snug">{help}</p>
-                </div>
-              ))}
-          </div>
-          <Button onClick={saveRates} disabled={savingRates} className="gap-2">
-            {savingRates && <Loader2 className="h-4 w-4 animate-spin" />}
-            Save rates
-          </Button>
-        </CardContent>
-      </Card>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHeader><CardTitle className="text-base">Cost per action</CardTitle></CardHeader>
+              <CardContent className="overflow-x-auto p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Action</TableHead>
+                      <TableHead className="text-right">Sent</TableHead>
+                      <TableHead className="text-right">Cost</TableHead>
+                      <TableHead className="text-right">Average cost</TableHead>
+                      <TableHead className="text-right">Credits charged</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.actions.map((a) => {
+                      const per = a.channel === "SMS" ? a.units : a.count;
+                      return (
+                        <TableRow key={a.channel}>
+                          <TableCell>{ACTION_UNIT[a.channel] ?? a.channel}</TableCell>
+                          <TableCell className="text-right tabular-nums">{num(per)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{usd(a.costCents)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{per ? `$${(a.costCents / 100 / per).toFixed(4)}` : "—"}</TableCell>
+                          <TableCell className="text-right tabular-nums">{num(a.creditsCharged)}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
 
-      {user?.isSuperAdmin && <AiModels />}
-
-      {/* Per-tenant spend */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            Spend this month
-            <span className="ml-2 text-muted-foreground font-normal">
-              {money(data.monthToDate.totalCostMicros)} cost, {money(data.monthToDate.totalChargedMicros)} credits used,{" "}
-              {money(data.monthToDate.totalChargedMicros - data.monthToDate.totalCostMicros)} profit
-            </span>
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">Profit is the credits builders used less what the usage cost us. Plan fees are not included. Platform usage has no charge.</p>
-        </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          {data.monthToDate.tenants.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-12">
-              Nothing sent yet this month.
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Tenant</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>SMS</TableHead>
-                  <TableHead>AI</TableHead>
-                  <TableHead className="text-right">Cost</TableHead>
-                  <TableHead className="text-right">Credits used</TableHead>
-                  <TableHead className="text-right">Profit</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.monthToDate.tenants.map((t) => (
-                  <TableRow key={t.companyId || "unattributed"}>
-                    <TableCell className="font-semibold">{t.name}</TableCell>
-                    {["EMAIL", "SMS", "AI"].map((c) => (
-                      <TableCell key={c} className="text-muted-foreground text-sm">
-                        {t.channels[c]
-                          ? `${money(t.channels[c].costMicros)} · ${t.channels[c].units.toLocaleString()}`
-                          : "—"}
-                      </TableCell>
-                    ))}
-                    <TableCell className="text-right font-semibold">
-                      {money(t.costMicros)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{money(t.chargedMicros)}</TableCell>
-                    <TableCell className={`text-right font-semibold tabular-nums ${t.chargedMicros < t.costMicros ? "text-rose-600" : "text-emerald-600"}`}>
-                      {money(t.chargedMicros - t.costMicros)}
-                    </TableCell>
-                  </TableRow>
+            <Card>
+              <CardHeader><CardTitle className="text-base">Credits</CardTitle></CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                {outstanding.map(([kind, credits]) => (
+                  <div key={kind} className="flex justify-between"><span>Unused {kind} credits</span><span className="tabular-nums">{num(credits)}</span></div>
                 ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+                <div className="flex justify-between"><span>Expiring in the next 30 days</span><span className="tabular-nums">{num(data.credits.expiringIn30Days)}</span></div>
+                <div className="flex justify-between"><span>Expired this month</span><span className="tabular-nums">{num(data.credits.expiredThisMonth)}</span></div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHeader><CardTitle className="text-base">Fixed costs</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-sm text-muted-foreground">Hosting, the Brevo plan, Telnyx numbers and other tools, per month.</p>
+                <div className="flex items-end gap-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="fixed-costs">Monthly total (USD)</Label>
+                    <Input id="fixed-costs" type="number" min={0} step={0.01} value={fixed} onChange={(e) => setFixed(e.target.value)} className="w-40" />
+                  </div>
+                  <Button disabled={!!saving} onClick={() => save("fixed", () => api.put("/api/admin/finance/fixed-costs", { monthlyCents: Math.round(Number(fixed) * 100) }))} className="gap-2">
+                    {saving === "fixed" && <Loader2 className="h-4 w-4 animate-spin" />} Save
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader><CardTitle className="text-base">Provider rates</CardTitle></CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">What each unit costs us, in millionths of a dollar (1250 is $0.00125). Changes apply to new sends only.</p>
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+                  {rates && PRICING_FIELDS.map(({ key, label, help }) => (
+                    <div key={key} className="space-y-1.5">
+                      <Label htmlFor={`rate-${key}`} className="text-xs font-semibold">{label}</Label>
+                      <Input id={`rate-${key}`} type="number" min="0" value={rates[key] ?? 0} onChange={(e) => setRates((r) => ({ ...(r || {}), [key]: Number(e.target.value) }))} />
+                      <p className="text-[11px] font-medium">${((rates[key] ?? 0) / 1_000_000).toFixed(6)}</p>
+                      <p className="text-[11px] leading-snug text-muted-foreground">{help}</p>
+                    </div>
+                  ))}
+                </div>
+                <Button disabled={!!saving} onClick={() => save("rates", () => api.patch("/api/admin/messaging/pricing", { pricing: rates }))} className="gap-2">
+                  {saving === "rates" && <Loader2 className="h-4 w-4 animate-spin" />} Save rates
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+
+          <AiModels />
+        </>
+      ) : null}
     </div>
   );
 }

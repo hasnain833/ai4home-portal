@@ -426,7 +426,7 @@ export const runNurtureCampaign = inngest.createFunction(
           return {
             channel: "SMS",
             attempted: true,
-            outcome: smsResult.creditsExhausted ? "credits_exhausted" : smsResult.outcome,
+            outcome: smsResult.creditsExhausted ? "credits_exhausted" : smsResult.dailyLimit ? "daily_limit" : smsResult.outcome,
             success: smsSent(smsResult),
             error: smsSent(smsResult) ? null : (smsResult.error || "Unknown error"),
             body: finalBody,
@@ -435,8 +435,8 @@ export const runNurtureCampaign = inngest.createFunction(
         return { channel: currentStep.type, attempted: false };
       });
 
-      // The last credits went between the check above and the send. Nothing went out, so put the step back.
-      if (sendResult.outcome === "credits_exhausted") {
+      // Nothing went out (no credits or daily limit), so put the step back.
+      if (sendResult.outcome === "credits_exhausted" || sendResult.outcome === "daily_limit") {
         await step.run(`unclaim-step-${currentStep.position}`, async () =>
           prisma.campaignEnrollment.updateMany({
             where: { id: enrollment.id, status: "ACTIVE", currentStepPosition: nextPosition },

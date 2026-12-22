@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatCredits } from "@/lib/utils";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -32,14 +33,13 @@ const label = (action: string) => {
   return LABELS[action] || text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-const usd = (micros: number) => (micros / 1_000_000).toLocaleString("en-US", { style: "currency", currency: "USD" });
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}T/.test(value);
 const words = (key: string) => key.replace(/Micros$/, "").replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ").toLowerCase();
 const LIMITS = new Set(["teamSeats", "kbDocuments", "nurturedLeads"]);
 function show(key: string, value: unknown): string {
   if (value === null || value === undefined) return LIMITS.has(key) ? "unlimited" : "none";
   if (typeof value === "boolean") return value ? "on" : "off";
-  if (typeof value === "number" && key.endsWith("Micros")) return usd(value);
+  if (typeof value === "number" && key.endsWith("Micros")) return formatCredits(value);
   if (typeof value === "string") return isDate(value) ? new Date(value).toLocaleDateString() : value;
   if (typeof value !== "object") return String(value);
   const parts = Object.entries(value).map(([k, v]) => `${words(k)} ${show(k, v)}`);
@@ -49,7 +49,7 @@ function show(key: string, value: unknown): string {
 const HIDDEN = new Set(["reference", "requestedMicros"]);
 function details({ action, metadata }: Entry) {
   // The setup fee is stored in cents.
-  const value = (k: string, v: unknown) => (action === "company.setup_fee_updated" && typeof v === "number" ? usd(v * 10_000) : show(k, v));
+  const value = (k: string, v: unknown) => (action === "company.setup_fee_updated" && typeof v === "number" ? (v / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }) : show(k, v));
   return Object.entries(metadata || {}).filter(([k]) => !HIDDEN.has(k)).map(([k, v]) => `${words(k)}: ${value(k, v)}`).join(" · ");
 }
 

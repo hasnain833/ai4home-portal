@@ -83,6 +83,7 @@ import {
   setWarrantyVersionLive,
   revertWarrantyToDefaults,
 } from "../admin/warranty-prompt-lab.controller.js";
+import { getFinance, setFixedCosts } from "../admin/finance.controller.js";
 import multer from "multer";
 import { handleUploadErrors } from "../middlewares/upload.js";
 
@@ -90,6 +91,8 @@ const router = express.Router();
 
 router.get("/messaging/spend", requireAuth, requireAdmin("costs"), getMessagingSpend);
 router.patch("/messaging/pricing", requireAuth, requireAdmin("costs"), setMessagingPricing);
+router.get("/finance", requireAuth, requireAdmin(), getFinance);
+router.put("/finance/fixed-costs", requireAuth, requireAdmin(), setFixedCosts);
 
 router.get("/companies", requireAuth, requireAdmin("companies.view", "support"), getCompanies);
 router.get("/companies/:companyId", requireAuth, requireAdmin("companies.view"), getCompanyRecord);

@@ -1,8 +1,3 @@
-// Proposed entitlements from docs/saas-plans.pdf (Dec 7, 2026).
-// Client confirmation is pending. Access and count limits use this catalog.
-// Both workspaces are included in every plan. Keys shared with features.js refer
-// to the existing switches; the additional keys describe capabilities to gate later.
-
 const BASIC_FEATURES = Object.freeze({
   "warranty.aiAgent": true,
   "warranty.widget": true,
@@ -12,7 +7,6 @@ const BASIC_FEATURES = Object.freeze({
   "warranty.trades": false,
   "warranty.scheduling": false,
   "warranty.reminders": false,
-  // Basic can upload a warranty document; editing the KB is a separate capability.
   "warranty.knowledgeBase": true,
   "warranty.knowledgeBaseEdit": false,
   "warranty.integrations": false,
@@ -45,18 +39,13 @@ const BASIC_FEATURES = Object.freeze({
   "account.fullService": false,
 });
 
-// Monthly list price in cents (SAAS Scope; Basic $199 confirmed Dec 17); yearly = 10 × monthly.
-// Stripe Prices carry lookup keys "<plan>_monthly" / "<plan>_yearly" (server/scripts/stripe-setup.js).
-// Enterprise is "Call us": billed by Stripe invoice, never through self-serve Checkout.
 export const PLAN_PRICES = Object.freeze({ basic: 19_900, pro: 29_900, premium: 49_900, enterprise: 400_000 });
-/** Free trial length for new sign-ups (client to confirm 14). */
 export const TRIAL_DAYS = 14;
 export const SELF_SERVE_PLANS = Object.freeze(["basic", "pro", "premium"]);
 export const INTERVALS = Object.freeze({ month: "monthly", year: "yearly" });
 
 export const priceLookupKey = (plan, interval) => `${plan}_${INTERVALS[interval]}`;
 
-/** "pro_yearly" → { plan: "pro", interval: "year" }; anything else → null. */
 export function planFromLookupKey(key) {
   const [plan, suffix] = String(key || "").split("_");
   const interval = Object.keys(INTERVALS).find((i) => INTERVALS[i] === suffix);
@@ -67,7 +56,6 @@ export function getPlan(id = "trial") {
   return Object.hasOwn(PLANS, id) ? PLANS[id] : PLANS.trial;
 }
 
-/** First paid plan offering a capability; explicit admin restrictions need support. */
 export function featureUpgradePlans(company) {
   if (!company) return {};
   const current = getPlan(company.plan);
@@ -116,20 +104,23 @@ const PREMIUM_FEATURES = Object.freeze({
   "sales.coach": true,
 });
 
-// Credits are USD integer micros: $1 = 1,000,000. Trial credits are a one-time
-// grant, not a monthly allowance. null means unlimited for count limits only.
-// Team seats, KB documents and active nurtured leads are per company.
 export const PLANS = Object.freeze({
   trial: Object.freeze({
     name: "Free trial",
-    features: Object.freeze({ ...PRO_FEATURES, "account.creditTopUp": false }),
+    features: Object.freeze({ ...PRO_FEATURES, "sales.salesforce": false, "account.creditTopUp": false }),
     limits: Object.freeze({
       teamSeats: 2,
       kbDocuments: 3,
-      nurturedLeads: 50,
+      nurturedLeads: 25,
       monthlyCreditsMicros: 0,
+      yearlyMonthlyCreditsMicros: 0,
+      communities: 1,
+      csvImportRows: 100,
+      emailsPerDay: 20,
+      smsSegmentsPerDay: 5,
+      aiCallsPerDay: 60,
     }),
-    initialCreditsMicros: 10_000_000,
+    initialCreditsMicros: 1_500_000,
   }),
   basic: Object.freeze({
     name: "Basic",
@@ -139,6 +130,12 @@ export const PLANS = Object.freeze({
       kbDocuments: 3,
       nurturedLeads: 0,
       monthlyCreditsMicros: 15_000_000,
+      yearlyMonthlyCreditsMicros: 12_000_000,
+      communities: null,
+      csvImportRows: null,
+      emailsPerDay: 150,
+      smsSegmentsPerDay: 30,
+      aiCallsPerDay: 300,
     }),
     initialCreditsMicros: 0,
   }),
@@ -149,7 +146,13 @@ export const PLANS = Object.freeze({
       teamSeats: 5,
       kbDocuments: 50,
       nurturedLeads: 500,
-      monthlyCreditsMicros: 50_000_000,
+      monthlyCreditsMicros: 24_000_000,
+      yearlyMonthlyCreditsMicros: 19_500_000,
+      communities: null,
+      csvImportRows: null,
+      emailsPerDay: 300,
+      smsSegmentsPerDay: 75,
+      aiCallsPerDay: 600,
     }),
     initialCreditsMicros: 0,
   }),
@@ -160,7 +163,13 @@ export const PLANS = Object.freeze({
       teamSeats: 15,
       kbDocuments: 200,
       nurturedLeads: 1_000,
-      monthlyCreditsMicros: 100_000_000,
+      monthlyCreditsMicros: 42_000_000,
+      yearlyMonthlyCreditsMicros: 34_500_000,
+      communities: null,
+      csvImportRows: null,
+      emailsPerDay: 600,
+      smsSegmentsPerDay: 150,
+      aiCallsPerDay: 1_200,
     }),
     initialCreditsMicros: 0,
   }),
@@ -175,8 +184,19 @@ export const PLANS = Object.freeze({
       teamSeats: null,
       kbDocuments: null,
       nurturedLeads: null,
-      monthlyCreditsMicros: 400_000_000,
+      monthlyCreditsMicros: 357_000_000,
+      yearlyMonthlyCreditsMicros: 297_000_000,
+      communities: null,
+      csvImportRows: null,
+      emailsPerDay: 2_000,
+      smsSegmentsPerDay: 500,
+      aiCallsPerDay: 4_000,
     }),
     initialCreditsMicros: 0,
   }),
 });
+
+export function monthlyCredits(planId, interval) {
+  const { limits } = getPlan(planId);
+  return interval === "year" ? limits.yearlyMonthlyCreditsMicros : limits.monthlyCreditsMicros;
+}

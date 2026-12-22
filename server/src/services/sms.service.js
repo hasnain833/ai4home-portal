@@ -1,4 +1,5 @@
 import { hasCredits } from "../lib/credits.js";
+import { dailyLimitReached } from "../lib/plan-limits.js";
 import prisma from "../lib/prisma.js";
 import { recordUsage, countSegments } from "../lib/usage.js";
 import { isCompanySuspended } from "../lib/company-suspension.js";
@@ -205,6 +206,7 @@ export function brandSmsBody(body, name) {
 
 export const sendSms = async ({ to, body, tag, companyId = null, source = null, brand = true, track = null }) => {
   if (!(await hasCredits(companyId))) return { outcome: SMS_OUTCOME.SKIPPED, to, body, creditsExhausted: true, error: "Company credits exhausted." };
+  if (await dailyLimitReached(companyId, "SMS", source)) return { outcome: SMS_OUTCOME.SKIPPED, to, body, dailyLimit: true, error: "Daily text limit reached." };
   if (await isCompanySuspended(companyId)) {
     return { outcome: SMS_OUTCOME.SUSPENDED, to, body, provider: null, error: "Company is suspended." };
   }

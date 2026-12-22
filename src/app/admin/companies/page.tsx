@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { isPlatformUser } from "@/lib/admin-permissions";
 import { api, errorMessage } from "@/lib/api";
+import { formatCredits } from "@/lib/utils";
 
 const trialEnding = (c: CompanyRecord) =>
   c.plan === "trial" && !paysThroughStripe(c) && !!c.trialEndsAt && new Date(c.trialEndsAt).getTime() - Date.now() <= TRIAL_ENDING_DAYS * DAY_MS;
@@ -45,7 +46,7 @@ function Credits({ company }: { company: CompanyRecord }) {
   const share = Math.max(0, Math.min(1, left / (Number(company.creditBudgetMicros) || 1)));
   return (
     <span>
-      <span className="block text-sm font-medium tabular-nums">{money(left)}</span>
+      <span className="block text-sm font-medium tabular-nums">{formatCredits(left)}</span>
       <span aria-hidden="true" className="mt-2 block h-[5px] w-24 overflow-hidden rounded-full bg-muted-foreground/15">
         <span className={`block h-full rounded-full ${lowCredits(company) ? "bg-rose-600" : "bg-[#0F3B3D] dark:bg-emerald-500"}`} style={{ width: `${share * 100}%` }} />
       </span>
