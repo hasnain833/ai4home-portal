@@ -2,11 +2,13 @@ import prisma from "../lib/prisma.js";
 import { applyPayment, reverseCredit } from "../lib/credits.js";
 import { PLANS, PLAN_PRICES, SELF_SERVE_PLANS, INTERVALS, TRIAL_DAYS, getPlan, priceLookupKey } from "../lib/plans.js";
 import { FEATURES } from "../lib/features.js";
+import { DAILY_LIMITS, companyLimits, dailyUsed } from "../lib/plan-limits.js";
 import { LIVE_STATUSES, appUrl, ensureCustomer, stripe, stripeConfigured, syncSubscription } from "../lib/billing.js";
+import { enterpriseDealEnded, enterpriseFirstPaid, enterpriseOverdue } from "../admin/enterprise.controller.js";
 
-export const CREDIT_PACKS = [25, 50, 100];
-/** Credits (micros of real cost) each pack price buys: 32% of the price, so packs keep a 68% margin. */
+// Credits each pack price buys (1 credit = 1,000).
 export const CREDIT_PACK_MICROS = Object.freeze({ 25: 2_400_000, 50: 4_800_000, 100: 9_600_000 });
+export const CREDIT_PACKS = Object.keys(CREDIT_PACK_MICROS).map(Number);
 
 // Plan extras that are not per-company switches.
 const EXTRA_FEATURE_NAMES = {
@@ -33,7 +35,7 @@ export const publicPlans = (req, res) => {
   });
   res.set("Cache-Control", "public, max-age=300");
   res.json({
-    trial: { days: TRIAL_DAYS, creditsMicros: PLANS.trial.initialCreditsMicros },
+    trial: { days: TRIAL_DAYS, creditsMicros: PLANS.trial.initialCreditsMicros, limits: PLANS.trial.limits },
     setupFee: { minCents: 50_000, maxCents: 150_000 },
     plans,
   });
@@ -53,9 +55,19 @@ const NOT_CONFIGURED = { message: "Online billing is awaiting Stripe configurati
 const setupFeeOwed = (company) => (company.setupFeeCents && !company.setupFeePaidAt ? company.setupFeeCents : null);
 
 export async function getBilling(req, res) {
-  const company = await load(req.user.companyId);
+  const id = req.user.companyId;
+  const [company, own, grants, enterprise] = await Promise.all([
+    load(id),
+    prisma.company.findUnique({ where: { id }, select: { plan: true, limits: true } }),
+    prisma.creditGrant.findMany({ where: { companyId: id, remainingMicros: { gt: 0 }, expiresAt: { gt: new Date() } }, select: { kind: true, remainingMicros: true, expiresAt: true }, orderBy: { expiresAt: "asc" } }),
+    prisma.platformSetting.findUnique({ where: { key: `enterprise:${id}` } }),
+  ]);
   if (!company) return res.status(404).json({ message: "Company not found." });
+  const limits = companyLimits(own);
+  const today = await Promise.all(Object.entries(DAILY_LIMITS).map(async ([channel, key]) => ({ channel, used: await dailyUsed(id, channel), max: limits[key] ?? null })));
   res.json({
+    today,
+    expiring: grants.map((g) => ({ kind: g.kind, micros: Number(g.remainingMicros), expiresAt: g.expiresAt })),
     plan: company.plan,
     planName: getPlan(company.plan).name,
     status: company.subscriptionStatus,
@@ -66,10 +78,17 @@ export async function getBilling(req, res) {
     hasCustomer: Boolean(company.stripeCustomerId),
     setupFeeCents: setupFeeOwed(company),
     configured: configured(),
+    packs: CREDIT_PACKS.map((dollars) => ({ dollars, micros: CREDIT_PACK_MICROS[dollars] })),
     canManage: req.user.role === "ADMIN",
-    prices: Object.entries(PLAN_PRICES).map(([id, cents]) => ({
-      id, name: PLANS[id].name, monthlyCents: cents, yearlyCents: cents * 10, selfServe: SELF_SERVE_PLANS.includes(id),
-    })),
+    prices: Object.entries(PLAN_PRICES).map(([planId, cents]) => {
+      // An Enterprise company sees its own agreed price; others see none.
+      const own = planId === "enterprise" && company.plan === "enterprise" ? enterprise?.value : null;
+      return {
+        id: planId, name: PLANS[planId].name, selfServe: SELF_SERVE_PLANS.includes(planId),
+        monthlyCents: planId === "enterprise" ? own?.monthCents ?? null : cents,
+        yearlyCents: planId === "enterprise" ? own?.yearCents ?? null : cents * 10,
+      };
+    }),
   });
 }
 
@@ -258,11 +277,16 @@ export async function stripeWebhook(req, res) {
       case "customer.subscription.paused":
       case "customer.subscription.resumed":
         await syncSubscription(obj.id);
+        await enterpriseDealEnded(obj);
+        // An emailed invoice just went past its due date.
+        if (obj.status === "past_due" && event.data.previous_attributes?.status && obj.collection_method === "send_invoice") await enterpriseOverdue(obj);
         break;
       case "invoice.paid":
       case "invoice.payment_failed": {
         const subscriptionId = obj.subscription ?? obj.parent?.subscription_details?.subscription;
         if (!subscriptionId) break;
+        // An Enterprise deal's first paid invoice moves the company to Enterprise before the sync.
+        if (event.type === "invoice.paid" && obj.billing_reason === "subscription_create") await enterpriseFirstPaid(subscriptionId);
         // Sync first so the monthly grant uses the plan that was just paid for.
         const companyId = await syncSubscription(subscriptionId);
         if (companyId && event.type === "invoice.paid" && ["subscription_create", "subscription_cycle"].includes(obj.billing_reason)) {

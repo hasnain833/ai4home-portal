@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { companyLimits } from "../lib/plan-limits.js";
 import { getAuthenticatedClient } from "../services/salesforce-service.js";
 import { parseCsv } from "../lib/kb-chunking.js";
 import { readSheets, isSpreadsheetFile } from "../lib/spreadsheet.js";
@@ -374,11 +375,15 @@ async function importHomeTable(companyId, table, communityId, res) {
       communities.map((c) => [c.id, MAX_HOMES_PER_COMMUNITY - homeTotal(c._count)]),
     );
     let communitiesCreated = 0;
+    const company = await tx.company.findUnique({ where: { id: companyId }, select: { plan: true, limits: true } });
+    const maxCommunities = companyLimits(company).communities;
+    const limitMessage = `Your plan allows ${maxCommunities} communities. Upgrade your plan to add more.`;
     const communityIdFor = async (name) => {
       const clean = String(name || "").trim();
       if (!clean) return defaultCommunity?.id || null;
       const hit = byName.get(clean.toLowerCase());
       if (hit) return hit;
+      if (maxCommunities != null && communities.length + communitiesCreated >= maxCommunities) return null;
       const created = await tx.community.create({ data: { companyId, name: clean }, select: { id: true } });
       byName.set(clean.toLowerCase(), created.id);
       roomLeft.set(created.id, MAX_HOMES_PER_COMMUNITY);
@@ -397,12 +402,12 @@ async function importHomeTable(companyId, table, communityId, res) {
       });
 
       if (communitiesOnly) {
-        if (!await communityIdFor(raw.community)) rowErrors.push({ row: i + 1, message: "Community name is required" });
+        if (!await communityIdFor(raw.community)) rowErrors.push({ row: i + 1, message: String(raw.community || "").trim() ? limitMessage : "Community name is required" });
         continue;
       }
       const { data, errors } = readHomeFields({ ...raw, status: raw.status || "AVAILABLE" });
       const communityId = await communityIdFor(raw.community);
-      if (!communityId) errors.push("No community");
+      if (!communityId) errors.push(String(raw.community || "").trim() ? limitMessage : "No community");
       if (errors.length) {
         rowErrors.push({ row: i + 1, message: errors.join("; ") });
         continue;

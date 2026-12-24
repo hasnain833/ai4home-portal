@@ -5,6 +5,28 @@ Each section lists what the portal does today (with file references) and what ha
 
 ---
 
+## ⭐ HIGH PRIORITY — Enterprise plan: custom setup per builder (start Dec 24, 2026)
+
+Enterprise is a custom plan per builder, set up by the Super Admin. Today it is a fixed plan in `plans.js` ($4,000, 357,000 credits, invoice only) with placeholder numbers.
+
+**Already there (reuse):** plan switch (`PATCH /admin/companies/:id/plan`), setup fee (`/setup-fee`), credit adjust (`/credits`), limit overrides incl. daily limits (`/limits`, `OVERRIDE_LIMITS`), hub rate override, SMS number registration (`sms-registration.js`, `/sms`).
+
+- [x] **Enterprise request:** "Contact us" on the pricing page and Billing page opens a short form (company, seats, homes, channels needed, notes). Emails the Super Admin and shows in Super Admin as a request. _(Dec 24: pricing page done — form sends name, company, email, phone, homes a year, message; saved in `PlatformSetting` `enterprise:requests`, emailed to `SUPERADMIN_EMAIL`, listed on Super Admin → Companies with "Mark handled". Billing page button done too, prefilled with the user's name, email and company.)_
+- [x] **Custom price per builder:** Super Admin sets monthly/yearly price for this company. Stripe price per company or invoice billing (send invoice, net 30). Shown on the builder's Billing page. _(Dec 24: price on the Enterprise tab; Super Admin starts Stripe invoice billing there — subscription with `send_invoice`, net 30, a company-only price; `invoice.paid` grants the credits; stop at period end; a price change applies from the next invoice. Builder Billing page shows the own price.)_
+- [x] **Custom monthly credits per builder:** override of `monthlyCreditsMicros` / `yearlyMonthlyCreditsMicros`, used by `applyPayment` and the expiry grants. _(Dec 24: Enterprise tab, saved in `Company.limits`.)_
+- [ ] **Custom limits:** seats, KB docs, nurtured leads, communities, CSV rows, daily email/SMS/AI. Overrides exist; check that every one is editable in one "Enterprise setup" screen.
+- [ ] **Custom features:** turn single features on/off per company (on top of the plan).
+- [ ] **Private email:** builder's own sending domain (SPF/DKIM/DMARC), own Brevo sub-account or sender, warm-up; send from it instead of the shared email; daily email limit rises.
+- [ ] **Private texting number:** own 10DLC brand + campaign, own number; send from it instead of the shared number; daily SMS limit rises.
+- [x] **Setup checklist in Super Admin:** one "Enterprise setup" tab on the company page: price, credits, limits, features, email domain, number, setup fee, status of each step. _(Dec 24: Enterprise tab; email domain and number are manual ticks for now.)_
+- [x] **Pricing page:** Enterprise card says "Custom" with "Contact us" instead of a fixed price and numbers. _(Dec 24.)_
+- [x] **Finance:** Enterprise revenue and cost show per company (custom price used in margin and alerts in `finance.controller.js`). _(Dec 24: `monthlyPrice` uses the Enterprise tab price — yearly price / 12 on yearly billing — in the table, cost share, CSV and the 25%/30% and margin alerts, billed by Stripe or not. Revenue still comes from paid Stripe invoices.)_
+- [ ] **Tests** for custom price, credits and limits.
+
+**Ask the client first:** price range, what is included by default, is setup fee separate, Stripe card or invoice only, who pays for the private domain and number.
+
+---
+
 ## Decisions (agreed)
 
 1. **Subscription required.** The portal is used only on a paid plan or the free trial. No pay-as-you-go without a subscription.
@@ -92,7 +114,7 @@ Check: Basic at every daily limit for 30 days ≈ 51,000 credits ≈ its 50,000 
 - [x] Trial limits: 2 seats, 3 KB docs, **1 community**, **25 nurtured leads** (today 50), **CSV import up to 100 rows**, 20 emails / 5 SMS / 30 AI replies a day.
 - [x] Block the texting registration route for the trial (`server/src/routes/messaging-settings.js`, `/texting-registration`).
 - [x] Trial lock message: "Your trial has ended. Choose a plan to continue." (no "buy credits" button for trial).
-- [ ] Abuse guard: one trial per company email domain / phone. Today nothing stops repeat sign-ups.
+- [x] Abuse guard: one trial per company email domain / phone. _(Dec 23: `hadTrial` in `auth.controller.js` refuses signup when a company has the same work email domain (free mail like Gmail skipped) or the same phone, last 10 digits.)_
 
 ---
 
@@ -132,8 +154,8 @@ Storage stays in micros of real cost. 1 credit = 1,000 micros. Only the display 
 - [x] **Expiry job:** daily Inngest function that zeroes expired grants, lowers the balance and writes a `CreditLedger` entry (`kind: "expired"`).
 - [x] **Refunds and disputes:** `reverseCredit` takes back from the grant the payment created.
 - [x] **Credit packs:** `CREDIT_PACKS` maps price → credits: $25 → 8,000, $50 → 16,000, $100 → 32,000 (`billing.controller.js`, webhook check at `creditPackPaid`).
-- [ ] Billing page: show balance split by expiry ("12,000 credits expire on Mar 3").
-- [ ] Email warning 7 days before credits expire.
+- [x] Billing page: show balance split by expiry ("12,000 credits expire on Mar 3"). _(Done Dec 23: credit card lists the next 3 grants with their expiry dates.)_
+- [x] Email warning 7 days before credits expire. _(Done Dec 23: second step of the daily expiry job, emails company admins once per grant.)_
 - [x] Update existing credit tests (`server/src/lib/*.test.js`) and add tests for expiry, spending order, carry-over and pack amounts.
 - [x] Existing companies: convert their current balance into grants as described in "Answered", item 4.
 
@@ -143,11 +165,11 @@ Storage stays in micros of real cost. 1 credit = 1,000 micros. Only the display 
 
 - [x] `accessState()` in `billing.js`: lock **any** plan at 0 credits, not only the trial. Keep `trialLockBlocks` and `canSpendWhere` in step.
 - [x] Keep the exemptions: GET requests, Billing, sign-in, credit checkout, Super Admin.
-- [ ] While locked, still **save** inbound leads (lead form) and homeowner warranty tickets, with no AI reply, email or SMS. Homeowners and trades are never blocked (already so).
-- [ ] Portal banner/modal when locked: "You are out of credits. Buy credits to continue." with the pack buttons (admins) or "Ask your admin" (staff).
+- [x] While locked, still **save** inbound leads (lead form) and homeowner warranty tickets, with no AI reply, email or SMS. Homeowners and trades are never blocked (already so). _(Checked Dec 23: the lock applies only to signed-in builder staff; lead forms and homeowner tickets still save, and email, SMS and AI skip themselves at 0 credits.)_
+- [x] Portal banner/modal when locked: "You are out of credits. Buy credits to continue." with the pack buttons (admins) or "Ask your admin" (staff). _(Done Dec 23: banner says "Buy credits" for admins, "Ask your company admin" for staff.)_
 - [x] Alerts: add 50% and in-app notifications next to the existing 80% / 100% emails. _(50% email done; in-app notifications not yet.)_
 - [x] Unlock immediately when the Stripe webhook adds credits (already so).
-- [ ] Inngest jobs that send (nurture, reminders, campaigns, automations) pause at 0 credits and resume after a top-up. Nurture already does (`server/src/inngest/functions/nurture.js:287`); check the others.
+- [x] Inngest jobs that send (nurture, reminders, campaigns, automations) pause at 0 credits and resume after a top-up. Nurture already does (`server/src/inngest/functions/nurture.js:287`); check the others. _(Done Dec 23: announcements hold and retry every 6 h; automations wait up to 7 days; ticket reminders and booking nudges skip locked companies so no reminder is used up; appointment reminders already retry.)_
 
 ---
 
@@ -157,10 +179,10 @@ Storage stays in micros of real cost. 1 credit = 1,000 micros. Only the display 
 - [x] Count from `MessageUsage` per company per day by channel, `outcome = sent`.
 - [x] Not counted: password resets, sign-in codes, ticket updates, booking confirmations, alerts to the builder's own staff (transactional sources). Keep this list next to `ACCOUNT_SOURCES` in `mail-service.js`.
 - [x] Check before sending in `MailService.sendEmail`, `sms.service.js` (next to the `hasCredits` check) and `llm.js` (next to `hasCredits`). Over the limit: email/SMS return outcome `daily_limit`; AI chat answers "We'll get back to you".
-- [ ] Inngest sends over the limit wait until the next day instead of failing.
+- [x] Inngest sends over the limit wait until the next day instead of failing. _(Nurture and announcements wait until the next UTC day. Automations wait too (Dec 23: `dailyLimitHolds` in `automation.js`, up to 7 days).)_
 - [x] Day boundary: the company's time zone if stored, otherwise UTC (check the schema).
-- [ ] Show "Today: 120 of 150 emails, 12 of 30 texts, 80 of 150 AI replies" on the Billing page.
-- [ ] Keep the platform-wide email warm-up (`email-warmup.js`) and the per-phone marketing text limit on top.
+- [x] Show "Today: 120 of 150 emails, 12 of 30 texts, 80 of 150 AI replies" on the Billing page. _(Done Dec 23: Plan limits card on Billing.)_
+- [x] Keep the platform-wide email warm-up (`email-warmup.js`) and the per-phone marketing text limit on top. _(Checked Dec 23: warm-up and per-phone text limit still apply on top.)_
 - [x] Tests: at limit → refused; transactional mail still sent.
 
 ---
@@ -174,11 +196,11 @@ Today: `teamSeats`, `kbDocuments`, `nurturedLeads`.
   - [x] `communities` (trial 1)
   - [x] `csvImportRows` per import (trial 100)
   - [ ] others the client chooses: homes, homeowners, active leads, campaigns, automations, divisions, storage.
-- [ ] Wrap every create path in `createWithPlanLimit()`, including CSV import and Salesforce sync.
+- [x] Wrap every create path in `createWithPlanLimit()`, including CSV import and Salesforce sync. _(Checked Dec 23: seats, KB uploads, communities (form and CSV), auto-nurture (also from Salesforce sync) all go through the limit.)_
 - [x] Downgrade: keep existing records, block new ones (current behavior).
-- [ ] Show "4 of 5 seats used" on the Billing page; show the `PlanLimitError` upgrade message in the UI.
-- [ ] Extend the Super Admin limit overrides to the new limits.
-- [ ] One test per new limit (at limit → 403 `PLAN_LIMIT_REACHED`).
+- [x] Show "4 of 5 seats used" on the Billing page; show the `PlanLimitError` upgrade message in the UI. _(Already on Billing (Plan limits card); PlanLimitError text shows in the error toast.)_
+- [x] Extend the Super Admin limit overrides to the new limits. _(Done Dec 23: communities, CSV rows per import and the three daily limits can be set per company.)_
+- [x] One test per new limit (at limit → 403 `PLAN_LIMIT_REACHED`). _(Done Dec 23: communities at limit → PLAN_LIMIT_REACHED; daily limit override test.)_
 
 ---
 
@@ -193,48 +215,48 @@ Today: `src/app/admin/costs/page.tsx` ("Usage & Costs") shows spend by channel (
   - Costs: usage cost by provider (Claude, Telnyx, Brevo) from `MessageUsage.costMicros`, platform cost with no company (website bots, B2B outreach), and fixed costs (hosting, tools) entered by hand per month.
   - Profit and profit margin %; MRR, number of paying companies, trials, trial → paid conversion.
 - [x] **Per company table:** plan, interval, revenue this month, real cost this month, % of plan price used (target ≤ 30%), profit, credits granted / spent / expired / bought, last top-up. Sortable; red when over 30%.
-- [ ] **Per company detail:** cost split by AI (by agent and model), email, SMS; top sources (nurture, campaigns, chat widgets, reminders); daily trend.
+- [x] **Per company detail:** cost split by AI (by agent and model), email, SMS; top sources (nurture, campaigns, chat widgets, reminders); daily trend. _(Done Dec 23: company Finance tab with cost by channel, top sources by feature and AI model, 6-month and daily trend.)_
 - [x] **Credits overview:** credits outstanding (liability) by kind (monthly / purchased / admin / trial), credits expiring in the next 30 days, credits expired this month (revenue kept).
 - [x] **Cost per action:** real average cost of an AI reply, email and SMS segment, from `MessageUsage`, to check the credit rates in the plan table.
 - [x] **Fixed costs input:** Super Admin enters monthly fixed costs (hosting, Brevo plan, Telnyx numbers, other tools); used in profit and to check the ~$10 per company kept in the plan table. Stored in `PlatformSetting` (no migration).
-- [ ] **Alerts:** email the Super Admin when a company passes 25% / 30% of its plan price in cost, or when platform margin for the month drops below 60%.
+- [x] **Alerts:** email the Super Admin when a company passes 25% / 30% of its plan price in cost, or when platform margin for the month drops below 60%. _(Done Dec 23: daily 07:00 UTC job emails SUPERADMIN_EMAIL; margin is measured against plan prices.)_
 - [x] Export as CSV (per company and overview).
-- [ ] Super Admin only: protect the new routes with the Super Admin check and add tests that builder roles get 403.
+- [x] Super Admin only: protect the new routes with the Super Admin check and add tests that builder roles get 403. _(Done Dec 23: routes use requireAdmin() with no permissions; auth.test.js checks builders and Super Staff get 403.)_
 
 ---
 
 ## 8. Pricing page and plan descriptions
 
-- [ ] Show per plan: monthly credits (yearly credits), daily email/SMS/AI limits, seats, KB docs, nurtured leads, other limits.
-- [x] Explain credits: what an email, a text and an AI reply cost in credits; monthly credits carry over and expire after 90 days; bought credits expire after 12 months; what happens at 0 credits. _(Pricing page: email 2, text 4, AI reply about 6 credits; 90 days and 12 months.)_
-- [ ] Say that every plan uses the portal's shared email and shared texting number, with daily limits.
-- [ ] Trial card: 14 days, 1,500 credits, Pro features with trial limits, no card needed (if so).
+- [x] Show per plan: monthly credits (yearly credits), daily email/SMS/AI limits, seats, KB docs, nurtured leads, other limits.
+- [x] Explain credits: what an email, a text and an AI reply cost in credits; monthly credits carry over and expire after 90 days; bought credits expire after 12 months; what happens at 0 credits. _(Pricing page: email 2, text 4, AI reply about 8 credits; 90 days and 12 months.)_
+- [x] Say that every plan uses the portal's shared email and shared texting number, with daily limits.
+- [x] Trial card: 14 days, 1,500 credits, Pro features with trial limits, no card needed (if so).
 - [x] Update `src/lib/recommend-plan.ts` / `PlanFinder` for the new numbers.
 
 ---
 
-## Review fixes (found Dec 22, do Dec 23)
+## Review fixes (found Dec 22, fixed Dec 23)
 
 Code review of today's work. Fix these before deploying.
 
 **Credits**
-- [ ] Extending a trial must also move the trial credit grant's expiry (`extendCompanyTrial` in `company-billing.controller.js`). Today the trial credits expire on the old date and the portal locks.
-- [ ] Refund or dispute of an older plan invoice takes back 0 credits now that credits carry over. Take back from that invoice's own `CreditGrant` instead (`reverseCredit` in `credits.js`, drop the `replaced` rule).
-- [ ] Each manual plan change by the Super Admin adds a full month of credits (`updateCompanyPlan` → `applyPayment`). Grant only once per period, or only the difference.
-- [ ] Balances can go below zero, and the grants don't record that debt, so a later pack shows fewer credits than paid for. Either cap the charge at the balance or take the debt off the next grant.
-- [ ] Yearly plans show 15,000 credits but give 12,000. Show `yearlyMonthlyCreditsMicros` on the pricing page, Billing page and plan finder when yearly.
-- [ ] **Decide:** real data shows an AI call costs about $0.0093, so the cost floor charges about 4 credits a call, about 8 a reply, not the "about 6" we show. Either (a) lower the floor to $0.0035 a credit (Basic worst case about $52), or (b) change the text and plan finder to "about 8 credits per AI reply".
+- [x] Extending a trial must also move the trial credit grant's expiry (`extendCompanyTrial` in `company-billing.controller.js`). Today the trial credits expire on the old date and the portal locks.
+- [x] Refund or dispute of an older plan invoice takes back 0 credits now that credits carry over. Take back from that invoice's own `CreditGrant` instead (`reverseCredit` in `credits.js`, drop the `replaced` rule).
+- [x] Each manual plan change by the Super Admin adds a full month of credits (`updateCompanyPlan` → `applyPayment`). Grant only once per period, or only the difference.
+- [x] Balances can go below zero, and the grants don't record that debt, so a later pack shows fewer credits than paid for. Either cap the charge at the balance or take the debt off the next grant.
+- [x] Yearly plans show 15,000 credits but give 12,000. Show `yearlyMonthlyCreditsMicros` on the pricing page, Billing page and plan finder when yearly.
+- [x] **Decide:** real data shows an AI call costs about $0.0093, so the cost floor charges about 4 credits a call, about 8 a reply, not the "about 6" we show. Either (a) lower the floor to $0.0035 a credit (Basic worst case about $52), or (b) change the text and plan finder to "about 8 credits per AI reply". _(Done Dec 23: went with (b).)_
 
 **Daily limits**
-- [ ] Announcements: recipients over the daily limit are dropped for good. Hold them and send the next day (`inngest/functions/announcement.js`).
-- [ ] Nurture: a company over its daily limit has its held steps restarted every 30 minutes. Set the next run to the next UTC midnight (`nurture.js`).
-- [ ] Alerts to the builder's own staff (automation "notify owner") count as marketing. Give them a transactional source.
+- [x] Announcements: recipients over the daily limit are dropped for good. Hold them and send the next day (`inngest/functions/announcement.js`).
+- [x] Nurture: a company over its daily limit has its held steps restarted every 30 minutes. Set the next run to the next UTC midnight (`nurture.js`).
+- [x] Alerts to the builder's own staff (automation "notify owner") count as marketing. Give them a transactional source.
 
 **Other**
-- [ ] Homes CSV import can create more communities than the trial's limit of 1 (`sales-homes.controller.js:382`).
-- [ ] Finance page: a yearly payment counts fully in one month, and refunds and disputes are not subtracted. Spread yearly payments over 12 months; subtract refunds.
-- [ ] Super Admin company billing: "Our profit on usage" subtracts dollars from credits (`CompanyBilling.tsx`, `admin/companies/page.tsx`). Remove it or show cost only; Finance has the real profit.
-- [ ] Small clean-up: one list of credit packs (server sends `CREDIT_PACK_MICROS`; the Billing page stops repeating it).
+- [x] Homes CSV import can create more communities than the trial's limit of 1 (`sales-homes.controller.js:382`).
+- [x] Finance page: a yearly payment counts fully in one month, and refunds and disputes are not subtracted. Spread yearly payments over 12 months; subtract refunds.
+- [x] Super Admin company billing: "Our profit on usage" subtracts dollars from credits (`CompanyBilling.tsx`, `admin/companies/page.tsx`). Remove it or show cost only; Finance has the real profit.
+- [x] Small clean-up: one list of credit packs (server sends `CREDIT_PACK_MICROS`; the Billing page stops repeating it).
 
 **Production deploy (in this order)**
 - [ ] `prisma db push` on production to add the `CreditGrant` table, before the new code goes live.
@@ -263,7 +285,7 @@ Code review of today's work. Fix these before deploying.
 
 ## Later (not now)
 
-- **Enterprise (next, after this work):** custom plan per builder — its own price, credits, daily limits, count limits, private email and number, invoice billing. The Enterprise numbers in the plan table are placeholders until then.
+- **Enterprise:** moved to the HIGH PRIORITY section at the top (Dec 24). Custom plan per builder — its own price, credits, daily limits, count limits, private email and number, invoice billing. The Enterprise numbers in the plan table are placeholders until then.
 - **Private email per builder:** own sending domain (recommended: the builder's own domain with SPF/DKIM/DMARC; buy a domain only if they have none), own provider sub-account, warm-up, setup fee + yearly/monthly charge. Included in Enterprise.
 - **Private texting number per builder:** builder self-submits or asks the admin; one-time setup fee (10DLC brand + campaign vetting) and monthly number fee charged to the builder. Included in Enterprise. The registration flow already exists (`sms-registration.js`).
 - **Auto-recharge** of credit packs when the balance is low.

@@ -93,6 +93,7 @@ export function HomesCsvImport({
       <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" />
       <Button
         variant="outline"
+        data-tour="homes-csv"
         onClick={() => fileRef.current?.click()}
         disabled={importing || disabled}
         disabledReason={disabled ? "Add a community first — every imported home belongs to one." : undefined}

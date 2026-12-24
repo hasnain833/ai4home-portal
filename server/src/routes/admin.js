@@ -24,6 +24,7 @@ import {
   updateCompanySetupFee,
 } from "../admin/superadmin.controller.js";
 import * as companyBilling from "../admin/company-billing.controller.js";
+import { acceptQuote, createDealAccount, getEnterprise, listEnterpriseRequests, quotePdf, remindCompanyInvoice, remindDealInvoice, sendQuote, stopInvoiceBilling, updateDeal, updateEnterprise } from "../admin/enterprise.controller.js";
 import {
   getDefaultNewsSources,
   updateDefaultNewsSources,
@@ -84,6 +85,7 @@ import {
   revertWarrantyToDefaults,
 } from "../admin/warranty-prompt-lab.controller.js";
 import { getFinance, setFixedCosts } from "../admin/finance.controller.js";
+import { getPlatformRates, setPlatformRates, getCompanyRates, setCompanyRates } from "../controllers/hub-summary.controller.js";
 import multer from "multer";
 import { handleUploadErrors } from "../middlewares/upload.js";
 
@@ -93,6 +95,11 @@ router.get("/messaging/spend", requireAuth, requireAdmin("costs"), getMessagingS
 router.patch("/messaging/pricing", requireAuth, requireAdmin("costs"), setMessagingPricing);
 router.get("/finance", requireAuth, requireAdmin(), getFinance);
 router.put("/finance/fixed-costs", requireAuth, requireAdmin(), setFixedCosts);
+router.get("/companies/:companyId/finance", requireAuth, requireAdmin(), getFinance);
+router.get("/hub-rates", requireAuth, requireAdmin(), getPlatformRates);
+router.put("/hub-rates", requireAuth, requireAdmin(), setPlatformRates);
+router.get("/companies/:companyId/hub-rates", requireAuth, requireAdmin(), getCompanyRates);
+router.put("/companies/:companyId/hub-rates", requireAuth, requireAdmin(), setCompanyRates);
 
 router.get("/companies", requireAuth, requireAdmin("companies.view", "support"), getCompanies);
 router.get("/companies/:companyId", requireAuth, requireAdmin("companies.view"), getCompanyRecord);
@@ -116,6 +123,19 @@ router.get("/companies/:companyId/billing", requireAuth, requireAdmin("companies
 router.post("/companies/:companyId/credits", requireAuth, requireAdmin("companies.manage"), companyBilling.adjustCompanyCredits);
 router.post("/companies/:companyId/trial", requireAuth, requireAdmin("companies.manage"), companyBilling.extendCompanyTrial);
 router.put("/companies/:companyId/limits", requireAuth, requireAdmin("companies.manage"), companyBilling.updateCompanyLimits);
+router.get("/companies/:companyId/enterprise", requireAuth, requireAdmin("companies.view", "companies.manage"), getEnterprise);
+router.put("/companies/:companyId/enterprise", requireAuth, requireAdmin("companies.manage"), updateEnterprise);
+// Invoice billing charges real money: Super Admin only.
+router.patch("/companies/:companyId/enterprise/invoicing", requireAuth, requireAdmin(), stopInvoiceBilling);
+router.post("/companies/:companyId/enterprise/remind", requireAuth, requireAdmin(), remindCompanyInvoice);
+router.get("/enterprise-requests", requireAuth, requireAdmin("companies.view", "companies.manage"), listEnterpriseRequests);
+router.patch("/enterprise-requests/:requestId", requireAuth, requireAdmin("companies.manage"), updateDeal);
+router.post("/enterprise-requests/:requestId/account", requireAuth, requireAdmin("companies.manage"), createDealAccount);
+router.get("/enterprise-requests/:requestId/quote.pdf", requireAuth, requireAdmin("companies.view", "companies.manage"), quotePdf);
+// Quotes and acceptance bill real money: Super Admin only.
+router.post("/enterprise-requests/:requestId/quote", requireAuth, requireAdmin(), sendQuote);
+router.post("/enterprise-requests/:requestId/accept", requireAuth, requireAdmin(), acceptQuote);
+router.post("/enterprise-requests/:requestId/remind", requireAuth, requireAdmin(), remindDealInvoice);
 // No area listed: Super Admin only.
 router.get("/history", requireAuth, requireAdmin(), companyBilling.getAdminHistory);
 router.get("/ai-models", requireAuth, requireAdmin(), companyBilling.getModels);

@@ -655,7 +655,7 @@ export default function LeadsPage() {
                 <Plus className="h-4 w-4" /> Add Lead
               </Button>
               {canImportCsv && (
-                <Button onClick={() => setCsvModalOpen(true)} className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90 gap-2 h-9 border-none">
+                <Button data-tour="leads-import" onClick={() => setCsvModalOpen(true)} className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90 gap-2 h-9 border-none">
                   <Upload className="h-4 w-4" /> Import CSV
                 </Button>
               )}
@@ -875,7 +875,7 @@ export default function LeadsPage() {
           </Dialog>
 
           {/* Leads Table */}
-          <Card className="overflow-hidden border border-border/80 shadow-xs">
+          <Card data-tour="leads-table" className="overflow-hidden border border-border/80 shadow-xs">
             <CardContent className="p-0 overflow-x-auto">
               {loading ? (
                 <div className="p-6 space-y-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-40 w-full" /></div>

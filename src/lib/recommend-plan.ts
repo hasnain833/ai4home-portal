@@ -1,4 +1,7 @@
-export type Limits = { teamSeats: number | null; kbDocuments: number | null; nurturedLeads: number | null; monthlyCreditsMicros: number };
+export type Limits = { teamSeats: number | null; kbDocuments: number | null; nurturedLeads: number | null; monthlyCreditsMicros: number; yearlyMonthlyCreditsMicros?: number; emailsPerDay?: number; smsSegmentsPerDay?: number; aiCallsPerDay?: number };
+
+// Yearly plans give fewer credits a month than monthly ones.
+export const creditsPerMonth = (limits: Limits, yearly: boolean) => (yearly && limits.yearlyMonthlyCreditsMicros) || limits.monthlyCreditsMicros;
 export type Plan = {
   id: string; name: string; monthlyCents: number; yearlyCents: number; selfServe: boolean;
   limits: Limits; adds: string[]; features: string[];
@@ -24,7 +27,7 @@ export const FEATURE_NEEDS = [
 ] as const;
 
 const MESSAGE_CREDITS = 2;
-const AI_REPLY_CREDITS = 6;
+const AI_REPLY_CREDITS = 8;
 const MICROS_PER_CREDIT = 1_000;
 const SMALLEST_PACK_CENTS = 2500;
 const SMALLEST_PACK_CREDITS = 2_400;
@@ -50,7 +53,7 @@ function missing(plan: Plan, needs: Needs) {
 export function recommendPlan(plans: Plan[], needs: Needs, yearly = false) {
   const credits = Math.round(needs.messages * MESSAGE_CREDITS + needs.aiReplies * AI_REPLY_CREDITS);
   const options = plans.map((plan) => {
-    const short = Math.max(0, credits - plan.limits.monthlyCreditsMicros / MICROS_PER_CREDIT);
+    const short = Math.max(0, credits - creditsPerMonth(plan.limits, yearly) / MICROS_PER_CREDIT);
     const topUpCents = Math.ceil(short / SMALLEST_PACK_CREDITS) * SMALLEST_PACK_CENTS;
     return { plan, gaps: missing(plan, needs), topUpCents, totalCents: (yearly ? plan.yearlyCents / 12 : plan.monthlyCents) + topUpCents };
   });

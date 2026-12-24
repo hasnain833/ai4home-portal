@@ -195,8 +195,3 @@ export const PLANS = Object.freeze({
     initialCreditsMicros: 0,
   }),
 });
-
-export function monthlyCredits(planId, interval) {
-  const { limits } = getPlan(planId);
-  return interval === "year" ? limits.yearlyMonthlyCreditsMicros : limits.monthlyCreditsMicros;
-}

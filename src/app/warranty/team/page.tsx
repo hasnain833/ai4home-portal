@@ -273,7 +273,7 @@ export default function TeamManagementPage() {
             {user.role === "admin" && (
               <Dialog open={isDialogOpen} onOpenChange={changeAddOpen}>
                 <DialogTrigger asChild>
-                  <Button className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 gap-2">
+                  <Button data-tour="team-add" className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 gap-2">
                     <UserPlus className="h-4 w-4" />
                     Add Staff Member
                   </Button>

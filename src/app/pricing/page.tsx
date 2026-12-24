@@ -7,21 +7,24 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EnterpriseRequestDialog } from "@/components/pricing/EnterpriseRequestDialog";
 import { PlanFinder } from "@/components/pricing/PlanFinder";
 import { api, errorMessage } from "@/lib/api";
-import { recommendPlan, type Needs, type Plan } from "@/lib/recommend-plan";
+import { creditsPerMonth, recommendPlan, type Limits, type Needs, type Plan } from "@/lib/recommend-plan";
 import { cn, formatCredits } from "@/lib/utils";
 
-type PriceList = { trial: { days: number; creditsMicros: number }; setupFee: { minCents: number; maxCents: number }; plans: Plan[] };
+type PriceList = { trial: { days: number; creditsMicros: number; limits: Limits };setupFee: { minCents: number; maxCents: number }; plans: Plan[] };
 
 const SIGNUP = "/login?mode=signup";
 const usd = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const count = (value: number | null, noun: string) => (value === null ? `Unlimited ${noun}` : `${value.toLocaleString()} ${noun}`);
+const daily = (l: Limits) => `${(l.emailsPerDay ?? 0).toLocaleString()} emails, ${(l.smsSegmentsPerDay ?? 0).toLocaleString()} texts and ${(l.aiCallsPerDay ?? 0).toLocaleString()} AI replies a day`;
 
 export default function PricingPage() {
   const [data, setData] = useState<PriceList>();
   const [error, setError] = useState("");
   const [yearly, setYearly] = useState(false);
+  const [contact, setContact] = useState(false);
   // Null until the visitor answers something, so no plan is highlighted before that.
   const [needs, setNeeds] = useState<Needs | null>(null);
   const result = data && needs ? recommendPlan(data.plans, needs, yearly) : null;
@@ -54,7 +57,8 @@ export default function PricingPage() {
           </p>
         </section>
 
-        {data && <PlanFinder needs={needs} onChange={setNeeds} result={result} yearly={yearly} signupHref={SIGNUP} />}
+        {data && <PlanFinder needs={needs} onChange={setNeeds} result={result} yearly={yearly} signupHref={SIGNUP} onContact={() => setContact(true)} />}
+        <EnterpriseRequestDialog open={contact} onOpenChange={setContact} />
 
         <div className="mt-12 text-center">
           <div role="group" aria-label="Billing period" className="inline-flex rounded-lg border bg-muted p-1">
@@ -78,18 +82,23 @@ export default function PricingPage() {
                   {result?.plan.id === plan.id && <Badge>Best fit for you</Badge>}
                 </div>
                 <p className="mt-4">
-                  <span className="text-4xl font-bold tabular-nums">{usd(yearly ? plan.yearlyCents : plan.monthlyCents)}</span>
-                  <span className="text-sm text-muted-foreground"> / {yearly ? "year" : "month"}</span>
+                  {plan.selfServe ? (
+                    <>
+                      <span className="text-4xl font-bold tabular-nums">{usd(yearly ? plan.yearlyCents : plan.monthlyCents)}</span>
+                      <span className="text-sm text-muted-foreground"> / {yearly ? "year" : "month"}</span>
+                    </>
+                  ) : <span className="text-4xl font-bold">Custom</span>}
                 </p>
                 <p className="mt-1 min-h-5 text-xs text-muted-foreground">
                   {plan.id === "premium" ? `+ ${usd(data.setupFee.minCents)}–${usd(data.setupFee.maxCents)} one-time setup` : plan.id === "enterprise" ? "Setup included" : ""}
                 </p>
 
                 <ul className="mt-5 space-y-1.5 border-y py-4 text-sm">
-                  <li><strong>{formatCredits(plan.limits.monthlyCreditsMicros)}</strong> every month</li>
+                  <li>{plan.selfServe ? <><strong>{formatCredits(creditsPerMonth(plan.limits, yearly))}</strong> every month</> : <><strong>Custom credits</strong> every month</>}</li>
                   <li>{count(plan.limits.teamSeats, "team members")}</li>
                   <li>{count(plan.limits.kbDocuments, "knowledge base documents")}</li>
                   <li>{plan.limits.nurturedLeads === 0 ? "No automatic nurture" : count(plan.limits.nurturedLeads, "leads in nurture")}</li>
+                  <li>{plan.selfServe ? `Up to ${daily(plan.limits)}` : "Daily limits set for your volume"}</li>
                 </ul>
 
                 <p className="mt-4 text-xs font-semibold text-muted-foreground">
@@ -101,23 +110,41 @@ export default function PricingPage() {
                   ))}
                 </ul>
 
-                <Button asChild className="mt-6 w-full" variant={plan.selfServe ? "default" : "outline"}>
-                  <Link href={SIGNUP}>Start free trial</Link>
-                </Button>
-                {!plan.selfServe && <p className="mt-2 text-center text-xs text-muted-foreground">Then call us to set up {plan.name}.</p>}
+                {plan.selfServe ? (
+                  <Button asChild className="mt-6 w-full"><Link href={SIGNUP}>Start free trial</Link></Button>
+                ) : (
+                  <Button type="button" variant="outline" className="mt-6 w-full" onClick={() => setContact(true)}>Contact us</Button>
+                )}
               </article>
             ))}
           </section>
         )}
 
-        <section className="mx-auto mt-16 grid max-w-4xl gap-8 text-sm sm:grid-cols-3">
+        {data && (
+          <section aria-labelledby="trial-heading" className="mt-5 flex flex-col gap-4 rounded-xl border bg-card p-6 shadow-sm md:flex-row md:items-center md:justify-between">
+            <div>
+              <h2 id="trial-heading" className="text-lg font-semibold">Free trial</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {data.trial.days} days with Pro features and {formatCredits(data.trial.creditsMicros)}. No card needed.
+                {" "}{count(data.trial.limits.teamSeats, "team members")}, {count(data.trial.limits.kbDocuments, "knowledge base documents")}, {count(data.trial.limits.nurturedLeads, "leads in nurture")}, and up to {daily(data.trial.limits)}.
+              </p>
+            </div>
+            <Button asChild className="shrink-0"><Link href={SIGNUP}>Start free trial</Link></Button>
+          </section>
+        )}
+
+        <section className="mx-auto mt-16 grid max-w-4xl gap-8 text-sm sm:grid-cols-2">
           <div>
             <h3 className="font-semibold">How credits work</h3>
-            <p className="mt-2 text-muted-foreground">An email uses 2 credits, a text 4 credits and an AI reply about 6 credits. Each plan adds new credits every month, and unused credits carry over for 90 days.</p>
+            <p className="mt-2 text-muted-foreground">An email uses 2 credits, a text 4 credits and an AI reply about 8 credits. Each plan adds new credits every month, and unused credits carry over for 90 days.</p>
           </div>
           <div>
             <h3 className="font-semibold">Need more credits?</h3>
             <p className="mt-2 text-muted-foreground">Paid plans can buy 2,400 credits for $25, 4,800 for $50 or 9,600 for $100 at any time from Billing. Credits you buy last 12 months.</p>
+          </div>
+          <div>
+            <h3 className="font-semibold">Email and texting</h3>
+            <p className="mt-2 text-muted-foreground">Every plan sends from the portal&apos;s shared email and shared texting number. Marketing emails, texts and AI replies have a daily limit per plan. Ticket and booking messages are never held.</p>
           </div>
           <div>
             <h3 className="font-semibold">After the free trial</h3>

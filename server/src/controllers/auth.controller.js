@@ -573,6 +573,18 @@ async function discardUnconfirmedSignup(user) {
   }
 }
 
+const FREE_MAIL = new Set(["gmail.com", "googlemail.com", "yahoo.com", "hotmail.com", "outlook.com", "live.com", "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "mail.com", "yandex.com", "zoho.com"]);
+
+// One trial per company: same work email domain or same phone (last 10 digits).
+export async function hadTrial(email, phone) {
+  const domain = email.split("@")[1];
+  if (!FREE_MAIL.has(domain) && await prisma.company.findFirst({ where: { email: { endsWith: `@${domain}`, mode: "insensitive" } }, select: { id: true } })) return true;
+  const digits = String(phone || "").replace(/\D/g, "").slice(-10);
+  if (digits.length < 10) return false;
+  const rows = await prisma.$queryRaw`SELECT 1 FROM "Company" WHERE right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${digits} LIMIT 1`;
+  return rows.length > 0;
+}
+
 export const signup = async (req, res) => {
   try {
     const { companyName, password, companyPhone, companyAddress } = req.body || {};
@@ -596,6 +608,10 @@ export const signup = async (req, res) => {
     });
     if (existingUser && !(await discardUnconfirmedSignup(existingUser))) {
       return res.status(400).json({ message: "User already exists" });
+    }
+
+    if (await hadTrial(companyEmail, companyPhone)) {
+      return res.status(409).json({ message: "This company already has an account. Sign in, or contact us to start again." });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);

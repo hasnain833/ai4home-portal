@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FEATURE_NEEDS, type Needs, type recommendPlan } from "@/lib/recommend-plan";
+import { FEATURE_NEEDS, creditsPerMonth, type Needs, type recommendPlan } from "@/lib/recommend-plan";
 
 const EMPTY_NEEDS: Needs = { teamSeats: 0, kbDocuments: 0, nurturedLeads: 0, messages: 0, aiReplies: 0, features: [] };
 
@@ -20,12 +20,13 @@ const NUMBERS = [
 const usd = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 /** Questions on the left, the matching plan on the right. The page highlights the same plan below. */
-export function PlanFinder({ needs, onChange, result, yearly, signupHref }: {
+export function PlanFinder({ needs, onChange, result, yearly, signupHref, onContact }: {
   needs: Needs | null;
   onChange: (needs: Needs | null) => void;
   result: ReturnType<typeof recommendPlan>;
   yearly: boolean;
   signupHref: string;
+  onContact: () => void;
 }) {
   const value = needs ?? EMPTY_NEEDS;
   const toggle = (key: string, on: boolean) =>
@@ -73,7 +74,7 @@ export function PlanFinder({ needs, onChange, result, yearly, signupHref }: {
             <p className="text-sm text-muted-foreground">Best fit for you</p>
             <p className="mt-1 text-3xl font-semibold">{result.plan.name}</p>
             <p className="mt-1 text-sm tabular-nums">
-              {yearly ? `${usd(result.plan.yearlyCents)} / year` : `${usd(result.plan.monthlyCents)} / month`}
+              {!result.plan.selfServe ? "Custom price" : yearly ? `${usd(result.plan.yearlyCents)} / year` : `${usd(result.plan.monthlyCents)} / month`}
             </p>
 
             <div className="mt-5 space-y-3 text-sm text-muted-foreground">
@@ -88,14 +89,16 @@ export function PlanFinder({ needs, onChange, result, yearly, signupHref }: {
                 ) : <p>{result.below.name} covers this too, but costs more once you buy the extra credits.</p>}
               {result.credits > 0 && (
                 <p>
-                  You would use about {result.credits.toLocaleString("en-US")} credits a month. {result.plan.name} includes {(result.plan.limits.monthlyCreditsMicros / 1_000).toLocaleString("en-US")}
+                  You would use about {result.credits.toLocaleString("en-US")} credits a month. {result.plan.name} includes {(creditsPerMonth(result.plan.limits, yearly) / 1_000).toLocaleString("en-US")}
                   {result.topUpCents > 0 ? `, so plan for about ${usd(result.topUpCents)} more a month.` : "."} This is an estimate.
                 </p>
               )}
             </div>
 
             <div className="mt-auto space-y-2 pt-6">
-              <Button asChild className="w-full"><Link href={signupHref}>Start free trial</Link></Button>
+              {result.plan.selfServe
+                ? <Button asChild className="w-full"><Link href={signupHref}>Start free trial</Link></Button>
+                : <Button type="button" className="w-full" onClick={onContact}>Contact us</Button>}
               <div className="flex justify-between gap-2">
                 <Button asChild variant="ghost" size="sm"><a href={`#plan-${result.plan.id}`}>See {result.plan.name}</a></Button>
                 <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>Clear</Button>

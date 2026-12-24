@@ -248,8 +248,11 @@ export const updateCompanyPlan = async (req, res) => {
   await prisma.company.update({ where: { id: companyId }, data: { plan } });
   // Without a live Stripe subscription nothing else grants credits: start the plan's month now.
   // The daily billing job renews it each month after.
-  if (plan !== before.plan && !LIVE_STATUSES.has(before.subscriptionStatus) && getPlan(plan).limits.monthlyCreditsMicros) {
-    const now = new Date();
+  // One grant a month: a switch inside the month waits for the daily job's next renewal.
+  const now = new Date();
+  const renewed = await prisma.company.findUnique({ where: { id: companyId }, select: { creditRenewedAt: true } });
+  const grantedRecently = renewed?.creditRenewedAt && +renewed.creditRenewedAt > new Date(now).setMonth(now.getMonth() - 1);
+  if (plan !== before.plan && !grantedRecently && !LIVE_STATUSES.has(before.subscriptionStatus) && getPlan(plan).limits.monthlyCreditsMicros) {
     try {
       await applyPayment(companyId, `plan:${companyId}:${now.toISOString()}`, 0, now);
     } catch (error) {

@@ -1,11 +1,11 @@
 import prisma from "./prisma.js";
-import { monthlyCredits } from "./plans.js";
+import { companyLimits } from "./plan-limits.js";
 import { ACCESS_SELECT, canSpend } from "./billing.js";
 
 export const hasCredits = async (id) => !id || canSpend(await prisma.company.findUnique({ where: { id }, select: ACCESS_SELECT }));
 
 async function locked(tx, id) {
-  const [company] = await tx.$queryRaw`SELECT id, plan, "billingInterval", "creditBalanceMicros", "creditPurchasedMicros", "creditBudgetMicros", "creditRenewedAt" FROM "Company" WHERE id = ${id} FOR UPDATE`;
+  const [company] = await tx.$queryRaw`SELECT id, plan, limits, "billingInterval", "creditBalanceMicros", "creditPurchasedMicros", "creditBudgetMicros", "creditRenewedAt" FROM "Company" WHERE id = ${id} FOR UPDATE`;
   if (!company) throw new Error("Company not found");
   return company;
 }
@@ -49,13 +49,16 @@ export async function meterUsage(data) {
   const thresholds = await prisma.$transaction(async tx => {
     const company = await locked(tx, companyId);
     const before = Number(company.creditBalanceMicros);
-    const balance = before - charge;
-    const usage = await tx.messageUsage.create({ data: { ...data, chargedMicros: charge } });
+    // Never below zero: the send already happened, so charge what is left.
+    const taken = Math.min(charge, Math.max(0, before));
+    const balance = before - taken;
+    if (taken < charge) console.warn(`[Credits] Company ${companyId} ran out: ${charge - taken} of ${data.channel} not charged.`);
+    const usage = await tx.messageUsage.create({ data: { ...data, chargedMicros: taken } });
     await tx.company.update({ where: { id: companyId }, data: {
       creditBalanceMicros: balance, creditPurchasedMicros: Math.max(0, Math.min(balance, Number(company.creditPurchasedMicros))),
     } });
-    await tx.creditLedger.create({ data: { companyId, kind: "usage", reference: usage.id, amountMicros: -charge, balanceMicros: balance } });
-    await takeFromGrants(tx, companyId, charge);
+    await tx.creditLedger.create({ data: { companyId, kind: "usage", reference: usage.id, amountMicros: -taken, balanceMicros: balance } });
+    await takeFromGrants(tx, companyId, taken);
     return [50, 80, 100].filter(percent => {
       const boundary = Number(company.creditBudgetMicros) * (100 - percent) / 100;
       return before > boundary && balance <= boundary;
@@ -84,7 +87,9 @@ export async function applyPayment(companyId, reference, pack, renewal) {
     if (renewal && company.creditRenewedAt && renewal <= company.creditRenewedAt) return;
     const before = Number(company.creditBalanceMicros);
     const purchased = Number(company.creditPurchasedMicros) + pack;
-    const monthly = monthlyCredits(company.plan, company.billingInterval);
+    // The company's own credits (Enterprise) win over the plan's.
+    const limits = companyLimits(company);
+    const monthly = company.billingInterval === "year" ? limits.yearlyMonthlyCreditsMicros || limits.monthlyCreditsMicros : limits.monthlyCreditsMicros;
     if (renewal && !monthly) {
       console.error(`[Credits] Renewal ${reference} skipped: company ${companyId} is on plan "${company.plan}", which has no monthly credits.`);
       return;
@@ -127,17 +132,12 @@ export async function reverseCredit(grantReference, reference, share, priorPrefi
     const prior = await tx.creditLedger.findMany({ where: { reference: { startsWith: priorPrefix } }, select: { amountMicros: true } });
     const purchased = Number(company.creditPurchasedMicros);
     const before = Number(company.creditBalanceMicros);
-    let granted = Math.max(0, Number(grant.amountMicros));
-    let available = Math.max(0, before);
+    const granted = Math.max(0, Number(grant.amountMicros));
     const isPlan = grant.kind === "monthly_reset";
-    if (isPlan) {
-      const replaced = await tx.creditLedger.findFirst({ where: {
-        companyId: company.id, kind: "monthly_reset", createdAt: { gt: grant.createdAt },
-        OR: [{ reference: { startsWith: "invoice:" } }, { reference: { startsWith: "plan:" } }],
-      } });
-      granted = monthlyCredits(company.plan, company.billingInterval) || granted;
-      available = replaced ? 0 : Math.max(0, before - purchased);
-    }
+    // Take back only what is left of that payment's own credits; a plan refund never takes bought ones.
+    const source = await tx.creditGrant.findUnique({ where: { reference: grantReference } });
+    const left = Math.max(0, isPlan ? before - purchased : before);
+    const available = source ? Math.min(left, Number(source.remainingMicros)) : left;
     const alreadyTaken = prior.reduce((sum, e) => sum - Number(e.amountMicros), 0);
     const wanted = Math.max(0, Math.round(granted * Math.min(1, Math.max(0, share))) - alreadyTaken);
     const taken = Math.min(available, wanted);
@@ -151,6 +151,33 @@ export async function reverseCredit(grantReference, reference, share, priorPrefi
     if (taken < wanted) console.error(`[Credits] Refund ${reference}: ${wanted - taken} micros were already spent or expired for company ${company.id}.`);
     return { reversed: taken, companyId: company.id };
   });
+}
+
+/** Daily: email company admins about credits that expire 7 days from now (a 24-hour window, so each grant warns once). */
+export async function warnExpiringCredits(now = new Date()) {
+  const from = new Date(+now + 6 * 86_400_000);
+  const grants = await prisma.creditGrant.findMany({
+    where: { remainingMicros: { gt: 0 }, expiresAt: { gt: from, lte: new Date(+from + 86_400_000) } },
+    select: { companyId: true, remainingMicros: true, expiresAt: true },
+  });
+  const byCompany = new Map();
+  for (const g of grants) {
+    const c = byCompany.get(g.companyId) || { micros: 0, expiresAt: g.expiresAt };
+    byCompany.set(g.companyId, { micros: c.micros + Number(g.remainingMicros), expiresAt: g.expiresAt < c.expiresAt ? g.expiresAt : c.expiresAt });
+  }
+  const { MailService } = await import("../services/mail-service.js");
+  let sent = 0;
+  for (const [companyId, { micros, expiresAt }] of byCompany) {
+    const credits = Math.round(micros / 1000).toLocaleString("en-US");
+    const day = new Date(expiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    const admins = await prisma.user.findMany({ where: { companyId, role: "ADMIN" }, select: { email: true } });
+    for (const { email } of admins) {
+      const result = await MailService.sendEmail({ to: email, subject: `${credits} credits expire on ${day}`, html: `<p>${credits} of your company's credits expire on ${day}. Unused credits can't be brought back after that.</p><p>Open Billing in your portal to see your balance.</p>`, source: "credit-alert" });
+      if (result.success) sent++;
+      else console.error("[Credits] Expiry warning failed", companyId, result.error);
+    }
+  }
+  return { companies: byCompany.size, sent };
 }
 
 /** Zeroes expired grants and takes them off the balance. */

@@ -9,7 +9,8 @@ import {
 } from "@/components/admin/companies/company-info";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
-import { isPlatformUser } from "@/lib/admin-permissions";
+import { EnterpriseRequests } from "@/components/admin/companies/EnterpriseRequests";
+import { canAdmin, isPlatformUser } from "@/lib/admin-permissions";
 import { api, errorMessage } from "@/lib/api";
 import { formatCredits } from "@/lib/utils";
 
@@ -87,6 +88,8 @@ export default function AdminCompaniesPage() {
         </div>
       </div>
 
+      {isPlatformUser(user) && <EnterpriseRequests canManage={canAdmin(user, "companies.manage")} isSuperAdmin={!!user?.isSuperAdmin} companies={companies} />}
+
       <div className="overflow-hidden rounded-[14px] border border-border bg-card">
         <div role="group" aria-label="Filter companies" className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border px-5">
           {FILTERS.map((f) => (
@@ -109,13 +112,12 @@ export default function AdminCompaniesPage() {
             <span>Company</span>
             <span>Plan</span>
             <span>Credits left</span>
-            <span>Profit, {month}</span>
+            <span>Usage cost, {month}</span>
             <span>Setup</span>
           </div>
           {shown.map((c) => {
             const billing = billingStatus(c);
             const setup = setupStatus(c);
-            const profit = c.monthChargedMicros - c.monthCostMicros;
             return (
               <Link
                 key={c.id}
@@ -134,7 +136,7 @@ export default function AdminCompaniesPage() {
                   <Status tone={billing.tone}>{billing.text}</Status>
                 </span>
                 <Credits company={c} />
-                <span className={`text-sm tabular-nums ${profit < 0 ? "text-rose-700 dark:text-rose-400" : ""}`}>{money(profit)}</span>
+                <span className="text-sm tabular-nums">{money(c.monthCostMicros)}</span>
                 <span className={`text-sm ${setup.tone === "amber" ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>{setup.text}</span>
                 <ChevronRight aria-hidden="true" className="h-[18px] w-[18px] text-muted-foreground" />
               </Link>

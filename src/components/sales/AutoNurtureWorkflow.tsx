@@ -303,6 +303,7 @@ export default function AutoNurtureWorkflow({ variant = "sales" }: { variant?: k
             {bulk ? `Personalizing ${bulk.done}/${bulk.total}` : "Personalize with AI"}
           </Button>
           <Button
+            data-tour="nurture-toggle"
             onClick={toggleWorkflow}
             disabled={toggling}
             className={wf.active ? "h-9" : "h-9 bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90"}

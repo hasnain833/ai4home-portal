@@ -96,7 +96,7 @@ export default function AIChatPage() {
                     Embed Widget
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-2xl bg-card border border-border shadow-xl w-full overflow-hidden">
+                <DialogContent className="sm:max-w-2xl grid-cols-[minmax(0,1fr)] bg-card border border-border shadow-xl w-full overflow-hidden">
                   <DialogHeader className="border-b border-border/50 pb-4">
                     <div className="flex items-center gap-3">
                       <div className="p-2 rounded-xl bg-[#0F3B3D]/10 dark:bg-[#b48c3c]/10 text-primary dark:text-[#b48c3c]">
@@ -185,6 +185,7 @@ export default function AIChatPage() {
                         {embedMode === "widget" ? "Widget Script" : "Full Screen Script"}
                       </span>
                       <Button
+                        data-tour="widget-copy"
                         onClick={() => copyToClipboard()}
                         className="gap-2 bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white font-medium"
                         size="sm"
@@ -203,7 +204,7 @@ export default function AIChatPage() {
                       </Button>
                     </div>
                     <div className="relative rounded-xl border border-slate-800 bg-[#020617] p-4 text-xs font-mono text-slate-300 overflow-x-auto max-h-50 w-full">
-                      <pre className="whitespace-pre">{embedScriptCode}</pre>
+                      <pre className="whitespace-pre-wrap break-all">{embedScriptCode}</pre>
                     </div>
                     {embedMode === "fullscreen" && (
                       <div className="space-y-2">
@@ -220,7 +221,7 @@ export default function AIChatPage() {
                           </Button>
                         </div>
                         <div className="relative rounded-xl border border-border bg-muted/40 p-3 text-xs font-mono text-muted-foreground overflow-x-auto w-full">
-                          <pre className="whitespace-pre">{fullScreenUrl}</pre>
+                          <pre className="whitespace-pre-wrap break-all">{fullScreenUrl}</pre>
                         </div>
                       </div>
                     )}

@@ -39,7 +39,7 @@ export interface User {
   features?: Record<string, boolean>;
   creditsExhausted?: boolean;
   /** Trial state (server/src/lib/billing.js accessState); locked means the portal is read-only. */
-  access?: { locked: boolean; reason: "trial_ended" | "credits_used" | null; inTrial: boolean; trialEndsAt: string | null } | null;
+  access?: { locked: boolean; reason: "trial_ended" | "credits_used" | null; inTrial: boolean; trialEndsAt: string | null; overdue?: boolean } | null;
   setupStep?: number;
   plan?: string;
   upgradePlans?: Record<string, string>;

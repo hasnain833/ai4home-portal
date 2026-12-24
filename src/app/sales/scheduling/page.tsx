@@ -346,6 +346,7 @@ export default function AppointmentsPage() {
               <Button
                 variant={activeTab === "settings" ? "default" : "ghost"}
                 size="sm"
+                data-tour="availability"
                 onClick={() => setActiveTab("settings")}
                 className="h-8 text-xs font-semibold rounded-lg">
                 Availability Settings

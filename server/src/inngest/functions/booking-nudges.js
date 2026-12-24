@@ -2,6 +2,7 @@ import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { notifyTicketDispatched } from "../../services/ticket-appointment-service.js";
 import { companyHasFeature } from "../../lib/features.js";
+import { canSpendWhere } from "../../lib/billing.js";
 
 const HOUR = 60 * 60 * 1000;
 const BATCH_SIZE = 100;
@@ -34,6 +35,8 @@ export const bookingNudges = inngest.createFunction(
           bookingToken: { not: null },
           reminderCount: { lt: MAX_NUDGES },
           appointments: { none: { status: "SCHEDULED" } },
+          // Out of credits: skip, so nudges aren't used up; they resume after a top-up.
+          company: canSpendWhere(new Date(now)),
         },
         select: {
           id: true,

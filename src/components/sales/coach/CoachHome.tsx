@@ -119,6 +119,7 @@ export function CoachHome({
               <button
                 key={s.id}
                 type="button"
+                data-tour="coach-start"
                 onClick={() => onStart(s)}
                 className="group flex w-full items-start justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60"
               >

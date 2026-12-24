@@ -399,6 +399,7 @@ function TicketsPageInner() {
       return (
         <Button
           size="sm"
+          data-tour="ticket-dispatch"
           onClick={() => setDispatchTarget(ticket)}
           className="h-8 px-3 text-xs bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white font-semibold rounded-lg gap-1.5"
         >

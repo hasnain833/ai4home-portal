@@ -6,7 +6,7 @@ import { writeAuditLog } from "../lib/audit.js";
 import { adjustCredits } from "../lib/credits.js";
 import { LIVE_STATUSES, accessState } from "../lib/billing.js";
 import { PLANS, getPlan } from "../lib/plans.js";
-import { COUNT_LIMITS, cleanLimitOverrides, countUsed } from "../lib/plan-limits.js";
+import { COUNT_LIMITS, OVERRIDE_LIMITS, cleanLimitOverrides, countUsed, creditOverrides } from "../lib/plan-limits.js";
 import { AI_MODELS, AI_MODELS_SETTING_KEY, SERVER_MODELS, forgetAiModels, getAiModels } from "../lib/ai-config.js";
 import { modelWorks } from "../lib/llm.js";
 
@@ -56,8 +56,9 @@ async function billingState(company) {
       id: e.id, kind: e.kind, amountMicros: Number(e.amountMicros), balanceMicros: Number(e.balanceMicros), createdAt: e.createdAt,
       reason: reasonOf.get(e.reference)?.metadata?.reason || null, by: reasonOf.get(e.reference)?.actorEmail || null,
     })),
-    planLimits: Object.fromEntries(COUNT_LIMITS.map((key) => [key, getPlan(company.plan).limits[key]])),
+    planLimits: Object.fromEntries(OVERRIDE_LIMITS.map((key) => [key, getPlan(company.plan).limits[key] ?? null])),
     limitOverrides: cleanLimitOverrides(company.limits),
+    enterpriseLimits: Object.fromEntries(OVERRIDE_LIMITS.map((key) => [key, getPlan("enterprise").limits[key] ?? null])),
   };
 }
 
@@ -96,7 +97,10 @@ export const extendCompanyTrial = async (req, res) => {
   // No end date means the trial never locks; giving it one would take access away.
   if (!company.trialEndsAt) return res.status(409).json({ message: "This trial has no end date, so there is nothing to extend." });
   const trialEndsAt = new Date(Math.max(Date.now(), +new Date(company.trialEndsAt)) + days * DAY_MS);
-  await prisma.company.update({ where: { id: company.id }, data: { trialEndsAt } });
+  await prisma.$transaction([
+    prisma.company.update({ where: { id: company.id }, data: { trialEndsAt } }),
+    prisma.creditGrant.updateMany({ where: { companyId: company.id, kind: "trial" }, data: { expiresAt: trialEndsAt } }),
+  ]);
   await audit(req, "company.trial_extended", { days, before: company.trialEndsAt, after: trialEndsAt });
   return res.json(await billingState({ ...company, trialEndsAt }));
 };
@@ -110,16 +114,18 @@ export const updateCompanyLimits = async (req, res) => {
   }
   const company = await load(req.params.companyId);
   if (!company) return res.status(404).json(NOT_FOUND);
-  await prisma.company.update({ where: { id: company.id }, data: { limits } });
+  // Custom credits live in the same field and are set on the Enterprise tab: keep them.
+  const saved = { ...creditOverrides(company.limits), ...limits };
+  await prisma.company.update({ where: { id: company.id }, data: { limits: saved } });
   await audit(req, "company.limits_updated", { before: cleanLimitOverrides(company.limits), after: limits });
-  return res.json(await billingState({ ...company, limits }));
+  return res.json(await billingState({ ...company, limits: saved }));
 };
 
 // ---------- History of Super Admin changes ----------
 
 // The audit log also holds builders' own activity; these prefixes are the platform team's.
 const HISTORY_GROUPS = {
-  billing: ["company.credits_", "company.trial_", "company.limits_", "company.plan_", "company.setup_fee_"],
+  billing: ["company.credits_", "company.trial_", "company.limits_", "company.plan_", "company.setup_fee_", "company.enterprise_"],
   companies: ["company.features_", "COMPANY_VERIF", "COMPANY_WORKSPACES_", "COMPANY_SUSPENDED", "COMPANY_REACTIVATED", "COMPANY_ONBOARDING", "COMPANY_SMS_UPDATED", "USER_ACCESS_"],
   ai: ["platform.ai_", "sales_agent_prompt.", "warranty_agent_prompt.", "help_agent.", "prompt_lab.", "sales_coach.prompts"],
   platform: ["PLATFORM_", "platform_salesforce.", "admin_calendar.", "HANDOFF_", "SUPER_STAFF_"],

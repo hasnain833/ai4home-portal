@@ -11,6 +11,21 @@ import { Templates } from "../../services/templates.js";
 import { DEFAULT_LEAD_STATUSES, LEAD_STATUS } from "../../lib/lead-statuses.js";
 import { ensureAutoCampaign, isNewLeadEvent, enrollAutomaticLead } from "../../services/auto-nurture.service.js";
 import { companyHasFeature } from "../../lib/features.js";
+import { hasCredits } from "../../lib/credits.js";
+import { dailyLimitReached } from "../../lib/plan-limits.js";
+
+const SEND_CHANNELS = { SEND_EMAIL: "EMAIL", SEND_SMS: "SMS" };
+
+/** True when a rule for this trigger sends on a channel that is at today's limit. */
+export async function dailyLimitHolds({ companyId, triggerEvent, ruleId }) {
+  const rules = await prisma.marketingRule.findMany({
+    where: { companyId, triggerEvent, isActive: true, ...(ruleId ? { id: ruleId } : {}) },
+    select: { actions: true },
+  });
+  const channels = new Set(rules.flatMap((r) => (Array.isArray(r.actions) ? r.actions : []).map((a) => SEND_CHANNELS[a?.type]).filter(Boolean)));
+  for (const channel of channels) if (await dailyLimitReached(companyId, channel, "automation")) return true;
+  return false;
+}
 
 
 export function mergeFields(template, lead, html = false) {
@@ -173,7 +188,8 @@ export async function executeAction(action, lead, ctx = {}) {
         ),
         replyTo,
         companyId: lead.companyId,
-        source: "automation",
+        // A staff alert, not marketing: outside the daily limit.
+        source: "automation-alert",
       });
       if (notifyResult.outcome === MAIL_OUTCOME.NOT_CONFIGURED) {
         return { type, skipped: "email not configured" };
@@ -366,6 +382,20 @@ export const runAutomationRules = inngest.createFunction(
         if (!lead) return { skipped: "lead not found" };
         return executeAction({ type: "ENROLL_CAMPAIGN", params: { campaignId: campaign.id, olderLeads: !!context?.olderLeads } }, lead);
       });
+    }
+
+    // At 0 credits wait for a top-up (checked every 6 hours, up to 7 days) so the sends aren't lost.
+    for (let i = 0; i < 28 && !(await step.run(`credits-check-${i}`, () => hasCredits(companyId))); i++) {
+      await step.sleep(`wait-for-credits-${i}`, "6h");
+    }
+
+    // Over today's email or text limit: wait for the next UTC day (up to 7 days) instead of failing.
+    // ponytail: runs that wake together can still pass the check and overshoot; add a per-company queue if that shows up.
+    for (let i = 0; i < 7; i++) {
+      const until = await step.run(`daily-limit-check-${i}`, async () =>
+        (await dailyLimitHolds({ companyId, triggerEvent, ruleId: context?.ruleId })) ? new Date(new Date().setUTCHours(24, 5, 0, 0)).toISOString() : null);
+      if (!until) break;
+      await step.sleepUntil(`wait-for-next-day-${i}`, until);
     }
 
     return await step.run("evaluate-rules", async () =>

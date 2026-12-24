@@ -631,7 +631,7 @@ function SettingsPageContent() {
                             </button>
                           ))}
                         </div>
-                        <Button onClick={handleConnectSF} disabled={connecting} className="bg-sky-600 text-white hover:bg-sky-700 h-9 text-xs gap-2 border-none">
+                        <Button data-tour="sf-connect" onClick={handleConnectSF} disabled={connecting} className="bg-sky-600 text-white hover:bg-sky-700 h-9 text-xs gap-2 border-none">
                           {connecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plug className="h-3.5 w-3.5" />}
                           {connecting ? "Opening Salesforce..." : "Connect with Salesforce"}
                         </Button>

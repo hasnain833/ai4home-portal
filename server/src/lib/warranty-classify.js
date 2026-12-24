@@ -102,6 +102,10 @@ const CLASSIFY_TOOL = {
         type: "string",
         description: "One sentence a warranty coordinator could read to understand the claim.",
       },
+      language: {
+        type: "string",
+        description: "ISO 639-1 code of the language the homeowner writes in, e.g. en, es.",
+      },
     },
     required: ["issue_type", "priority", "symptom", "is_emergency", "summary"],
   },
@@ -207,6 +211,7 @@ ${homeownerLinesOnly(context)}`,
     location: String(input.location || "").trim().slice(0, 120),
     isEmergency,
     summary: String(input.summary || "").trim().slice(0, 600) || fallback.summary,
+    language: String(input.language || "").trim().toLowerCase().slice(0, 8) || null,
     source: "model",
   };
 }

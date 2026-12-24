@@ -436,11 +436,15 @@ export const runNurtureCampaign = inngest.createFunction(
       });
 
       // Nothing went out (no credits or daily limit), so put the step back.
+      // Over the daily limit, the sweep leaves it alone until just after midnight UTC.
       if (sendResult.outcome === "credits_exhausted" || sendResult.outcome === "daily_limit") {
         await step.run(`unclaim-step-${currentStep.position}`, async () =>
           prisma.campaignEnrollment.updateMany({
             where: { id: enrollment.id, status: "ACTIVE", currentStepPosition: nextPosition },
-            data: { currentStepPosition: currentStep.position },
+            data: {
+              currentStepPosition: currentStep.position,
+              ...(sendResult.outcome === "daily_limit" && { nextRunAt: new Date(new Date().setUTCHours(24, 5, 0, 0)) }),
+            },
           }),
         );
         return HELD_NO_CREDITS;

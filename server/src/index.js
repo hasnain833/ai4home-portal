@@ -39,7 +39,8 @@ import propertiesRouter from "./routes/properties.js";
 import creditsRouter from "./routes/credits.js";
 import billingRouter from "./routes/billing.js";
 import { publicPlans } from "./controllers/billing.controller.js";
-import { yearlyMonthlyCredits, expireCredits } from "./inngest/functions/billing.js";
+import { createEnterpriseRequest } from "./admin/enterprise.controller.js";
+import { yearlyMonthlyCredits, expireCredits, financeAlerts, dealFollowUps } from "./inngest/functions/billing.js";
 import companyRouter from "./routes/company.js";
 import knowledgeBaseRouter from "./routes/knowledge-base.js";
 import integrationsRouter from "./routes/integrations.js";
@@ -174,6 +175,7 @@ app.use(
   notificationsRouter,
 );
 app.get("/api/public/plans", publicPlans);
+app.post("/api/public/enterprise-request", createRateLimiter({ max: 3, windowMs: 600_000, failClosed: true, label: "Enterprise request" }), createEnterpriseRequest);
 app.use("/api/public/blog", publicBlogRouter);
 app.use("/api/public/lead-form", leadFormRouter);
 app.use("/api/public/sales-agent", salesAgentRouter);
@@ -267,6 +269,8 @@ app.use(
       websiteInquiryDelivery,
       yearlyMonthlyCredits,
       expireCredits,
+      financeAlerts,
+      dealFollowUps,
     ],
   }),
 );

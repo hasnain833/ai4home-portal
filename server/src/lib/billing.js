@@ -13,11 +13,11 @@ export const ENDED_STATUSES = new Set(["canceled", "unpaid", "incomplete_expired
 
 // Read-only when credits run out (any plan) or the trial ends.
 export function accessState(company, now = new Date()) {
-  if (!company) return { locked: false, reason: null, inTrial: false, trialEndsAt: null };
+  if (!company) return { locked: false, reason: null, inTrial: false, trialEndsAt: null, overdue: false };
   const trial = company.plan === "trial" && company.trialEndsAt && !LIVE_STATUSES.has(company.subscriptionStatus);
   const trialEndsAt = trial ? new Date(company.trialEndsAt) : null;
   const reason = trial && trialEndsAt <= now ? "trial_ended" : Number(company.creditBalanceMicros) <= 0 ? "credits_used" : null;
-  return { locked: !!reason, reason, inTrial: Boolean(trial) && !reason, trialEndsAt };
+  return { locked: !!reason, reason, inTrial: Boolean(trial) && !reason, trialEndsAt, overdue: company.subscriptionStatus === "past_due" };
 }
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -112,6 +112,11 @@ export async function syncSubscription(subscriptionId) {
   }
   // Only the company's own subscription, or a new live one, may change it. A late event for an
   // older subscription must not replace a live one or a plan the Super Admin set since.
+  // An Enterprise deal's subscription counts only after its first invoice is paid (enterpriseFirstPaid).
+  if (subscription.metadata?.dealId) {
+    const saved = (await prisma.platformSetting.findUnique({ where: { key: `enterprise:${company.id}` } }))?.value;
+    if (saved?.invoiceSubscriptionId !== subscription.id) return null;
+  }
   const own = company.stripeSubscriptionId === subscription.id;
   if (!own && !LIVE_STATUSES.has(subscription.status)) {
     console.warn(`[Billing] Ignored ${subscription.status} subscription ${subscription.id}; the company's subscription is ${company.stripeSubscriptionId}.`);

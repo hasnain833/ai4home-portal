@@ -129,6 +129,7 @@ export default function CommunitiesPage({ workspace }: { workspace: "warranty" |
           <Card>
             <CardContent className="p-4 flex flex-col sm:flex-row gap-3">
               <Input
+                data-tour="community-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && void create()}
@@ -149,6 +150,7 @@ export default function CommunitiesPage({ workspace }: { workspace: "warranty" |
                 </SelectContent>
               </Select>
               <Button
+                data-tour="community-add"
                 size="sm"
                 className="gap-2 h-9 bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white"
                 onClick={create}

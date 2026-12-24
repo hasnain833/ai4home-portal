@@ -14,17 +14,30 @@ export class PlanLimitError extends Error {
 }
 
 export const COUNT_LIMITS = ["teamSeats", "kbDocuments", "nurturedLeads", "communities"];
+export const DAILY_LIMITS = { EMAIL: "emailsPerDay", SMS: "smsSegmentsPerDay", AI: "aiCallsPerDay" };
+/** Limits the Super Admin may set per company. */
+export const OVERRIDE_LIMITS = [...COUNT_LIMITS, "csvImportRows", ...Object.values(DAILY_LIMITS)];
 const MAX_LIMIT = 1_000_000;
 
 /** Valid Super Admin overrides only: a whole number, or null for unlimited. */
 export function cleanLimitOverrides(input) {
-  return Object.fromEntries(COUNT_LIMITS
+  return Object.fromEntries(OVERRIDE_LIMITS
     .filter((key) => input && Object.hasOwn(input, key) && (input[key] === null || (Number.isInteger(input[key]) && input[key] >= 0 && input[key] <= MAX_LIMIT)))
     .map((key) => [key, input[key]]));
 }
 
-/** The plan's limits with this company's own limits on top. */
-export const companyLimits = (company) => ({ ...getPlan(company.plan).limits, ...cleanLimitOverrides(company.limits) });
+export const CREDIT_LIMITS = ["monthlyCreditsMicros", "yearlyMonthlyCreditsMicros"];
+const MAX_CREDIT_MICROS = 100_000_000_000;
+
+/** Custom monthly credits (Enterprise): a positive whole number, never unlimited. */
+export function creditOverrides(input) {
+  return Object.fromEntries(CREDIT_LIMITS
+    .filter((key) => input && Number.isInteger(input[key]) && input[key] > 0 && input[key] <= MAX_CREDIT_MICROS)
+    .map((key) => [key, input[key]]));
+}
+
+/** The plan's limits with this company's own limits and credits on top. */
+export const companyLimits = (company) => ({ ...getPlan(company.plan).limits, ...cleanLimitOverrides(company.limits), ...creditOverrides(company.limits) });
 
 export const planLimitResponse = (error) => ({
   message: error.message, code: error.code, limit: error.limit, maximum: error.maximum,
@@ -70,23 +83,26 @@ export async function countUsed(tx, companyId, limit) {
   throw new Error(`Unsupported count limit: ${limit}`);
 }
 
-const DAILY = { EMAIL: "emailsPerDay", SMS: "smsSegmentsPerDay", AI: "aiCallsPerDay" };
 // Email and SMS limits count marketing only; ticket and booking messages always go.
 const MARKETING_SOURCES = ["nurture", "announcement", "automation"];
+
+/** What counts toward today's (UTC) limit for this channel: emails, SMS segments or AI calls. */
+export async function dailyUsed(companyId, channel) {
+  const since = new Date();
+  since.setUTCHours(0, 0, 0, 0);
+  const where = { companyId, channel, outcome: "sent", createdAt: { gte: since }, ...(channel !== "AI" && { source: { in: MARKETING_SOURCES } }) };
+  return channel === "SMS"
+    ? (await prisma.messageUsage.aggregate({ where, _sum: { units: true } }))._sum.units || 0
+    : prisma.messageUsage.count({ where });
+}
 
 /** True when the company has used today's (UTC) limit for this channel. */
 export async function dailyLimitReached(companyId, channel, source = null) {
   if (!companyId || (channel !== "AI" && !MARKETING_SOURCES.includes(source))) return false;
   const company = await prisma.company.findUnique({ where: { id: companyId }, select: { plan: true, limits: true } });
-  const max = company ? companyLimits(company)[DAILY[channel]] : null;
+  const max = company ? companyLimits(company)[DAILY_LIMITS[channel]] : null;
   if (max == null) return false;
-  const since = new Date();
-  since.setUTCHours(0, 0, 0, 0);
-  const where = { companyId, channel, outcome: "sent", createdAt: { gte: since }, ...(channel !== "AI" && { source: { in: MARKETING_SOURCES } }) };
-  const used = channel === "SMS"
-    ? (await prisma.messageUsage.aggregate({ where, _sum: { units: true } }))._sum.units || 0
-    : await prisma.messageUsage.count({ where });
-  return used >= max;
+  return (await dailyUsed(companyId, channel)) >= max;
 }
 
 export function createWithPlanLimit(companyId, limit, create) {

@@ -169,7 +169,7 @@ export default function TradesPage() {
             </p>
           </div>
           {isAdmin && (
-            <Button onClick={openAdd} className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 gap-2">
+            <Button data-tour="trade-add" onClick={openAdd} className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 gap-2">
               <Plus className="h-4 w-4" /> Add Trade
             </Button>
           )}

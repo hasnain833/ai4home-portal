@@ -13,8 +13,8 @@ import { api, errorMessage } from "@/lib/api";
 import { Panel, day, money } from "./company-info";
 import { formatCredits } from "@/lib/utils";
 
-type LimitKey = "teamSeats" | "kbDocuments" | "nurturedLeads";
-type LimitMap = Partial<Record<LimitKey, number | null>>;
+export type LimitKey = "teamSeats" | "kbDocuments" | "nurturedLeads" | "communities" | "csvImportRows" | "emailsPerDay" | "smsSegmentsPerDay" | "aiCallsPerDay";
+export type LimitMap = Partial<Record<LimitKey, number | null>>;
 interface BillingState {
   plan: string;
   planName: string;
@@ -33,7 +33,8 @@ interface BillingState {
   ledger: { id: string; kind: string; amountMicros: number; createdAt: string; reason: string | null; by: string | null }[];
   planLimits: Record<LimitKey, number | null>;
   limitOverrides: LimitMap;
-  usage: Record<LimitKey, number>;
+  /** Counted limits only; daily and CSV limits have no running count. */
+  usage: Partial<Record<LimitKey, number>>;
 }
 type Editing = "trial" | "credits" | "plan" | "fee" | "limits";
 
@@ -43,10 +44,15 @@ const LEDGER_LABEL: Record<string, string> = {
   top_up: "Bought credits",
   refund: "Refund",
 };
-const LIMITS: { key: LimitKey; label: string; short: string }[] = [
+export const LIMITS: { key: LimitKey; label: string; short: string }[] = [
   { key: "teamSeats", label: "Team members", short: "Team" },
   { key: "kbDocuments", label: "Knowledge base documents", short: "documents" },
   { key: "nurturedLeads", label: "Leads in automatic nurture", short: "nurtured leads" },
+  { key: "communities", label: "Communities", short: "communities" },
+  { key: "csvImportRows", label: "Rows per CSV import", short: "CSV rows" },
+  { key: "emailsPerDay", label: "Marketing emails per day", short: "emails a day" },
+  { key: "smsSegmentsPerDay", label: "Marketing text segments per day", short: "texts a day" },
+  { key: "aiCallsPerDay", label: "AI replies per day", short: "AI replies a day" },
 ];
 const signed = (micros: number) => `${micros > 0 ? "+" : ""}${formatCredits(micros)}`;
 const SELECT = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring";
@@ -95,7 +101,6 @@ export function CompanyBilling({ companyId, canManage, onChanged }: { companyId:
 
   if (!state) return <div className="space-y-5"><Skeleton className="h-32 rounded-[14px]" /><Skeleton className="h-80 rounded-[14px]" /></div>;
 
-  const profit = state.month.chargedMicros - state.month.costMicros;
   const month = new Date().toLocaleDateString("en-US", { month: "long" });
   const last = state.ledger[0];
   const edit = (what: Editing, label: string, primary = false) =>
@@ -141,7 +146,9 @@ export function CompanyBilling({ companyId, canManage, onChanged }: { companyId:
 
   const limitHint = LIMITS.map(({ key, short }) => {
     const limit = Object.hasOwn(state.limitOverrides, key) ? state.limitOverrides[key] : state.planLimits[key];
-    return `${short} ${state.usage[key].toLocaleString()} of ${limit === null || limit === undefined ? "unlimited" : limit.toLocaleString()}`;
+    const max = limit === null || limit === undefined ? "unlimited" : limit.toLocaleString();
+    const used = state.usage[key];
+    return used === undefined ? `${short} ${max}` : `${short} ${used.toLocaleString()} of ${max}`;
   }).join(", ");
   const ownLimits = Object.keys(state.limitOverrides).length > 0;
 
@@ -151,7 +158,7 @@ export function CompanyBilling({ companyId, canManage, onChanged }: { companyId:
         <div className="grid gap-6 sm:grid-cols-3">
           <Stat label="Credits left" value={formatCredits(state.balanceMicros)} hint={`of ${formatCredits(state.budgetMicros)}`} tone={state.balanceMicros <= 0 ? "text-rose-700 dark:text-rose-400" : ""} />
           <Stat label={`Used in ${month}`} value={formatCredits(state.month.chargedMicros)} hint="email, texts and AI" />
-          <Stat label="Our profit on usage" value={money(profit)} hint={`after a cost of ${money(state.month.costMicros)}, plan fee not included`} tone={profit < 0 ? "text-rose-700 dark:text-rose-400" : ""} />
+          <Stat label={`Our cost in ${month}`} value={money(state.month.costMicros)} hint="real cost of AI, email and texts; profit is on Finance" />
         </div>
       </Panel>
 

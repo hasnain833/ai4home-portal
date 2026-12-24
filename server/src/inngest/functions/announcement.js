@@ -15,7 +15,11 @@ import { companyHasFeature } from "../../lib/features.js";
 
 const CHUNK_SIZE = 50;
 // Texts held by quiet hours or another sender's conversation are retried this many times, then skipped.
-const MAX_HOLD_ROUNDS = 3;
+const MAX_HOLD_ROUNDS = 30;
+// Over the plan's daily limit: try again just after midnight UTC.
+const nextUtcDay = () => new Date(new Date().setUTCHours(24, 5, 0, 0)).toISOString();
+// Out of credits: look again in 6 hours, so a top-up resumes the send.
+const creditRetry = () => new Date(Date.now() + 6 * 3_600_000).toISOString();
 
 function channelsFor(channel) {
   const c = (channel || "EMAIL").toUpperCase();
@@ -108,6 +112,8 @@ async function sendAnnouncementSms(announcement, lead, tag) {
   const withCta = announcement.ctaLink ? `${base} ${announcement.ctaLink}` : base;
   const smsBody = ComplianceService.addSmsOptOutSuffix(withCta);
   const smsResult = await sendSms({ to: lead.phone, body: smsBody, tag, companyId: announcement.companyId, source: "announcement", track: { leadId: lead.id, campaignId: announcement.id } });
+  if (smsResult.dailyLimit) return { heldUntil: nextUtcDay() };
+  if (smsResult.creditsExhausted) return { heldUntil: creditRetry() };
   if (smsSent(smsResult)) return "sent";
   if (smsShouldPark(smsResult)) {
     await deadLetter({
@@ -122,6 +128,42 @@ async function sendAnnouncementSms(announcement, lead, tag) {
     return "failed";
   }
   return "skipped";
+}
+
+// Sends one announcement email. Returns "sent", "failed" or "skipped", or { heldUntil } over the daily limit.
+async function sendAnnouncementEmail(announcement, lead, tag, replyTo) {
+  if (await alreadySent(lead.id, announcement.id, "EMAIL")) return "skipped";
+  const compliance = await ComplianceService.validateOutboundMessage(lead.id, "EMAIL");
+  if (!compliance.allowed) return "skipped";
+  const subject = renderText(announcement.subject, lead) || announcement.title;
+  const finalHtml = buildEmailHtml(announcement, lead, renderText(announcement.body, lead, true));
+  // Brevo echoes X-Mailin-custom on every event: a spam report or unsubscribe finds this send.
+  const trackId = randomUUID();
+  const result = await MailService.sendEmail({
+    to: lead.email,
+    subject,
+    html: finalHtml,
+    fromName: lead.companyName || undefined,
+    replyTo,
+    companyId: announcement.companyId,
+    source: "announcement",
+    track: { leadId: lead.id, campaignId: announcement.id, providerMessageId: trackId },
+    headers: { "X-Mailin-Tag": tag, "X-Mailin-custom": trackId },
+  });
+  if (result.success) return "sent";
+  if (result.outcome === "daily_limit") return { heldUntil: nextUtcDay() };
+  if (result.outcome === "credits_exhausted") return { heldUntil: creditRetry() };
+  if (!mailShouldPark(result)) return "skipped";
+  await deadLetter({
+    companyId: announcement.companyId,
+    source: "ANNOUNCEMENT",
+    channel: "EMAIL",
+    leadId: lead.id,
+    refId: announcement.id,
+    payload: { to: lead.email, subject, html: finalHtml, fromName: lead.companyName || null },
+    error: result.error,
+  });
+  return "failed";
 }
 
 export const sendAnnouncement = inngest.createFunction(
@@ -194,52 +236,16 @@ export const sendAnnouncement = inngest.createFunction(
         for (const lead of chunk) {
           // ── EMAIL ──────────────────────────────────────────────────────────
           if (wants.email && lead.email) {
-            if (await alreadySent(lead.id, announcementId, "EMAIL")) {
-              skipped += 1;
-            } else {
-              const compliance = await ComplianceService.validateOutboundMessage(lead.id, "EMAIL");
-              if (!compliance.allowed) {
-                skipped += 1;
-              } else {
-                const subject = renderText(announcement.subject, lead) || announcement.title;
-                const finalHtml = buildEmailHtml(announcement, lead, renderText(announcement.body, lead, true));
-                // Brevo echoes X-Mailin-custom on every event: a spam report or unsubscribe finds this send.
-                const trackId = randomUUID();
-                const result = await MailService.sendEmail({
-                  to: lead.email,
-                  subject,
-                  html: finalHtml,
-                  fromName: lead.companyName || undefined,
-                  replyTo,
-                  companyId: announcement.companyId,
-                  source: "announcement",
-                  track: { leadId: lead.id, campaignId: announcementId, providerMessageId: trackId },
-                  headers: { "X-Mailin-Tag": tag, "X-Mailin-custom": trackId },
-                });
-                if (result.success) {
-                  sent += 1;
-                } else if (mailShouldPark(result)) {
-                  failed += 1;
-                  await deadLetter({
-                    companyId: announcement.companyId,
-                    source: "ANNOUNCEMENT",
-                    channel: "EMAIL",
-                    leadId: lead.id,
-                    refId: announcementId,
-                    payload: { to: lead.email, subject, html: finalHtml, fromName: lead.companyName || null },
-                    error: result.error,
-                  });
-                } else {
-                  // Nothing to retry when the workspace has no sender configured.
-                  skipped += 1;
-                }
-              }
-            }
+            const outcome = await sendAnnouncementEmail(announcement, lead, tag, replyTo);
+            if (outcome.heldUntil) held.push({ lead, until: outcome.heldUntil, channel: "EMAIL" });
+            else if (outcome === "sent") sent += 1;
+            else if (outcome === "failed") failed += 1;
+            else skipped += 1;
           }
 
           if (wants.sms && lead.phone) {
             const outcome = await sendAnnouncementSms(announcement, lead, tag);
-            if (outcome.heldUntil) held.push({ lead, until: outcome.heldUntil });
+            if (outcome.heldUntil) held.push({ lead, until: outcome.heldUntil, channel: "SMS" });
             else if (outcome === "sent") sent += 1;
             else if (outcome === "failed") failed += 1;
             else skipped += 1;
@@ -255,15 +261,15 @@ export const sendAnnouncement = inngest.createFunction(
       waiting.push(...chunkResult.held);
     }
 
-    // Texts held by quiet hours or another sender's conversation: wait until the last hold ends, then try again.
+    // Held by quiet hours, another sender's conversation, the daily limit or no credits: wait until the last hold ends, then try again.
     for (let round = 0; waiting.length && round < MAX_HOLD_ROUNDS; round++) {
       const until = new Date(Math.max(...waiting.map((h) => Date.parse(h.until))));
       await step.sleepUntil(`wait-for-sms-hold-${round}`, until);
       const retry = await step.run(`send-held-sms-${round}`, async () => {
         const result = { sent: 0, failed: 0, skipped: 0, held: [] };
-        for (const { lead } of waiting) {
-          const outcome = await sendAnnouncementSms(announcement, lead, tag);
-          if (outcome.heldUntil) result.held.push({ lead, until: outcome.heldUntil });
+        for (const { lead, channel } of waiting) {
+          const outcome = channel === "EMAIL" ? await sendAnnouncementEmail(announcement, lead, tag, replyTo) : await sendAnnouncementSms(announcement, lead, tag);
+          if (outcome.heldUntil) result.held.push({ lead, until: outcome.heldUntil, channel });
           else result[outcome] += 1;
         }
         return result;

@@ -344,6 +344,7 @@ export default function AnnouncementsPage() {
               <Button
                 variant={activeTab === "create" ? "default" : "ghost"}
                 size="sm"
+                data-tour="ann-create"
                 onClick={() => setActiveTab("create")}
                 className="h-8 text-xs font-semibold rounded-lg"
               >
@@ -648,6 +649,7 @@ export default function AnnouncementsPage() {
                     <Button
                       type="button"
                       disabled={submitting}
+                      data-tour="ann-send"
                       onClick={() => submitAnnouncement("send")}
                       className="flex-1 bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90"
                     >

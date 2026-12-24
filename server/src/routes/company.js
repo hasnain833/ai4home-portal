@@ -11,6 +11,7 @@ import {
   submitAgreementDocument,
 } from "../controllers/company.controller.js";
 import { handleUploadErrors } from "../middlewares/upload.js";
+import { getSetupStatus, setSetupItem } from "../controllers/onboarding.controller.js";
 
 const router = express.Router();
 
@@ -22,6 +23,8 @@ const uploadFile = handleUploadErrors(upload.single("file"));
 
 router.get("/", requireAuth, getCompany);
 router.get("/plan", requireAuth, requireCompany, requireRoles(["ADMIN", "STAFF"]), getCompanyPlan);
+router.get("/setup", requireAuth, requireCompany, requireRoles(["ADMIN"]), getSetupStatus);
+router.put("/setup/:itemId", requireAuth, requireCompany, requireRoles(["ADMIN"]), setSetupItem);
 router.put("/", requireAuth, requireCompany, requireRoles(["ADMIN", "STAFF"]), updateCompany);
 
 router.get("/branding", getCompanyBranding);

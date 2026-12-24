@@ -43,6 +43,7 @@ function buildExtractedInfo({ classification, coverage, property }) {
     coverageStatus: coverage?.status || null,
     coverageEndDate: coverage?.endDate ? new Date(coverage.endDate).toISOString() : null,
     classifiedBy: classification?.source || null,
+    language: classification?.language || null,
   };
 
   const hasAny = Object.values(info).some((v) => v !== null && v !== "");

@@ -2,6 +2,7 @@ import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { notifyTicketReminder } from "../../services/notification-service.js";
 import { companyHasFeature } from "../../lib/features.js";
+import { canSpendWhere } from "../../lib/billing.js";
 
 
 const HOUR = 60 * 60 * 1000;
@@ -53,6 +54,8 @@ export const ticketReminders = inngest.createFunction(
         where: {
           status: { in: CHASEABLE_STATUSES },
           reminderCount: { lt: MAX_REMINDERS },
+          // Out of credits: skip, so reminders aren't used up; they resume after a top-up.
+          company: canSpendWhere(new Date(now)),
           OR: [
             {
               AND: [

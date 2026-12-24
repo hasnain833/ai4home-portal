@@ -7,7 +7,10 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { toast } from "sonner";
 import { ChangeHistory } from "@/components/admin/ChangeHistory";
+import { HubRatesForm } from "@/components/admin/HubRatesForm";
+import { FinanceView } from "@/components/admin/FinanceView";
 import { CompanyBilling } from "@/components/admin/companies/CompanyBilling";
+import { CompanyEnterprise } from "@/components/admin/companies/CompanyEnterprise";
 import { CompanyFeatures } from "@/components/admin/companies/CompanyFeatures";
 import { CompanySetup } from "@/components/admin/companies/CompanySetup";
 import { CompanyTexting } from "@/components/admin/companies/CompanyTexting";
@@ -102,9 +105,14 @@ export default function AdminCompanyPage() {
     },
     { id: "setup", label: "Setup", content: <CompanySetup company={company} canManage={canManage} onChanged={load} onPatch={patch} /> },
     { id: "texting", label: "Texting", content: <CompanyTexting company={company} canManage={canManage} onPatch={patch} /> },
-    // The history is Super Admin only, as on its own page.
+    ...(company.plan === "enterprise" ? [{ id: "enterprise", label: "Enterprise", content: <CompanyEnterprise companyId={company.id} canManage={canManage} isSuperAdmin={!!user?.isSuperAdmin} /> }] : []),
+    // Finance, rates and history are Super Admin only.
     ...(user?.isSuperAdmin
-      ? [{ id: "history", label: "History", content: <div className="overflow-hidden rounded-[14px] border border-border bg-card"><ChangeHistory companyId={company.id} /></div> }]
+      ? [
+          { id: "finance", label: "Finance", content: <FinanceView endpoint={`${url}/finance`} company /> },
+          { id: "rates", label: "Dashboard rates", content: <HubRatesForm endpoint={`${url}/hub-rates`} company /> },
+          { id: "history", label: "History", content: <div className="overflow-hidden rounded-[14px] border border-border bg-card"><ChangeHistory companyId={company.id} /></div> },
+        ]
       : []),
   ];
   const tab = tabs.find((t) => t.id === wanted)?.id ?? "billing";

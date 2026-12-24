@@ -10,9 +10,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, errorMessage } from "@/lib/api";
 import { cn, formatCredits as credits } from "@/lib/utils";
+import { creditsPerMonth, type Limits } from "@/lib/recommend-plan";
+import { EnterpriseRequestDialog } from "@/components/pricing/EnterpriseRequestDialog";
 
 type Interval = "month" | "year";
-type Limits = { teamSeats: number | null; kbDocuments: number | null; nurturedLeads: number | null; monthlyCreditsMicros: number };
 type PlanInfo = {
   plan: string;
   name: string;
@@ -25,17 +26,31 @@ type Subscription = {
   plan: string; planName: string; status: string | null; interval: Interval | null;
   currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; live: boolean; hasCustomer: boolean;
   setupFeeCents: number | null; configured: boolean; canManage: boolean;
-  prices: { id: string; name: string; monthlyCents: number; yearlyCents: number; selfServe: boolean }[];
+  packs: { dollars: number; micros: number }[];
+  prices: { id: string; name: string; monthlyCents: number | null; yearlyCents: number | null; selfServe: boolean }[];
+  /** Marketing emails, SMS segments and AI replies used today (UTC) against the daily limit. */
+  today: { channel: string; used: number; max: number | null }[];
+  expiring: { kind: string; micros: number; expiresAt: string }[];
 };
 type Invoice = { id: string; number: string | null; date: string; amountCents: number; status: string; pdf: string | null; url: string | null };
 type CreditSummary = { balance: number; canBuy: boolean; usage: { day: string; channel: string; micros: number }[] };
 
-const CREDIT_PACKS = { 25: 2_400_000, 50: 4_800_000, 100: 9_600_000 };
 const STATUS: Record<string, string> = {
   active: "Active", trialing: "Active", past_due: "Payment overdue", canceled: "Cancelled", unpaid: "Unpaid",
   incomplete: "Waiting for payment", incomplete_expired: "Payment not completed", paused: "Paused",
 };
 const LIMIT_ROWS = [["teamSeats", "Team members"], ["kbDocuments", "Knowledge base documents"], ["nurturedLeads", "Leads in automatic nurture"]] as const;
+const TODAY_LABEL: Record<string, string> = { EMAIL: "Marketing emails today", SMS: "Marketing texts today", AI: "AI replies today" };
+
+function Meter({ label, used, limit }: { label: string; used: number; limit: number | null }) {
+  const pct = limit === null ? 0 : limit === 0 ? 100 : Math.min(100, (used / limit) * 100);
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-between text-sm"><span>{label}</span><span className="tabular-nums text-muted-foreground">{used.toLocaleString()} / {limit === null ? "Unlimited" : limit.toLocaleString()}</span></div>
+      <div className="h-1.5 rounded-full bg-muted"><div className={cn("h-full rounded-full", pct >= 100 ? "bg-destructive" : "bg-primary")} style={{ width: `${pct}%` }} /></div>
+    </div>
+  );
+}
 
 const usd = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const count = (value: number | null) => (value === null ? "Unlimited" : value.toLocaleString());
@@ -44,6 +59,7 @@ const channelName = (channel: string) => channel.charAt(0).toUpperCase() + chann
 
 export default function BillingPage({ workspace }: { workspace: "sales" | "warranty" }) {
   const { user } = useAuth();
+  const [contact, setContact] = useState(false);
   const [plan, setPlan] = useState<PlanInfo>();
   const [sub, setSub] = useState<Subscription>();
   const [wallet, setWallet] = useState<CreditSummary>();
@@ -139,7 +155,7 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                       ? `Billed ${sub.interval === "year" ? "yearly" : "monthly"} · ${sub.cancelAtPeriodEnd ? "Ends" : "Renews"} ${date(sub.currentPeriodEnd)}`
                       : trialEnds ? `Free trial ends ${date(trialEnds)}` : "No paid subscription"}
                   </p>
-                  {sub.status === "past_due" && <p className="text-sm text-destructive">Update your card in Manage billing.</p>}
+                  {sub.status === "past_due" && <p className="text-sm text-destructive">{sub.plan === "enterprise" ? "An invoice is overdue. Pay it from Invoices below." : "Update your card in Manage billing."}</p>}
                   {canBuy && sub.hasCustomer && (
                     <div className="mt-auto flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" disabled={!!busy} onClick={() => go("portal", "/api/billing/portal", {})}>
@@ -164,12 +180,22 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                 <>
                   <span className={cn("text-2xl font-semibold", wallet.balance <= 0 && "text-destructive")}>{credits(wallet.balance)}</span>
                   <p className="text-sm text-muted-foreground">
-                    {current.limits.monthlyCreditsMicros ? `${credits(current.limits.monthlyCreditsMicros)} added each month` : "Trial credits are given once"}
+                    {current.limits.monthlyCreditsMicros ? `${credits(creditsPerMonth(current.limits, sub?.interval === "year"))} added each month` : "Trial credits are given once"}
                   </p>
+                  {!!sub?.expiring.length && (
+                    <ul className="space-y-0.5 text-sm">
+                      {sub.expiring.slice(0, 3).map((g) => (
+                        <li key={`${g.kind}-${g.expiresAt}`} className="flex justify-between gap-3">
+                          <span>{credits(g.micros)} {g.kind === "pack" ? "bought" : g.kind}</span>
+                          <span className="tabular-nums text-muted-foreground">expire {date(g.expiresAt)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {wallet.canBuy && (
                     <div className="mt-auto flex flex-wrap gap-2">
-                      {Object.entries(CREDIT_PACKS).map(([pack, micros]) => (
-                        <Button key={pack} size="sm" variant="outline" disabled={!!busy} onClick={() => go(`pack${pack}`, "/api/credits/checkout", { pack: Number(pack) })}>
+                      {sub?.packs.map(({ dollars: pack, micros }) => (
+                        <Button key={pack} size="sm" variant="outline" disabled={!!busy} onClick={() => go(`pack${pack}`, "/api/credits/checkout", { pack })}>
                           {busy === `pack${pack}` && <Loader2 className="h-4 w-4 animate-spin" />} ${pack} · {credits(micros)}
                         </Button>
                       ))}
@@ -183,17 +209,9 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
           <Card>
             <CardContent className="space-y-3 p-5">
               <div className="text-sm text-muted-foreground">Plan limits</div>
-              {!plan || !current ? <Skeleton className="h-20 w-full" /> : LIMIT_ROWS.map(([key, label]) => {
-                const limit = plan.limits[key];
-                const used = plan.usage[key];
-                const pct = limit === null ? 0 : limit === 0 ? 100 : Math.min(100, (used / limit) * 100);
-                return (
-                  <div key={key} className="space-y-1">
-                    <div className="flex justify-between text-sm"><span>{label}</span><span className="tabular-nums text-muted-foreground">{used.toLocaleString()} / {count(limit)}</span></div>
-                    <div className="h-1.5 rounded-full bg-muted"><div className={cn("h-full rounded-full", pct >= 100 ? "bg-destructive" : "bg-primary")} style={{ width: `${pct}%` }} /></div>
-                  </div>
-                );
-              })}
+              {!plan || !current ? <Skeleton className="h-20 w-full" /> : LIMIT_ROWS.map(([key, label]) => <Meter key={key} label={label} used={plan.usage[key]} limit={plan.limits[key]} />)}
+              {sub?.today.map((t) => <Meter key={t.channel} label={TODAY_LABEL[t.channel] ?? t.channel} used={t.used} limit={t.max} />)}
+              {!!sub?.today.length && <p className="text-xs text-muted-foreground">Daily limits reset at midnight UTC. Ticket and booking messages are never held.</p>}
             </CardContent>
           </Card>
         </div>
@@ -236,14 +254,18 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                         {isCurrent && <Badge>Current</Badge>}
                       </div>
                       <div>
-                        <span className="text-3xl font-bold tabular-nums">{usd(period === "month" ? price.monthlyCents : price.yearlyCents)}</span>
-                        <span className="text-sm text-muted-foreground"> / {period}</span>
+                        {(() => {
+                          const cents = period === "month" ? price.monthlyCents : price.yearlyCents;
+                          return cents == null ? <span className="text-3xl font-bold">Custom</span> : (
+                            <><span className="text-3xl font-bold tabular-nums">{usd(cents)}</span><span className="text-sm text-muted-foreground"> / {period}</span></>
+                          );
+                        })()}
                         {price.id === "premium" && sub.setupFeeCents ? <p className="text-xs text-muted-foreground">+ {usd(sub.setupFeeCents)} one-time setup</p> : null}
                       </div>
                       {limits && (
                         <ul className="space-y-2 text-sm">
                           {[
-                            `${credits(limits.monthlyCreditsMicros)} / month`,
+                            `${credits(creditsPerMonth(limits, period === "year"))} / month`,
                             `${count(limits.teamSeats)} team members`,
                             `${count(limits.kbDocuments)} knowledge base documents`,
                             limits.nurturedLeads === 0 ? null : `${count(limits.nurturedLeads)} leads in nurture`,
@@ -253,7 +275,8 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                         </ul>
                       )}
                       <div className="mt-auto pt-2">
-                        {!price.selfServe ? <p className="text-sm text-muted-foreground">Call us to set up Enterprise.</p>
+                        {!price.selfServe ? (isCurrent ? <Button className="w-full" variant="outline" disabled>Your plan</Button>
+                          : <Button className="w-full" variant="outline" onClick={() => setContact(true)}>Contact us</Button>)
                           : isCurrent && sub.live && (!canSwitch || period === sub.interval) ? <Button className="w-full" variant="outline" disabled>Your plan</Button>
                           : canBuy && !sub.live ? (
                             <Button className="w-full" disabled={!!busy} onClick={() => go(price.id, "/api/billing/checkout", { plan: price.id, interval: period })}>
@@ -314,7 +337,7 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                           <tr key={inv.id}>
                             <td className="px-3 py-2 tabular-nums">{date(inv.date)}</td>
                             <td className="px-3 py-2">{inv.number ?? "—"}</td>
-                            <td className="px-3 py-2">{inv.status === "paid" ? "Paid" : "Due"}</td>
+                            <td className="px-3 py-2">{inv.status === "paid" ? "Paid" : inv.url ? <a href={inv.url} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">Pay now</a> : "Due"}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{(inv.amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}</td>
                             <td className="px-3 py-2 text-right">
                               {(inv.pdf || inv.url) && (
@@ -334,6 +357,7 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
           </section>
         )}
       </div>
+      <EnterpriseRequestDialog open={contact} onOpenChange={setContact} defaults={{ name: user?.name, email: user?.email, company: user?.companyName }} />
     </PortalLayout>
   );
 }

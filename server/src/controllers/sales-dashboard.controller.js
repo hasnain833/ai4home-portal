@@ -34,8 +34,6 @@ function buildCampaignMetrics(campaigns, enrollmentGroups, convertedGroups) {
   });
 }
 
-const PERIOD_DAYS = { "7d": 7, "30d": 30, "90d": 90 };
-
 // "My work" on the sales dashboard: the signed-in team member's own leads and appointments.
 // Engaged = the lead replied, so it is the one waiting on a follow-up.
 export const getMyWork = async (req, res) => {
@@ -80,30 +78,6 @@ export const getMyWork = async (req, res) => {
     return res.status(500).json({ message: "Error fetching your work" });
   }
 };
-
-export const getAgentPerformance = async (req, res) => {
-  const companyId = req.user.companyId;
-  const days = PERIOD_DAYS[req.query.period] || 30;
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-
-  const [interactions, nurturedTouches, booked, newLeads, newLeadsBooked] = await Promise.all([
-    prisma.schedulingConversation.count({ where: { lead: { companyId }, createdAt: { gte: since } } }),
-    prisma.messageUsage.count({ where: { companyId, source: "nurture", outcome: "sent", createdAt: { gte: since } } }),
-    prisma.salesAppointment.count({ where: { lead: { companyId }, createdAt: { gte: since } } }),
-    prisma.lead.count({ where: { companyId, createdAt: { gte: since } } }),
-    prisma.lead.count({ where: { companyId, createdAt: { gte: since }, appointments: { some: {} } } }),
-  ]);
-
-  return res.json({
-    period: `${days}d`,
-    interactions,
-    nurturedTouches,
-    bookedAppointments: booked,
-    newLeads,
-    successRate: newLeads > 0 ? round1((newLeadsBooked / newLeads) * 100) : null,
-  });
-};
-
 export const getDashboardStats = async (req, res) => {
   const companyId = req.user.companyId;
   const now = new Date();

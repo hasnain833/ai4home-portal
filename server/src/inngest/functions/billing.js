@@ -1,7 +1,9 @@
 import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
-import { applyPayment, expireGrants } from "../../lib/credits.js";
+import { applyPayment, expireGrants, warnExpiringCredits } from "../../lib/credits.js";
 import { PLANS } from "../../lib/plans.js";
+import { checkFinanceAlerts } from "../../admin/finance.controller.js";
+import { sendFollowUpDigest } from "../../admin/enterprise.controller.js";
 
 const MONTHLY_PLANS = Object.keys(PLANS).filter((id) => PLANS[id].limits.monthlyCreditsMicros > 0);
 
@@ -43,7 +45,21 @@ export const yearlyMonthlyCredits = inngest.createFunction(
     }),
 );
 
+export const financeAlerts = inngest.createFunction(
+  { id: "billing-finance-alerts", triggers: [{ cron: "0 7 * * *" }] },
+  async ({ step }) => step.run("check-finance-alerts", () => checkFinanceAlerts()),
+);
+
 export const expireCredits = inngest.createFunction(
   { id: "billing-expire-credits", triggers: [{ cron: "0 5 * * *" }] },
-  async ({ step }) => step.run("expire-credit-grants", () => expireGrants()),
+  async ({ step }) => {
+    const expired = await step.run("expire-credit-grants", () => expireGrants());
+    const warned = await step.run("warn-expiring-credits", () => warnExpiringCredits());
+    return { expired, warned };
+  },
+);
+
+export const dealFollowUps = inngest.createFunction(
+  { id: "enterprise-deal-follow-ups", triggers: [{ cron: "0 8 * * *" }] },
+  async ({ step }) => step.run("email-due-follow-ups", () => sendFollowUpDigest()),
 );
