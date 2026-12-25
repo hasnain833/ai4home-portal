@@ -35,7 +35,7 @@ const label = (action: string) => {
 
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}T/.test(value);
 const words = (key: string) => key.replace(/Micros$/, "").replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ").toLowerCase();
-const LIMITS = new Set(["teamSeats", "kbDocuments", "nurturedLeads"]);
+const LIMITS = new Set(["teamSeats", "kbDocuments", "nurturedLeads", "communities", "homes", "activeLeads", "campaigns", "csvImportRows"]);
 function show(key: string, value: unknown): string {
   if (value === null || value === undefined) return LIMITS.has(key) ? "unlimited" : "none";
   if (typeof value === "boolean") return value ? "on" : "off";

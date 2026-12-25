@@ -6,20 +6,15 @@ import { Templates } from "../services/templates.js";
 import { hasSalesPermission } from "../lib/permissions.js";
 import { featureOn, resolveFeatures } from "../lib/features.js";
 import { PLANS, getPlan } from "../lib/plans.js";
-import { companyLimits } from "../lib/plan-limits.js";
+import { COUNT_LIMITS, companyLimits, countUsed } from "../lib/plan-limits.js";
 
 export const getCompanyPlan = async (req, res) => {
   const company = await prisma.company.findUnique({ where: { id: req.user.companyId }, select: { plan: true, limits: true } });
   if (!company) return res.status(404).json({ message: "Company not found." });
-  const [teamSeats, warrantyDocs, salesDocs, nurturedLeads] = await Promise.all([
-    prisma.user.count({ where: { companyId: req.user.companyId, role: { in: ["ADMIN", "STAFF"] } } }),
-    prisma.warrantyKB.count({ where: { companyId: req.user.companyId, scope: "COMPANY", isActive: true } }),
-    prisma.salesKB.count({ where: { companyId: req.user.companyId, scope: "COMPANY", isDeleted: false } }),
-    prisma.campaignEnrollment.count({ where: { campaign: { companyId: req.user.companyId, kind: "AUTO_180" }, status: { in: ["ACTIVE", "PAUSED"] } } }),
-  ]);
+  const used = await Promise.all(COUNT_LIMITS.map((key) => countUsed(prisma, req.user.companyId, key)));
   return res.json({
     plan: company.plan, name: getPlan(company.plan).name, limits: companyLimits(company),
-    usage: { teamSeats, kbDocuments: warrantyDocs + salesDocs, nurturedLeads },
+    usage: Object.fromEntries(COUNT_LIMITS.map((key, i) => [key, used[i]])),
     plans: Object.entries(PLANS).map(([id, plan]) => ({ id, name: plan.name, limits: plan.limits, initialCreditsMicros: plan.initialCreditsMicros })),
   });
 };
@@ -177,13 +172,6 @@ export const updateCompany = async (req, res) => {
       await prisma.campaign.updateMany({
         where: { companyId },
         data: campaignSync,
-      });
-    }
-
-    if (session.role === "ADMIN" && data.name) {
-      await prisma.user.updateMany({
-        where: { email: session.email },
-        data: { name: data.name }
       });
     }
 

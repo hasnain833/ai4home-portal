@@ -19,7 +19,7 @@ type PlanInfo = {
   name: string;
   /** This company's limits: the plan's, with any set by AI4Home on top. */
   limits: Limits;
-  usage: { teamSeats: number; kbDocuments: number; nurturedLeads: number };
+  usage: Record<(typeof LIMIT_ROWS)[number][0], number>;
   plans: { id: string; name: string; limits: Limits; initialCreditsMicros: number }[];
 };
 type Subscription = {
@@ -39,7 +39,7 @@ const STATUS: Record<string, string> = {
   active: "Active", trialing: "Active", past_due: "Payment overdue", canceled: "Cancelled", unpaid: "Unpaid",
   incomplete: "Waiting for payment", incomplete_expired: "Payment not completed", paused: "Paused",
 };
-const LIMIT_ROWS = [["teamSeats", "Team members"], ["kbDocuments", "Knowledge base documents"], ["nurturedLeads", "Leads in automatic nurture"]] as const;
+const LIMIT_ROWS = [["teamSeats", "Team members"], ["kbDocuments", "Knowledge base documents"], ["nurturedLeads", "Leads in automatic nurture"], ["homes", "Homes"], ["activeLeads", "Active leads"], ["campaigns", "Active campaigns"]] as const;
 const TODAY_LABEL: Record<string, string> = { EMAIL: "Marketing emails today", SMS: "Marketing texts today", AI: "AI replies today" };
 
 function Meter({ label, used, limit }: { label: string; used: number; limit: number | null }) {
@@ -56,6 +56,43 @@ const usd = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "c
 const count = (value: number | null) => (value === null ? "Unlimited" : value.toLocaleString());
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const channelName = (channel: string) => channel.charAt(0).toUpperCase() + channel.slice(1).toLowerCase();
+
+type Recharge = { on: boolean; pack: number; belowCredits: number; thresholds: number[]; lastError?: string | null };
+
+/** On/off for buying a pack with the saved card when credits run low. */
+function AutoRecharge({ packs }: { packs: { dollars: number; micros: number }[] }) {
+  const [value, setValue] = useState<Recharge>();
+  const [error, setError] = useState("");
+  useEffect(() => { api.get<Recharge>("/api/credits/auto-recharge").then(setValue).catch((e) => setError(errorMessage(e))); }, []);
+  if (!value) return error ? <p className="text-xs text-destructive">{error}</p> : null;
+  const save = (next: Partial<Recharge>) => {
+    const body = { on: value.on, pack: value.pack, belowCredits: value.belowCredits, ...next };
+    setValue({ ...value, ...next }); setError("");
+    api.put<Recharge>("/api/credits/auto-recharge", body).then(setValue).catch((e) => { setError(errorMessage(e)); setValue(value); });
+  };
+  const select = "h-8 rounded-md border border-input bg-background px-2 text-sm";
+  return (
+    <div className="space-y-2 border-t pt-3 text-sm">
+      <label className="flex items-center gap-2 font-medium">
+        <input type="checkbox" className="size-4 accent-[#0F3B3D]" checked={value.on} onChange={(e) => save({ on: e.target.checked })} />
+        Top up automatically
+      </label>
+      <p className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+        When credits drop below
+        <select aria-label="Top up below" className={select} value={value.belowCredits} onChange={(e) => save({ belowCredits: Number(e.target.value) })}>
+          {value.thresholds.map((t) => <option key={t} value={t}>{t.toLocaleString("en-US")}</option>)}
+        </select>
+        buy
+        <select aria-label="Pack to buy" className={select} value={value.pack} onChange={(e) => save({ pack: Number(e.target.value) })}>
+          {packs.map((p) => <option key={p.dollars} value={p.dollars}>${p.dollars} · {credits(p.micros)}</option>)}
+        </select>
+        with your saved card.
+      </p>
+      {value.lastError && !value.on && <p className="text-xs text-destructive">Turned off: {value.lastError}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
+}
 
 export default function BillingPage({ workspace }: { workspace: "sales" | "warranty" }) {
   const { user } = useAuth();
@@ -104,7 +141,7 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
   const current = plan?.plans.find((p) => p.id === plan.plan);
   const canBuy = !!sub?.canManage && !!sub.configured;
   // A failed payment is settled, and a cancelled plan kept, in Manage billing first.
-  const canSwitch = canBuy && !!sub?.live && sub.status !== "past_due" && !sub.cancelAtPeriodEnd;
+  const canSwitch = canBuy && !!sub?.live && sub.status !== "past_due" && !sub.cancelAtPeriodEnd && sub.plan !== "enterprise";
   const rank = (id: string) => sub?.prices.findIndex((p) => p.id === id) ?? -1;
   const trialEnds = user?.access?.inTrial && user.access.trialEndsAt;
   const byChannel = Object.entries(
@@ -156,12 +193,12 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                       : trialEnds ? `Free trial ends ${date(trialEnds)}` : "No paid subscription"}
                   </p>
                   {sub.status === "past_due" && <p className="text-sm text-destructive">{sub.plan === "enterprise" ? "An invoice is overdue. Pay it from Invoices below." : "Update your card in Manage billing."}</p>}
-                  {canBuy && sub.hasCustomer && (
+                  {canBuy && sub.hasCustomer && sub.plan !== "enterprise" && (
                     <div className="mt-auto flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" disabled={!!busy} onClick={() => go("portal", "/api/billing/portal", {})}>
                         {busy === "portal" && <Loader2 className="h-4 w-4 animate-spin" />} Manage billing
                       </Button>
-                      {sub.live && !sub.cancelAtPeriodEnd && (
+                      {sub.live && !sub.cancelAtPeriodEnd && sub.plan !== "enterprise" && (
                         <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={!!busy} onClick={() => go("cancel", "/api/billing/portal", { action: "cancel" })}>
                           {busy === "cancel" && <Loader2 className="h-4 w-4 animate-spin" />} Cancel plan
                         </Button>
@@ -201,6 +238,7 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
                       ))}
                     </div>
                   )}
+                  {wallet.canBuy && sub && <AutoRecharge packs={sub.packs} />}
                 </>
               )}
             </CardContent>
@@ -209,7 +247,7 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
           <Card>
             <CardContent className="space-y-3 p-5">
               <div className="text-sm text-muted-foreground">Plan limits</div>
-              {!plan || !current ? <Skeleton className="h-20 w-full" /> : LIMIT_ROWS.map(([key, label]) => <Meter key={key} label={label} used={plan.usage[key]} limit={plan.limits[key]} />)}
+              {!plan || !current ? <Skeleton className="h-20 w-full" /> : LIMIT_ROWS.map(([key, label]) => <Meter key={key} label={label} used={plan.usage[key]} limit={plan.limits[key] ?? null} />)}
               {sub?.today.map((t) => <Meter key={t.channel} label={TODAY_LABEL[t.channel] ?? t.channel} used={t.used} limit={t.max} />)}
               {!!sub?.today.length && <p className="text-xs text-muted-foreground">Daily limits reset at midnight UTC. Ticket and booking messages are never held.</p>}
             </CardContent>

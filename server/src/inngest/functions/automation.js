@@ -12,7 +12,7 @@ import { DEFAULT_LEAD_STATUSES, LEAD_STATUS } from "../../lib/lead-statuses.js";
 import { ensureAutoCampaign, isNewLeadEvent, enrollAutomaticLead } from "../../services/auto-nurture.service.js";
 import { companyHasFeature } from "../../lib/features.js";
 import { hasCredits } from "../../lib/credits.js";
-import { dailyLimitReached } from "../../lib/plan-limits.js";
+import { dailyLimitReached, planRoom } from "../../lib/plan-limits.js";
 
 const SEND_CHANNELS = { SEND_EMAIL: "EMAIL", SEND_SMS: "SMS" };
 
@@ -125,6 +125,8 @@ export async function executeAction(action, lead, ctx = {}) {
         enrollment = result.enrollment;
       } else {
         if (!(await companyHasFeature(lead.companyId, "sales.campaigns"))) return { type, skipped: "Campaigns are not included or are switched off." };
+        // Reopening a finished campaign makes it active again, so it counts toward the plan's limit.
+        if (campaign.status === "Completed" && (await planRoom(lead.companyId, "campaigns")) < 1) return { type, skipped: "The plan's limit of active campaigns is reached." };
         enrollment = await prisma.campaignEnrollment.upsert({
           where: { leadId_campaignId: { leadId: lead.id, campaignId } },
           create: { leadId: lead.id, campaignId, status: "ACTIVE", currentStepPosition: 1 },

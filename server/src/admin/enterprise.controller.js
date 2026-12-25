@@ -344,7 +344,7 @@ const addMonths = (date, months) => { const d = new Date(date); d.setUTCMonth(d.
 const hubText = (hubs) => Object.keys(HUB_NAMES).filter((h) => hubs[h]).map((h) => HUB_NAMES[h]).join(" and ");
 
 const LIMIT_NAMES = {
-  teamSeats: "team members", kbDocuments: "knowledge base documents", nurturedLeads: "nurtured leads", communities: "communities",
+  teamSeats: "team members", kbDocuments: "knowledge base documents", nurturedLeads: "nurtured leads", communities: "communities", homes: "homes", activeLeads: "active leads", campaigns: "active campaigns",
   csvImportRows: "rows per CSV import", emailsPerDay: "marketing emails a day", smsSegmentsPerDay: "marketing texts a day", aiCallsPerDay: "AI replies a day",
 };
 const limitText = (limits) => Object.entries(limits).map(([k, v]) => `${v === null ? "unlimited" : v.toLocaleString("en-US")} ${LIMIT_NAMES[k]}`).join(", ");

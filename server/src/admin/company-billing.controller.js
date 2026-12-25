@@ -6,7 +6,7 @@ import { writeAuditLog } from "../lib/audit.js";
 import { adjustCredits } from "../lib/credits.js";
 import { LIVE_STATUSES, accessState } from "../lib/billing.js";
 import { PLANS, getPlan } from "../lib/plans.js";
-import { COUNT_LIMITS, OVERRIDE_LIMITS, cleanLimitOverrides, countUsed, creditOverrides } from "../lib/plan-limits.js";
+import { COUNT_LIMITS, OVERRIDE_LIMITS, cleanLimitOverrides, countUsed, creditOverrides, emailPauseKey } from "../lib/plan-limits.js";
 import { AI_MODELS, AI_MODELS_SETTING_KEY, SERVER_MODELS, forgetAiModels, getAiModels } from "../lib/ai-config.js";
 import { modelWorks } from "../lib/llm.js";
 
@@ -29,10 +29,11 @@ async function billingState(company) {
   const monthStart = new Date();
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
-  const [month, ledger, reasons, ...used] = await Promise.all([
+  const [month, ledger, reasons, emailPause, ...used] = await Promise.all([
     prisma.messageUsage.aggregate({ where: { companyId: company.id, createdAt: { gte: monthStart } }, _sum: { costMicros: true, chargedMicros: true } }),
     prisma.creditLedger.findMany({ where: { companyId: company.id, kind: { not: "usage" } }, orderBy: { createdAt: "desc" }, take: 10 }),
     prisma.auditLog.findMany({ where: { companyId: company.id, action: "company.credits_adjusted" }, orderBy: { createdAt: "desc" }, take: 10 }),
+    prisma.platformSetting.findUnique({ where: { key: emailPauseKey(company.id) } }),
     ...COUNT_LIMITS.map((key) => countUsed(prisma, company.id, key)),
   ]);
   const reasonOf = new Map(reasons.map((r) => [r.metadata?.reference, r]));
@@ -46,6 +47,7 @@ async function billingState(company) {
     cancelAtPeriodEnd: company.cancelAtPeriodEnd,
     trialEndsAt: company.trialEndsAt,
     lockedReason: accessState(company).reason,
+    emailPause: emailPause?.value || null,
     balanceMicros: Number(company.creditBalanceMicros),
     budgetMicros: Number(company.creditBudgetMicros),
     plans: Object.entries(PLANS).map(([id, plan]) => ({ id, name: plan.name })),
@@ -119,6 +121,15 @@ export const updateCompanyLimits = async (req, res) => {
   await prisma.company.update({ where: { id: company.id }, data: { limits: saved } });
   await audit(req, "company.limits_updated", { before: cleanLimitOverrides(company.limits), after: limits });
   return res.json(await billingState({ ...company, limits: saved }));
+};
+
+/** Lifts a spam guard pause on marketing email. */
+export const resumeCompanyEmail = async (req, res) => {
+  const company = await load(req.params.companyId);
+  if (!company) return res.status(404).json(NOT_FOUND);
+  await prisma.platformSetting.deleteMany({ where: { key: emailPauseKey(company.id) } });
+  await audit(req, "company.email_resumed", {});
+  return res.json(await billingState(company));
 };
 
 // ---------- History of Super Admin changes ----------

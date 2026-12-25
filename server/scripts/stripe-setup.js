@@ -80,7 +80,7 @@ const WEBHOOK_EVENTS = [
   "checkout.session.completed", "checkout.session.async_payment_succeeded",
   "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted",
   "customer.subscription.paused", "customer.subscription.resumed",
-  "invoice.paid", "invoice.payment_failed", "charge.refunded", "charge.dispute.created",
+  "invoice.paid", "invoice.payment_failed", "charge.refunded", "charge.dispute.created", "payment_intent.succeeded",
 ];
 const { data: endpoints } = await stripe.webhookEndpoints.list({ limit: 100 });
 const billingEndpoints = endpoints.filter((e) => new URL(e.url).pathname === "/api/billing/webhook");

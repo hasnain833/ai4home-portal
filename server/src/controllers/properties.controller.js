@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { checkPlanRoom } from "../lib/plan-limits.js";
 import {
   COUNTED_HOMES,
   MAX_HOMES_PER_COMMUNITY,
@@ -158,6 +159,8 @@ export const createProperty = async (req, res) => {
 
   // Coverage runs from the closing date, so only the builder's staff set it.
   const closingDate = session.role === "HOMEOWNER" ? null : coeDate;
+  // A homeowner adding their own home is the builder's customer: never refused.
+  if (session.role !== "HOMEOWNER") await checkPlanRoom(companyId, "homes");
 
   const property = await prisma.property.create({
     data: {
@@ -365,6 +368,7 @@ export const importProperties = async (req, res) => {
     });
   }
 
+  await checkPlanRoom(companyId, "homes", prepared.length);
   const created = await prisma.property.createMany({ data: prepared });
 
   return res.json({ created: created.count, totalRows: rows.length });

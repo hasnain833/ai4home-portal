@@ -18,7 +18,6 @@ import MappingHistoryDialog from "@/components/sales/settings/MappingHistoryDial
 import DeadLetterTab from "@/components/sales/settings/DeadLetterTab";
 import PrivacyRequestsTab from "@/components/sales/settings/PrivacyRequestsTab";
 import { fetchKey, invalidate, QUERY_KEYS } from "@/lib/use-query";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -932,170 +931,128 @@ function SettingsPageContent() {
             </TabsContent>
 
             <TabsContent value="outreach" className="space-y-6 focus-visible:outline-hidden">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
               <Card className="border border-border/80 shadow-xs">
-                <CardHeader>
-                  <CardTitle className="text-sm font-bold flex items-center gap-2">
-                    <Shield className="h-4.5 w-4.5 text-[#b48c3c]" />
-                    Centralized Outreach & TCPA Compliance Safeguards
+                <CardHeader className="border-b">
+                  <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                    <Shield className="h-4 w-4 text-[#b48c3c]" aria-hidden />
+                    Outreach rules
                   </CardTitle>
-                  <CardDescription className="text-xs">Adjust throttling limits, default voice profile parameters, and consent requirements.</CardDescription>
+                  <CardDescription>Who gets new leads and bookings, how the AI sounds, and when texts may go out.</CardDescription>
                 </CardHeader>
-                <CardContent className="p-5 space-y-6">
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="bookingEmail" className="font-semibold text-xs">Booking notification email</Label>
-                    <Input
-                      id="bookingEmail"
-                      type="email"
-                      data-tour="booking-email"
-                      value={bookingEmail}
-                      onChange={(e) => setBookingEmail(e.target.value)}
-                      placeholder="bookings@yourcompany.com"
-                    />
-                    <p className="text-xs text-muted-foreground">Gets an email for every new sales appointment, in addition to the assigned rep.</p>
+                <CardContent className="divide-y p-0">
+                  {/* One setting per row: label and hint left, control right. */}
+                  <div className="grid gap-3 px-6 py-5 md:grid-cols-[1fr_15rem] md:items-center md:gap-6">
+                    <div>
+                      <Label htmlFor="bookingEmail" className="text-sm font-medium">Booking notification email</Label>
+                      <p className="mt-1 text-sm text-muted-foreground">Gets an email for every new sales appointment, as well as the assigned rep.</p>
+                    </div>
+                    <Input id="bookingEmail" type="email" data-tour="booking-email" value={bookingEmail} onChange={(e) => setBookingEmail(e.target.value)} placeholder="bookings@yourcompany.com" />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="defaultOwner" className="font-semibold text-xs">Default Lead Owner Assignment</Label>
-                      <Select value={defaultOwner} onValueChange={setDefaultOwner}>
-                        <SelectTrigger id="defaultOwner"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Unassigned">Assign to Pool Queue</SelectItem>
-                          {teamMembers.map((m) => (
-                            <SelectItem key={m.id} value={m.name || m.email}>
-                              {m.name || m.email}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                  <div className="grid gap-3 px-6 py-5 md:grid-cols-[1fr_15rem] md:items-center md:gap-6">
+                    <div>
+                      <Label htmlFor="defaultOwner" className="text-sm font-medium">New leads go to</Label>
+                      <p className="mt-1 text-sm text-muted-foreground">Leads without an owner are given to this person, or wait in the shared queue.</p>
                     </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="voiceProfile" className="font-semibold text-xs">AI Outreach Voice Profile (Tone)</Label>
-                      <Select value={voiceProfile} onValueChange={setVoiceProfile}>
-                        <SelectTrigger id="voiceProfile"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="professional">Formal & Direct (Trustworthy)</SelectItem>
-                          <SelectItem value="friendly">Informal & Conversational (Friendly)</SelectItem>
-                          <SelectItem value="energetic">Energetic & Promotional (Urgent)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                    <Select value={defaultOwner} onValueChange={setDefaultOwner}>
+                      <SelectTrigger id="defaultOwner"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Unassigned">Shared queue (no owner)</SelectItem>
+                        {teamMembers.map((m) => (
+                          <SelectItem key={m.id} value={m.name || m.email}>{m.name || m.email}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label className="font-semibold text-xs block mb-2">Consent Validation Enforcement</Label>
-                    <div className="flex items-center gap-2 pt-1">
-                      <input
-                        type="checkbox"
-                        id="consentEnforce"
-                        checked={complianceOptInRequired}
-                        onChange={(e) => setComplianceOptInRequired(e.target.checked)}
-                        className="h-4 w-4 text-[#b48c3c] rounded"
-                      />
-                      <Label htmlFor="consentEnforce" className="text-xs cursor-pointer font-medium text-slate-700 dark:text-slate-300">
-                        Block automated SMS if smsOptIn !== true
-                      </Label>
+                  <div className="grid gap-3 px-6 py-5 md:grid-cols-[1fr_15rem] md:items-center md:gap-6">
+                    <div>
+                      <Label htmlFor="voiceProfile" className="text-sm font-medium">AI tone</Label>
+                      <p className="mt-1 text-sm text-muted-foreground">How the AI writes emails and texts to your leads.</p>
                     </div>
+                    <Select value={voiceProfile} onValueChange={setVoiceProfile}>
+                      <SelectTrigger id="voiceProfile"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="professional">Professional and direct</SelectItem>
+                        <SelectItem value="friendly">Friendly and conversational</SelectItem>
+                        <SelectItem value="energetic">Energetic and promotional</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
 
-                  <Separator />
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-4 w-4 text-[#b48c3c]" />
-                        <Label className="font-semibold text-xs">SMS Quiet Hours</Label>
+                  <label htmlFor="consentEnforce" className="flex cursor-pointer items-start justify-between gap-8 px-6 py-5">
+                    <div>
+                      <span className="text-sm font-medium">Text only leads who agreed to texts</span>
+                      <p className="mt-1 text-sm text-muted-foreground">Automatic texts skip any lead without SMS consent. Recommended for TCPA.</p>
+                    </div>
+                    <input type="checkbox" id="consentEnforce" checked={complianceOptInRequired} onChange={(e) => setComplianceOptInRequired(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[#0F3B3D]" />
+                  </label>
+
+                  <div className="space-y-4 px-6 py-5">
+                    <label className="flex cursor-pointer items-start justify-between gap-8">
+                      <div>
+                        <span className="flex items-center gap-2 text-sm font-medium"><Clock className="h-4 w-4 text-[#b48c3c]" aria-hidden />Use my own texting hours</span>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {smsQuietHoursEnabled
+                            ? "Campaign and announcement texts outside these hours wait for the next allowed time; other texts are skipped. Texts still stay within 8am–9pm in the contact\u2019s local time."
+                            : "Off: campaign, announcement and automation texts go out 8am–9pm in the contact\u2019s local time (11am–8pm Eastern when unknown). You remain responsible for TCPA compliance."}
+                        </p>
                       </div>
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={smsQuietHoursEnabled}
-                          onChange={(e) => setSmsQuietHoursEnabled(e.target.checked)}
-                          className="h-4 w-4 accent-[#b48c3c]"
-                        />
-                        <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                          {smsQuietHoursEnabled ? "Your own hours" : "Standard (8am–9pm)"}
-                        </span>
-                      </label>
-                    </div>
-
-                    {smsQuietHoursEnabled ? (
-                      <div className="grid grid-cols-3 gap-3">
-                        <div className="space-y-1.5">
-                          <Label className="text-[11px] font-medium text-muted-foreground">Send from (hour)</Label>
-                          <Select value={String(quietHoursStart)} onValueChange={(v) => setQuietHoursStart(parseInt(v))}>
-                            <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              {Array.from({ length: 24 }, (_, h) => (
-                                <SelectItem key={h} value={String(h)}>{String(h).padStart(2, "0")}:00</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label className="text-[11px] font-medium text-muted-foreground">Send until (hour)</Label>
-                          <Select value={String(quietHoursEnd)} onValueChange={(v) => setQuietHoursEnd(parseInt(v))}>
-                            <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              {Array.from({ length: 24 }, (_, h) => (
-                                <SelectItem key={h} value={String(h + 1)}>{String(h + 1).padStart(2, "0")}:00</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label className="text-[11px] font-medium text-muted-foreground">Timezone (optional)</Label>
-                          <Input
-                            value={quietHoursTimezone}
-                            onChange={(e) => setQuietHoursTimezone(e.target.value)}
-                            placeholder="e.g. America/New_York"
-                            className="h-9 text-xs"
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="text-[11px] text-muted-foreground leading-relaxed">
-                        Campaign, announcement and automation texts go out only from 8am to 9pm in the contact&apos;s local time (11am to 8pm Eastern when their location is unknown). Turn this on to set narrower hours. You remain responsible for TCPA compliance.
-                      </p>
-                    )}
+                      <input type="checkbox" checked={smsQuietHoursEnabled} onChange={(e) => setSmsQuietHoursEnabled(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[#0F3B3D]" />
+                    </label>
                     {smsQuietHoursEnabled && (
-                      <p className="text-[10px] text-muted-foreground leading-relaxed">
-                        Campaign and announcement texts outside these hours wait for the next allowed time; other texts are skipped. Marketing texts also stay within 8am to 9pm in the contact&apos;s local time. Leave the timezone blank to infer it per recipient (state / area code); set one to apply a single timezone to everyone.
-                      </p>
+                      <div className="grid gap-3 rounded-lg border bg-muted/30 p-4 sm:grid-cols-3">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs text-muted-foreground">Send from</Label>
+                          <Select value={String(quietHoursStart)} onValueChange={(v) => setQuietHoursStart(parseInt(v))}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {Array.from({ length: 24 }, (_, h) => <SelectItem key={h} value={String(h)}>{String(h).padStart(2, "0")}:00</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs text-muted-foreground">Send until</Label>
+                          <Select value={String(quietHoursEnd)} onValueChange={(v) => setQuietHoursEnd(parseInt(v))}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {Array.from({ length: 24 }, (_, h) => <SelectItem key={h} value={String(h + 1)}>{String(h + 1).padStart(2, "0")}:00</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs text-muted-foreground">Timezone (optional)</Label>
+                          <Input value={quietHoursTimezone} onChange={(e) => setQuietHoursTimezone(e.target.value)} placeholder="America/New_York" />
+                        </div>
+                        <p className="text-xs text-muted-foreground sm:col-span-3">Leave the timezone blank to use each contact&apos;s own (from their state or area code).</p>
+                      </div>
                     )}
                   </div>
 
-                  <div className="flex justify-end pt-4">
-                    <Button
-                      data-tour="outreach-save"
-                      onClick={handleSaveOutreachSettings}
-                      disabled={savingOutreach}
-                      className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90 border-none text-xs h-9 px-4"
-                    >
-                      {savingOutreach && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
-                      Save Safeguards
+                  <div className="flex justify-end px-6 py-4">
+                    <Button data-tour="outreach-save" onClick={handleSaveOutreachSettings} disabled={savingOutreach} className="bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90">
+                      {savingOutreach && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+                      Save rules
                     </Button>
                   </div>
-
                 </CardContent>
               </Card>
 
               <Card className="border border-border/80 shadow-xs">
                 <CardHeader>
                   <CardTitle className="text-sm font-bold flex items-center gap-2">
-                    <Database className="h-4.5 w-4.5 text-red-500" />
-                    Global Suppression List (Opt-Outs & Bounces)
+                    <Database className="h-4 w-4 text-muted-foreground" aria-hidden />
+                    Do-not-contact list
                   </CardTitle>
-                  <CardDescription className="text-xs">
-                    Manually add or remove phone numbers (E.164) and email addresses from receiving any outbound campaigns or alerts.
+                  <CardDescription>
+                    These emails and phone numbers never get campaigns, texts or alerts. Unsubscribes, bounces and spam complaints are added automatically.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-5 space-y-4">
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Add email or phone number to suppress..."
+                      placeholder="Email or phone number, e.g. +15551234567"
                       value={newSuppressValue}
                       onChange={(e) => setNewSuppressValue(e.target.value)}
                       className="h-9 text-xs"
@@ -1111,16 +1068,16 @@ function SettingsPageContent() {
                     <Button
                       onClick={handleAddSuppression}
                       disabled={addingSuppression}
-                      className="bg-red-600 hover:bg-red-700 text-white text-xs h-9 px-3 shrink-0"
+                      className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white h-9 px-3 shrink-0"
                     >
                       {addingSuppression ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
-                      Suppress
+                      Add
                     </Button>
                   </div>
 
                   <div className="flex justify-between items-center pt-2">
                     <Input
-                      placeholder="Filter suppression list..."
+                      placeholder="Search the list"
                       value={suppressionSearch}
                       onChange={(e) => {
                         setSuppressionSearch(e.target.value);
@@ -1134,9 +1091,9 @@ function SettingsPageContent() {
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="bg-slate-50 dark:bg-slate-900/40 border-b border-border/40">
-                          <th className="py-2 px-3 font-semibold text-muted-foreground pl-4">Suppressed Contact</th>
+                          <th className="py-2 px-3 font-semibold text-muted-foreground pl-4">Contact</th>
                           <th className="py-2 px-3 font-semibold text-muted-foreground">Reason</th>
-                          <th className="py-2 px-3 font-semibold text-muted-foreground">Suppressed Date</th>
+                          <th className="py-2 px-3 font-semibold text-muted-foreground">Added</th>
                           <th className="py-2 px-3 font-semibold text-muted-foreground text-right pr-4">Action</th>
                         </tr>
                       </thead>
@@ -1151,7 +1108,7 @@ function SettingsPageContent() {
                         ) : suppressionList.length === 0 ? (
                           <tr>
                             <td colSpan={4} className="py-8 text-center text-muted-foreground">
-                              No suppressed contacts found.
+                              No one on the list yet.
                             </td>
                           </tr>
                         ) : (
@@ -1168,7 +1125,7 @@ function SettingsPageContent() {
                                         : "bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-300"
                                     }`}
                                 >
-                                  {item.reason}
+                                  {({ UNSUBSCRIBE: "Unsubscribed", BOUNCE: "Bounced", COMPLAINT: "Spam complaint" } as Record<string, string>)[item.reason] ?? item.reason}
                                 </Badge>
                               </td>
                               <td className="py-2 px-3 text-muted-foreground font-mono text-[10px]">

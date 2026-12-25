@@ -46,7 +46,7 @@ export async function meterUsage(data) {
   const charge = creditCharge(data);
   if (!data.companyId || !charge) return prisma.messageUsage.create({ data });
   const companyId = data.companyId;
-  const thresholds = await prisma.$transaction(async tx => {
+  const { thresholds, balance } = await prisma.$transaction(async tx => {
     const company = await locked(tx, companyId);
     const before = Number(company.creditBalanceMicros);
     // Never below zero: the send already happened, so charge what is left.
@@ -59,11 +59,13 @@ export async function meterUsage(data) {
     } });
     await tx.creditLedger.create({ data: { companyId, kind: "usage", reference: usage.id, amountMicros: -taken, balanceMicros: balance } });
     await takeFromGrants(tx, companyId, taken);
-    return [50, 80, 100].filter(percent => {
+    return { balance, thresholds: [50, 80, 100].filter(percent => {
       const boundary = Number(company.creditBudgetMicros) * (100 - percent) / 100;
       return before > boundary && balance <= boundary;
-    });
+    }) };
   });
+  // Below the highest top-up line (2,000 credits): maybe buy a pack. Runs in the background.
+  if (balance < 2_000_000) import("./auto-recharge.js").then((m) => m.maybeAutoRecharge(companyId, balance)).catch(() => {});
   if (!thresholds.length) return;
   // The charge is committed: an alert failure must not throw, or the caller's retry charges twice.
   try {
@@ -197,6 +199,11 @@ export async function expireGrants(now = new Date()) {
       await tx.company.update({ where: { id: companyId }, data: { creditBalanceMicros: balance, creditPurchasedMicros: Math.max(0, Math.min(balance, purchased)) } });
       await tx.creditLedger.create({ data: { companyId, kind: "expired", reference: `expire:${id}`, amountMicros: balance - before, balanceMicros: balance } });
     });
+  }
+  const { maybeAutoRecharge } = await import("./auto-recharge.js");
+  for (const companyId of new Set(due.map((g) => g.companyId))) {
+    const company = await prisma.company.findUnique({ where: { id: companyId }, select: { creditBalanceMicros: true } });
+    if (company) await maybeAutoRecharge(companyId, Number(company.creditBalanceMicros));
   }
   return due.length;
 }

@@ -153,6 +153,10 @@ export async function createPortalSession(req, res) {
   if (!configured()) return res.status(503).json(NOT_CONFIGURED);
   const company = await load(req.user.companyId);
   if (!company?.stripeCustomerId) return res.status(400).json({ message: "No billing account yet. Choose a plan first." });
+  // The agreed contract sets an Enterprise price and term: changes go through AI4Home.
+  if (company.plan === "enterprise") {
+    return res.status(409).json({ message: "Your Enterprise plan is managed by AI for Homebuilders. Pay invoices from the list below, or contact us to change it." });
+  }
 
   const back = appUrl() + billingPath(req.body?.workspace);
   let flow = null;
@@ -245,6 +249,7 @@ async function paymentReversed(charge, reference, refundedCents, priorPrefix = r
     } else {
       const { data: [session] } = await stripe().checkout.sessions.list({ payment_intent: intent, limit: 1 });
       if (session) grantReference = "checkout:" + session.id;
+      else grantReference = "pi:" + intent; // automatic top-up
     }
   }
   if (!grantReference) return console.warn(`[Billing] ${reference}: no credit grant found for charge ${charge.id}.`);
@@ -294,6 +299,9 @@ export async function stripeWebhook(req, res) {
         }
         break;
       }
+      case "payment_intent.succeeded":
+        if (obj.metadata?.purpose === "auto_recharge") await (await import("../lib/auto-recharge.js")).autoRechargePaid(obj);
+        break;
       case "charge.refunded":
         // amount_refunded is cumulative: each new partial refund reverses the new total once.
         await paymentReversed(obj, `refund:${obj.id}:${obj.amount_refunded}`, obj.amount_refunded, `refund:${obj.id}:`);

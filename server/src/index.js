@@ -40,7 +40,7 @@ import creditsRouter from "./routes/credits.js";
 import billingRouter from "./routes/billing.js";
 import { publicPlans } from "./controllers/billing.controller.js";
 import { createEnterpriseRequest } from "./admin/enterprise.controller.js";
-import { yearlyMonthlyCredits, expireCredits, financeAlerts, dealFollowUps } from "./inngest/functions/billing.js";
+import { yearlyMonthlyCredits, expireCredits, financeAlerts, dealFollowUps, trialReminders } from "./inngest/functions/billing.js";
 import companyRouter from "./routes/company.js";
 import knowledgeBaseRouter from "./routes/knowledge-base.js";
 import integrationsRouter from "./routes/integrations.js";
@@ -271,6 +271,7 @@ app.use(
       expireCredits,
       financeAlerts,
       dealFollowUps,
+      trialReminders,
     ],
   }),
 );

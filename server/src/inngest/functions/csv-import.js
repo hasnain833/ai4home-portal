@@ -5,6 +5,7 @@ import { triggerAutomation } from "../../lib/automation-events.js";
 import { validateLeadRow, sanitizeCsvValue } from "../../lib/csv-validation.js";
 import { findDuplicateLead, resolveMergedField } from "../../lib/lead-dedup.js";
 import { deadLetterJob } from "../../lib/dead-letter.js";
+import { planRoom } from "../../lib/plan-limits.js";
 import { NON_PLUS_ONE_TAG, usablePhone } from "../../services/sms.service.js";
 
 export const handleCsvImport = inngest.createFunction(
@@ -58,6 +59,7 @@ export const handleCsvImport = inngest.createFunction(
           const errors = [];
           const createdLeadIds = [];
           const chunk = rows.slice(i, i + chunkSize);
+          let room = await planRoom(companyId, "activeLeads");
 
         for (let j = 0; j < chunk.length; j++) {
           const lead = chunk[j];
@@ -124,6 +126,11 @@ export const handleCsvImport = inngest.createFunction(
               }
             }
 
+            if (room <= 0) {
+              errors.push({ row: rowNum, reason: "Your plan's limit of active leads is reached. Archive leads or upgrade to add more.", firstName, lastName, email: email || "", phone: phone || "" });
+              continue;
+            }
+            room--;
             const createdLead = await prisma.lead.create({
               data: {
                 companyId,

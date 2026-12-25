@@ -123,6 +123,7 @@ router.get("/companies/:companyId/billing", requireAuth, requireAdmin("companies
 router.post("/companies/:companyId/credits", requireAuth, requireAdmin("companies.manage"), companyBilling.adjustCompanyCredits);
 router.post("/companies/:companyId/trial", requireAuth, requireAdmin("companies.manage"), companyBilling.extendCompanyTrial);
 router.put("/companies/:companyId/limits", requireAuth, requireAdmin("companies.manage"), companyBilling.updateCompanyLimits);
+router.delete("/companies/:companyId/email-pause", requireAuth, requireAdmin("companies.manage"), companyBilling.resumeCompanyEmail);
 router.get("/companies/:companyId/enterprise", requireAuth, requireAdmin("companies.view", "companies.manage"), getEnterprise);
 router.put("/companies/:companyId/enterprise", requireAuth, requireAdmin("companies.manage"), updateEnterprise);
 // Invoice billing charges real money: Super Admin only.

@@ -1,4 +1,4 @@
-export type Limits = { teamSeats: number | null; kbDocuments: number | null; nurturedLeads: number | null; monthlyCreditsMicros: number; yearlyMonthlyCreditsMicros?: number; emailsPerDay?: number; smsSegmentsPerDay?: number; aiCallsPerDay?: number };
+export type Limits = { teamSeats: number | null; kbDocuments: number | null; nurturedLeads: number | null; homes?: number | null; activeLeads?: number | null; campaigns?: number | null; monthlyCreditsMicros: number; yearlyMonthlyCreditsMicros?: number; emailsPerDay?: number; smsSegmentsPerDay?: number; aiCallsPerDay?: number };
 
 // Yearly plans give fewer credits a month than monthly ones.
 export const creditsPerMonth = (limits: Limits, yearly: boolean) => (yearly && limits.yearlyMonthlyCreditsMicros) || limits.monthlyCreditsMicros;
@@ -22,7 +22,6 @@ export const FEATURE_NEEDS = [
   ["sales.nurtureReactivation", "Win back leads from an old CRM"],
   ["sales.coach", "Sales coaching and role-play"],
   ["sales.blog", "Blog posts"],
-  ["account.multipleDivisions", "Several divisions"],
   ["account.fullService", "Setup done for us"],
 ] as const;
 

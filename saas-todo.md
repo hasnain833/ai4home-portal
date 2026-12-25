@@ -11,17 +11,34 @@ Enterprise is a custom plan per builder, set up by the Super Admin. Today it is 
 
 **Already there (reuse):** plan switch (`PATCH /admin/companies/:id/plan`), setup fee (`/setup-fee`), credit adjust (`/credits`), limit overrides incl. daily limits (`/limits`, `OVERRIDE_LIMITS`), hub rate override, SMS number registration (`sms-registration.js`, `/sms`).
 
-- [x] **Enterprise request:** "Contact us" on the pricing page and Billing page opens a short form (company, seats, homes, channels needed, notes). Emails the Super Admin and shows in Super Admin as a request. _(Dec 24: pricing page done — form sends name, company, email, phone, homes a year, message; saved in `PlatformSetting` `enterprise:requests`, emailed to `SUPERADMIN_EMAIL`, listed on Super Admin → Companies with "Mark handled". Billing page button done too, prefilled with the user's name, email and company.)_
-- [x] **Custom price per builder:** Super Admin sets monthly/yearly price for this company. Stripe price per company or invoice billing (send invoice, net 30). Shown on the builder's Billing page. _(Dec 24: price on the Enterprise tab; Super Admin starts Stripe invoice billing there — subscription with `send_invoice`, net 30, a company-only price; `invoice.paid` grants the credits; stop at period end; a price change applies from the next invoice. Builder Billing page shows the own price.)_
+- [x] **Enterprise request:** "Contact us" on the pricing page and Billing page opens a short form (company, seats, homes, channels needed, notes). Emails the Super Admin and shows in Super Admin as a request. _(Dec 24: pricing page done — form sends name, company, email, phone, homes a year, message; saved in `PlatformSetting` `enterprise:requests`, emailed to `SUPERADMIN_EMAIL`, listed on Super Admin → Companies. Billing page button done too, prefilled with the user's name, email and company. "Mark handled" later replaced by the deal pipeline below.)_
+- [x] **Custom price per builder:** Super Admin sets monthly/yearly price for this company. Stripe price per company or invoice billing (send invoice, net 30). Shown on the builder's Billing page. _(Dec 24: price on the Enterprise tab; invoice billing now starts only from an accepted deal quote (see deal pipeline); `invoice.paid` grants the credits; stop at period end; a price change applies from the next invoice. Builder Billing page shows the own price.)_
 - [x] **Custom monthly credits per builder:** override of `monthlyCreditsMicros` / `yearlyMonthlyCreditsMicros`, used by `applyPayment` and the expiry grants. _(Dec 24: Enterprise tab, saved in `Company.limits`.)_
-- [ ] **Custom limits:** seats, KB docs, nurtured leads, communities, CSV rows, daily email/SMS/AI. Overrides exist; check that every one is editable in one "Enterprise setup" screen.
-- [ ] **Custom features:** turn single features on/off per company (on top of the plan).
+- [x] **Custom limits:** seats, KB docs, nurtured leads, communities, CSV rows, daily email/SMS/AI. _(Dec 24: all 8 set per deal on the quote, applied on the first paid invoice; still editable later on the company's Billing tab.)_
+- [x] **Custom features:** turn single features on/off per company (on top of the plan). _(Dec 24: hubs (Warranty / Sales) and single features chosen per deal on the quote, applied on the first paid invoice; Features tab for later changes.)_
 - [ ] **Private email:** builder's own sending domain (SPF/DKIM/DMARC), own Brevo sub-account or sender, warm-up; send from it instead of the shared email; daily email limit rises.
-- [ ] **Private texting number:** own 10DLC brand + campaign, own number; send from it instead of the shared number; daily SMS limit rises.
+- [ ] **Private texting number:** own 10DLC brand + campaign, own number; send from it instead of the shared number; daily SMS limit rises. _(Dec 25: sending from an approved own number already works; the builder's "Your texting number" card is hidden while everyone uses the shared number. It shows again only for a company that already has a registration.)_
 - [x] **Setup checklist in Super Admin:** one "Enterprise setup" tab on the company page: price, credits, limits, features, email domain, number, setup fee, status of each step. _(Dec 24: Enterprise tab; email domain and number are manual ticks for now.)_
 - [x] **Pricing page:** Enterprise card says "Custom" with "Contact us" instead of a fixed price and numbers. _(Dec 24.)_
 - [x] **Finance:** Enterprise revenue and cost show per company (custom price used in margin and alerts in `finance.controller.js`). _(Dec 24: `monthlyPrice` uses the Enterprise tab price — yearly price / 12 on yearly billing — in the table, cost share, CSV and the 25%/30% and margin alerts, billed by Stripe or not. Revenue still comes from paid Stripe invoices.)_
-- [ ] **Tests** for custom price, credits and limits.
+- [x] **Tests** for custom price, credits and limits. _(Dec 24: 115 server tests pass, incl. the deal flow; test files kept outside the repo in `ai4hb-tests-backup`.)_
+- [x] **Deal pipeline** (Dec 24, replaces "Mark handled" and the "Start invoice billing" button): new → talking → quote sent → waiting for payment → live, or lost. Stripe quote (send_invoice) emailed as PDF to the requester; "Customer accepted" makes the subscription and emails the first invoice; the plan switches to Enterprise only when that first invoice is paid (`enterpriseFirstPaid` in the webhook; `syncSubscription` ignores deal subscriptions until then). Old card plan is cancelled with unused days credited on the next invoice. Deals stored in `PlatformSetting` `enterprise:requests`; only new/lost are trimmed at 300.
+- [x] **Create account from a deal** (Dec 24): trial company + admin for a builder who only emailed us, with a set-password email.
+- [x] **Quote extras** (Dec 24): one-time setup fee (marked paid with the first invoice), limits, hubs/features, contract terms (minimum term, renew or end at term via Stripe `cancel_at`, invoices due in 15/30/45/60 days, extra terms in the PDF footer), expiry date shown.
+- [x] **Overdue invoices** (Dec 24): Super Admin email when an invoice goes past due; Send reminder on the deal and the Enterprise tab; unpaid first invoice that Stripe ends → deal lost; builder banner and Pay now links on Billing.
+- [x] **Invoices list** on the Super Admin Enterprise tab (Dec 24).
+- [x] **Follow-ups and search** on the deals list (Dec 24): follow-up date (a week after a quote by default), due deals on top, daily 08:00 UTC email (Inngest `enterprise-deal-follow-ups`), search box.
+- [ ] **Test live with Stripe:** accept a quote, pay the first invoice, check the switch to Enterprise, the credit for unused card days and the setup fee line; create an account from a deal.
+- [ ] **Stripe settings (live account):** turn on reminders for overdue invoices, and cancel the subscription after N days unpaid (the company then goes read-only and an unpaid deal is lost).
+- [ ] **Enterprise default numbers** in `plans.js` are still placeholders (pricing page and plan defaults only; each deal sets its own).
+
+**SaaS audit fixes (Dec 25):**
+- [x] Enterprise companies can no longer change or cancel their plan from Billing (server refuses; buttons hidden). Changes go through the Super Admin.
+- [x] Trial reminder emails: 3 days before the trial ends and on the day it ends (Inngest `billing-trial-reminders`, 09:00 UTC).
+- [x] `stripe-setup.js` adds the `payment_intent.succeeded` webhook event (needed for auto-recharge). Run it once against each Stripe account.
+- [x] Pricing page: plan finder is now a step-by-step wizard; plan cards show homes, active leads and campaigns.
+- [x] Leaving Enterprise (contract ended, unpaid, or Super Admin plan change) clears the deal's own limits, monthly credits and switched-off features; custom monthly credits only ever count on Enterprise. Before this, an ex-Enterprise builder on Basic would have been granted Enterprise credits every month.
+- [x] Homeowners adding their own home are never stopped by the builder's homes limit; Close Won at the limit shows the limit message instead of "Could not complete the hand-off".
 
 **Ask the client first:** price range, what is included by default, is setup fee separate, Stripe card or invoice only, who pays for the private domain and number.
 
@@ -192,10 +209,13 @@ Storage stays in micros of real cost. 1 credit = 1,000 micros. Only the display 
 Today: `teamSeats`, `kbDocuments`, `nurturedLeads`.
 
 - [x] Keep the current seats / KB docs / nurtured leads per plan (answered, item 1).
-- [ ] Add to `COUNT_LIMITS` / `countUsed()` in `plan-limits.js` and to each plan: _(communities and csvImportRows done; the rest open.)_
+- [x] Add to `COUNT_LIMITS` / `countUsed()` in `plan-limits.js` and to each plan: _(Dec 25: homes, active leads and active campaigns added.)_
   - [x] `communities` (trial 1)
   - [x] `csvImportRows` per import (trial 100)
-  - [ ] others the client chooses: homes, homeowners, active leads, campaigns, automations, divisions, storage.
+  - [x] `homes` (trial 25, Basic 250, Pro 1,000, Premium 5,000): manual add, CSV import and closing a lead as won.
+  - [x] `activeLeads` (not archived; trial 250, Basic 1,000, Pro 5,000, Premium 20,000): manual add and CSV import (rows over the limit are listed as errors). Leads from the website chat, lead form and Salesforce are never refused.
+  - [x] `campaigns` (active manual campaigns; trial 2, Basic 0, Pro 10, Premium unlimited): checked when a campaign is launched.
+  - [x] Numbers above confirmed (Dec 25). Homeowners, automations, divisions and storage are not limited (not needed now).
 - [x] Wrap every create path in `createWithPlanLimit()`, including CSV import and Salesforce sync. _(Checked Dec 23: seats, KB uploads, communities (form and CSV), auto-nurture (also from Salesforce sync) all go through the limit.)_
 - [x] Downgrade: keep existing records, block new ones (current behavior).
 - [x] Show "4 of 5 seats used" on the Billing page; show the `PlanLimitError` upgrade message in the UI. _(Already on Billing (Plan limits card); PlanLimitError text shows in the error toast.)_
@@ -288,5 +308,26 @@ Code review of today's work. Fix these before deploying.
 - **Enterprise:** moved to the HIGH PRIORITY section at the top (Dec 24). Custom plan per builder — its own price, credits, daily limits, count limits, private email and number, invoice billing. The Enterprise numbers in the plan table are placeholders until then.
 - **Private email per builder:** own sending domain (recommended: the builder's own domain with SPF/DKIM/DMARC; buy a domain only if they have none), own provider sub-account, warm-up, setup fee + yearly/monthly charge. Included in Enterprise.
 - **Private texting number per builder:** builder self-submits or asks the admin; one-time setup fee (10DLC brand + campaign vetting) and monthly number fee charged to the builder. Included in Enterprise. The registration flow already exists (`sms-registration.js`).
-- **Auto-recharge** of credit packs when the balance is low.
-- **Per-builder spam guards** on the shared system: auto-pause a builder whose bounce rate > 5% or complaint rate > 0.1%.
+- [x] **Auto-recharge** (Dec 25): Billing → "Top up automatically", off by default. Pick a line (250/500/1,000/2,000 credits) and a pack; the saved card is charged off-session at most once per 10 minutes, credits are added (also from the `payment_intent.succeeded` webhook) and refunds reverse them. A decline or no card turns it off and emails the admins. Also runs when turned on and after the daily expiry job.
+- [x] **Per-builder spam guards** (Dec 25) on the shared system: auto-pause a builder whose bounce rate > 5% or complaint rate > 0.1% (last 24h, at least 100 emails to leads). Marketing email (nurture, announcements, automations) is held; ticket and booking email still goes. Super Admin gets an email and resumes it on the company's Billing tab.
+
+---
+
+## Gap check vs. common SaaS / Enterprise checklists (Dec 25)
+
+Enterprise deal test (Stripe test mode, Olson Homes): quote sent and accepted OK, but the deployed webhook at app.ai4hb.com runs code older than the deal guard and cancelled the new Enterprise subscription as a "duplicate". Deploy the latest code, then run the test again.
+
+**Do before onboarding**
+- [ ] Deploy latest code to app.ai4hb.com (also needed for `payment_intent.succeeded`; then run `stripe-setup.js` in test mode).
+- [ ] Stripe Dashboard settings (no code): Smart Retries on, failed-payment and card-expiring emails on, invoice reminder emails on.
+- [ ] Terms of Service, Privacy Policy and a DPA (data processing addendum) linked from pricing and sign-up.
+- [ ] Sales tax decision: Stripe Tax (`automatic_tax`) or "prices exclude tax". Collect the billing address and tax ID on Enterprise invoices.
+
+**Enterprise asks (add when a deal needs it)**
+- [ ] SSO (Google / Microsoft sign-in, SAML later) and MFA for builder admins (today MFA is Super Admin only).
+- [ ] Builder-side audit log (who changed settings, exported data, changed users). Super Admin change history exists.
+- [ ] Written SLA (uptime %, support hours, response times) in the Enterprise quote terms.
+- [ ] Full data export for a builder (leads, homes, tickets) and a data deletion request on cancel.
+- [ ] Public status page.
+
+**Not needed now:** SCIM, data residency, HIPAA/SOC 2 report, multi-currency.

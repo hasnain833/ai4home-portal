@@ -9,6 +9,7 @@ const QUARTER_HOUR_MS = 15 * 60 * 1000;
 const COMPLAINT_RATE_WINDOW_HOURS = 24;
 const COMPLAINT_RATE_THRESHOLD = 0.001;
 const COMPLAINT_RATE_MIN_VOLUME = 100;
+const BOUNCE_RATE_THRESHOLD = 0.05;
 
 export class ComplianceService {
 
@@ -428,6 +429,7 @@ export class ComplianceService {
     const sourceLabel = `${provider} ${rawEventType}${errorCode ? ` (${errorCode})` : ""}`;
     if (category === "BOUNCED") {
       await this.suppressAndOptOut({ companyId, channel, normalizedValue, reason: "BOUNCE", sourceLabel });
+      if (channel === "EMAIL") await this.checkBounceRate(companyId);
     } else if (category === "COMPLAINED") {
       await this.suppressAndOptOut({ companyId, channel, normalizedValue, reason: "COMPLAINT", sourceLabel });
       // NFR-O-001: re-evaluate the rolling complaint rate after every new complaint.
@@ -507,6 +509,7 @@ export class ComplianceService {
         `threshold ${(threshold * 100).toFixed(3)}% for company ${companyId} ` +
         `(${complaintCount} complaints / ${sentCount} ${channel} sent in last ${windowHours}h).`
       );
+      if (channel === "EMAIL") await this.pauseEmail(companyId, `Complaint rate ${(rate * 100).toFixed(2)}% in the last ${windowHours}h`);
       await this.sendComplaintRateAlert(companyId, {
         rate,
         threshold,
@@ -519,6 +522,42 @@ export class ComplianceService {
     }
 
     return { alerted: false, rate, sentCount, complaintCount };
+  }
+
+  /** Pauses marketing email when over 5% of the last day's emails to leads bounced. */
+  static async checkBounceRate(companyId) {
+    const since = new Date(Date.now() - COMPLAINT_RATE_WINDOW_HOURS * 3600 * 1000);
+    const [sentCount, bounced] = await Promise.all([
+      prisma.messageUsage.count({ where: { companyId, channel: "EMAIL", outcome: "sent", leadId: { not: null }, createdAt: { gte: since } } }),
+      // Email addresses only: SMS failures are suppressed as BOUNCE too.
+      prisma.suppressionList.count({ where: { companyId, reason: "BOUNCE", value: { contains: "@" }, createdAt: { gte: since } } }),
+    ]);
+    if (sentCount < COMPLAINT_RATE_MIN_VOLUME || bounced / sentCount <= BOUNCE_RATE_THRESHOLD) return false;
+    await this.pauseEmail(companyId, `Bounce rate ${((bounced / sentCount) * 100).toFixed(1)}% in the last ${COMPLAINT_RATE_WINDOW_HOURS}h`);
+    return true;
+  }
+
+  static async pauseEmail(companyId, reason) {
+    const { pauseMarketingEmail } = await import("../lib/plan-limits.js");
+    if (!(await pauseMarketingEmail(companyId, reason))) return;
+    console.error(`[Compliance] Marketing email paused for company ${companyId}: ${reason}`);
+    const to = process.env.SUPERADMIN_EMAIL;
+    if (!to) return;
+    try {
+      const company = await prisma.company.findUnique({ where: { id: companyId }, select: { name: true } });
+      const { MailService } = await import("./mail-service.js");
+      await MailService.sendEmail({
+        source: "opt-out-confirmation", to,
+        subject: `[ALERT] Marketing email paused — ${company?.name || companyId}`,
+        html: Templates.getComplianceReportEmail(
+          `<p><strong>Company:</strong> ${company?.name || "(unknown)"} (${companyId})</p><p><strong>Why:</strong> ${reason}</p>
+          <p>Nurture, announcement and automation emails are held. Ticket and booking emails still go. Check their lists, then resume email on the company's Billing tab in Super Admin.</p>`,
+          "Spam guard paused marketing email"
+        ),
+      });
+    } catch (error) {
+      console.error("[Compliance] Pause alert failed:", error?.message || error);
+    }
   }
 
   static async sendComplaintRateAlert(companyId, metrics) {

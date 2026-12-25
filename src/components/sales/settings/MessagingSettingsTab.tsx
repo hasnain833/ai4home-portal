@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Mail, MessageSquare, Sparkles } from "lucide-react";
+import { Loader2, Mail, MessageSquare } from "lucide-react";
 import { useMessagingCapabilities } from "@/lib/use-messaging-capabilities";
 import { api, errorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -60,16 +60,10 @@ const formatPhone = (e164: string) => {
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : e164;
 };
 
-const CHANNELS: { key: string; label: string; unit: string; icon: typeof Mail }[] = [
-  { key: "EMAIL", label: "Emails", unit: "sent", icon: Mail },
-  { key: "SMS", label: "SMS", unit: "segments", icon: MessageSquare },
-  { key: "AI", label: "AI", unit: "tokens", icon: Sparkles },
-];
-
 export default function MessagingSettingsTab() {
   const [settings, setSettings] = useState<MessagingSettings | null>(null);
   const [loading, setLoading] = useState(true);
-  const { emailConfigured, smsConfigured, smsProvider } = useMessagingCapabilities();
+  const { emailConfigured, smsConfigured } = useMessagingCapabilities();
   const [form, setForm] = useState<SmsRegistration | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -115,61 +109,44 @@ export default function MessagingSettingsTab() {
     );
   }
 
-  const usageFor = (channel: string) =>
-    settings?.usageThisMonth.find((r) => r.channel === channel);
-
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">How your messages appear</CardTitle>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+          <div className="space-y-1">
+            <CardTitle className="text-base">How your messages appear</CardTitle>
+            <p className="text-sm text-muted-foreground">Sent and paid for by the platform. Your name and details come from your company profile.</p>
+          </div>
+          <div className="flex gap-2">
+            {[["Email", emailConfigured], ["Texts", smsConfigured]].map(([label, ok]) => (
+              <span key={String(label)} className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium">
+                <span className={`size-1.5 rounded-full ${ok ? "bg-emerald-500" : "bg-rose-500"}`} aria-hidden />
+                {label} {ok ? "ready" : "unavailable"}
+              </span>
+            ))}
+          </div>
         </CardHeader>
-        <CardContent className="space-y-4 text-sm">
-          <p className="text-muted-foreground">
-            Email and SMS are sent and paid for by the platform — there is nothing
-            to configure here. Your company name and contact details come from your
-            company profile.
-          </p>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <p className="text-xs font-semibold uppercase text-muted-foreground">
-                Recipients see
-              </p>
-              <p className="font-medium mt-1">
-                {settings?.sender.name || "Your company name"}
-              </p>
-              <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                {settings?.sender.sendingAddress}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase text-muted-foreground">
-                Replies go to
-              </p>
-              <p className="font-medium mt-1">
-                {settings?.sender.replyTo || (
-                  <span className="text-amber-600">
-                    Not set — add an email on your company profile
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Badge variant={emailConfigured ? "secondary" : "destructive"}>
-              Email {emailConfigured ? "available" : "unavailable"}
-            </Badge>
-            <Badge variant={smsConfigured ? "secondary" : "destructive"}>
-              SMS {smsConfigured ? "available" : "unavailable"}
-              {smsProvider ? ` · ${smsProvider.replace("_SMS", "")}` : ""}
-            </Badge>
-          </div>
+        <CardContent>
+          {/* Shown like the top of a received email. */}
+          <dl className="divide-y rounded-lg border bg-muted/30 text-sm">
+            {[
+              ["From", <><span className="font-medium">{settings?.sender.name || "Your company name"}</span> <span className="text-muted-foreground">&lt;{settings?.sender.sendingAddress}&gt;</span></>],
+              ["Reply to", settings?.sender.replyTo
+                ? <><span className="break-all">{settings.sender.replyTo}</span><span className="block text-xs text-muted-foreground">Replies come back into your portal.</span></>
+                : <span className="text-amber-600">Not set. Add an email on your company profile.</span>],
+              ["Texts from", settings?.textingNumber?.status === "APPROVED" && settings.textingNumber.number ? formatPhone(settings.textingNumber.number) : "The shared platform number"],
+            ].map(([label, value]) => (
+              <div key={String(label)} className="grid gap-1 px-4 py-3 sm:grid-cols-[7rem_1fr] sm:gap-4">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="min-w-0">{value}</dd>
+              </div>
+            ))}
+          </dl>
         </CardContent>
       </Card>
 
-      {settings?.textingNumber && (() => {
+      {/* Hidden until a builder has a registration: everyone texts from the shared number for now. */}
+      {settings?.textingNumber && settings.textingNumber.status !== "NONE" && (() => {
         const t = settings.textingNumber;
         const view = TEXTING_STATUS[t.status] ?? TEXTING_STATUS.NONE;
         return (
@@ -188,12 +165,12 @@ export default function MessagingSettingsTab() {
                   Carrier feedback: {t.rejectReason}
                 </p>
               )}
-              {(t.status === "NONE" || t.status === "REJECTED") && (
+              {t.status === "REJECTED" && (
                 <Button
                   className="bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90"
                   onClick={() => setForm({ ...emptySmsRegistration({ name: settings.sender.name }), ...t.registration })}
                 >
-                  {t.status === "REJECTED" ? "Fix & resubmit" : "Register for my own number"}
+                  Fix & resubmit
                 </Button>
               )}
             </CardContent>
@@ -226,30 +203,23 @@ export default function MessagingSettingsTab() {
         </DialogContent>
       </Dialog>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Usage this month</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
-            {CHANNELS.map(({ key, label, unit, icon: Icon }) => {
-              const row = usageFor(key);
-              return (
-                <div key={key} className="rounded-xl border p-4 dark:border-gray-800">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
-                    <Icon className="h-4 w-4" />
-                    {label}
-                  </div>
-                  <p className="text-2xl font-bold mt-2">
-                    {(row?.units || 0).toLocaleString()}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{unit}</p>
-                </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
+      {/* Done-for-you services; usage lives on Billing. */}
+      <div className="grid gap-6 md:grid-cols-2">
+        {[
+          { icon: Mail, title: "Your own email address", body: "We'll send your emails from your own domain, like sales@yourcompany.com. We connect or buy the domain, verify it and set it up for you. Until then emails go out from the platform address with your company name." },
+          ...(!settings?.textingNumber || settings.textingNumber.status === "NONE"
+            ? [{ icon: MessageSquare, title: "Your own texting number", body: "We'll register your business with the US carriers, get you a local number and move your texts to it, done for you. Until then texts go out from the shared platform number." }]
+            : []),
+        ].map(({ icon: Icon, title, body }) => (
+          <Card key={title}>
+            <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+              <CardTitle className="flex items-center gap-2 text-base"><Icon className="h-4 w-4 text-muted-foreground" aria-hidden />{title}</CardTitle>
+              <Badge variant="outline" className="border-0 bg-zinc-500/15 text-zinc-600 dark:text-zinc-400">Coming soon</Badge>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground">{body}</CardContent>
+          </Card>
+        ))}
+      </div>
     </div>
   );
 }

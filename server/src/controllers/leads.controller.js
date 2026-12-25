@@ -12,6 +12,7 @@ import { MessagingService } from "../services/messaging-service.js";
 import { Templates } from "../services/templates.js";
 import { invalidateSalesSuggestions } from "../services/sales-suggestions.service.js";
 import { recordHandoffFailure, resolveHandoffFailures } from "../lib/dead-letter.js";
+import { checkPlanRoom, planRoom } from "../lib/plan-limits.js";
 
 const LEADS_DEFAULT_PAGE_SIZE = 25;
 const LEADS_MAX_PAGE_SIZE = 200;
@@ -236,6 +237,7 @@ export const createLead = async (req, res) => {
     return res.status(400).json({ message: "Invalid lead status." });
   }
   if (phone && !toE164(phone)) return res.status(400).json({ message: PHONE_ERROR });
+  await checkPlanRoom(req.user.companyId, "activeLeads");
 
   const lead = await prisma.lead.create({
     data: {
@@ -359,6 +361,7 @@ export async function runCloseWon(companyId, id, body = {}) {
       }
       place = { communityId, address: String(address).trim(), city: lead.city, state: lead.state, zipCode: lead.zipCode };
     }
+    await checkPlanRoom(companyId, "homes");
 
     // Reuse a homeowner already on file for this builder; refuse anyone else's account.
     const name = `${lead.firstName} ${lead.lastName === "-" ? "" : lead.lastName}`.trim();
@@ -415,6 +418,7 @@ export async function runCloseWon(companyId, id, body = {}) {
 
     return reply(200, { success: true, homeownerId: homeowner.id, propertyId: property.id, createdHomeowner: created, notice });
   } catch (error) {
+    if (error.code === "PLAN_LIMIT_REACHED") return reply(403, { message: error.message });
     console.error("[Close Won] Error:", error);
     return reply(500, {
       message: "Could not complete the hand-off. Please try again.",
@@ -482,6 +486,7 @@ export const importLeads = async (req, res) => {
   let updatedCount = 0;
   let skippedCount = 0;
   const errors = [];
+  let room = await planRoom(req.user.companyId, "activeLeads");
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -584,6 +589,11 @@ export const importLeads = async (req, res) => {
       }
 
       // Create new
+      if (room <= 0) {
+        errors.push({ row: rowNum, name: `${firstName} ${lastName}`, reason: "Your plan's limit of active leads is reached. Archive leads or upgrade to add more." });
+        continue;
+      }
+      room--;
       await prisma.lead.create({
         data: {
           companyId: req.user.companyId,

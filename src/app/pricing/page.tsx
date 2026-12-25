@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,18 @@ export default function PricingPage() {
   const [contact, setContact] = useState(false);
   // Null until the visitor answers something, so no plan is highlighted before that.
   const [needs, setNeeds] = useState<Needs | null>(null);
+  const [finder, setFinder] = useState(true);
   const result = data && needs ? recommendPlan(data.plans, needs, yearly) : null;
+  const reason = !result ? "" : !result.below ? "It covers everything you told us, at the lowest price."
+    : result.below.gaps.length ? `${result.below.name} doesn't include: ${result.below.gaps.join(", ")}.`
+    : `${result.below.name} covers this too, but costs more once you add the extra credits.`;
+
+  const showPlan = (n: Needs) => {
+    setNeeds(n);
+    const id = data && recommendPlan(data.plans, n, yearly)?.plan.id;
+    // Wait for the dialog to close and unlock scrolling.
+    setTimeout(() => document.getElementById(`plan-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 250);
+  };
 
   useEffect(() => {
     api.get<PriceList>("/api/public/plans").then(setData).catch((e) => setError(errorMessage(e)));
@@ -57,10 +68,11 @@ export default function PricingPage() {
           </p>
         </section>
 
-        {data && <PlanFinder needs={needs} onChange={setNeeds} result={result} yearly={yearly} signupHref={SIGNUP} onContact={() => setContact(true)} />}
+        {data && <PlanFinder open={finder} onOpenChange={setFinder} onDone={showPlan} />}
         <EnterpriseRequestDialog open={contact} onOpenChange={setContact} />
 
-        <div className="mt-12 text-center">
+        <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
+          <Button type="button" variant="outline" onClick={() => setFinder(true)}><Sparkles aria-hidden />Find my plan</Button>
           <div role="group" aria-label="Billing period" className="inline-flex rounded-lg border bg-muted p-1">
             {[false, true].map((value) => (
               <button key={String(value)} type="button" aria-pressed={yearly === value} onClick={() => setYearly(value)}
@@ -70,6 +82,12 @@ export default function PricingPage() {
             ))}
           </div>
         </div>
+        {result && (
+          <p aria-live="polite" className="mt-4 text-center text-sm text-muted-foreground">
+            <strong className="text-foreground">We recommend {result.plan.name}.</strong> {reason}
+            {result.credits > 0 && ` You would use about ${result.credits.toLocaleString("en-US")} credits a month; ${result.plan.name} includes ${(creditsPerMonth(result.plan.limits, yearly) / 1_000).toLocaleString("en-US")}${result.topUpCents > 0 ? `, so plan for about ${usd(result.topUpCents)} more a month` : ""}.`}
+          </p>
+        )}
 
         {error ? (
           <p role="alert" className="mt-12 text-center text-sm text-destructive">{error}</p>
@@ -79,7 +97,7 @@ export default function PricingPage() {
               <article key={plan.id} id={`plan-${plan.id}`} className={cn("flex scroll-mt-6 flex-col rounded-xl border bg-card p-6 shadow-sm", result?.plan.id === plan.id && "border-primary ring-2 ring-primary")}>
                 <div className="flex min-h-7 items-center justify-between gap-2">
                   <h2 className="text-lg font-semibold">{plan.name}</h2>
-                  {result?.plan.id === plan.id && <Badge>Best fit for you</Badge>}
+                  {result?.plan.id === plan.id && <Badge>Recommended for you</Badge>}
                 </div>
                 <p className="mt-4">
                   {plan.selfServe ? (
@@ -98,6 +116,8 @@ export default function PricingPage() {
                   <li>{count(plan.limits.teamSeats, "team members")}</li>
                   <li>{count(plan.limits.kbDocuments, "knowledge base documents")}</li>
                   <li>{plan.limits.nurturedLeads === 0 ? "No automatic nurture" : count(plan.limits.nurturedLeads, "leads in nurture")}</li>
+                  <li>{count(plan.limits.homes ?? null, "homes")}, {count(plan.limits.activeLeads ?? null, "active leads").replace(/^U/, "u")}</li>
+                  {plan.limits.campaigns !== 0 && <li>{count(plan.limits.campaigns ?? null, "active campaigns")}</li>}
                   <li>{plan.selfServe ? `Up to ${daily(plan.limits)}` : "Daily limits set for your volume"}</li>
                 </ul>
 

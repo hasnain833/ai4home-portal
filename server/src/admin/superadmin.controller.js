@@ -7,6 +7,7 @@ import { forgetCompanySuspension } from "../lib/company-suspension.js";
 import { PLANS, getPlan } from "../lib/plans.js";
 import { applyPayment } from "../lib/credits.js";
 import { LIVE_STATUSES } from "../lib/billing.js";
+import { leavingEnterprise } from "../lib/plan-limits.js";
 import { FEATURES, cleanFeatureOverrides, resolveFeatures } from "../lib/features.js";
 import { SMS_STATUS, forgetCompanySender, toE164 } from "../services/sms.service.js";
 
@@ -245,7 +246,7 @@ export const updateCompanyPlan = async (req, res) => {
   if (plan !== before.plan && needsStripeConfirm(before, req)) {
     return res.status(409).json({ code: "STRIPE_LIVE", message: "This company pays through Stripe. Stripe keeps charging the old price, and its next update puts the old plan back. Confirm to change the plan anyway." });
   }
-  await prisma.company.update({ where: { id: companyId }, data: { plan } });
+  await prisma.company.update({ where: { id: companyId }, data: { plan, ...leavingEnterprise(before.plan, plan) } });
   // Without a live Stripe subscription nothing else grants credits: start the plan's month now.
   // The daily billing job renews it each month after.
   // One grant a month: a switch inside the month waits for the daily job's next renewal.

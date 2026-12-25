@@ -7,6 +7,7 @@ import { KB_SCOPES, buildBrandContext, dedupeKbCitations, parseLlmJson } from ".
 import { LEAD_STATUS } from "../lib/lead-statuses.js";
 import { summarizeCampaign } from "../lib/campaign-analytics.js";
 import { missingChannelsForSteps, notConfiguredMessage } from "../lib/messaging-config.js";
+import { checkPlanRoom } from "../lib/plan-limits.js";
 import {
   renderTemplate,
   NEWS_NURTURE_TEMPLATE,
@@ -243,6 +244,7 @@ export const updateCampaign = async (req, res) => {
   }
 
   if (campaign.status !== "Active" && status === "Active") {
+    await checkPlanRoom(req.user.companyId, "campaigns");
     const missing = await missingChannelsForSteps(req.user.companyId, campaign.steps);
     if (missing.length) {
       return res.status(400).json({

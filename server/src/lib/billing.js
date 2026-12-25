@@ -4,6 +4,7 @@
 import Stripe from "stripe";
 import prisma from "./prisma.js";
 import { planFromLookupKey, priceLookupKey } from "./plans.js";
+import { leavingEnterprise } from "./plan-limits.js";
 
 // past_due keeps the plan so Stripe's card retries can recover before a lockout.
 export const LIVE_STATUSES = new Set(["active", "trialing", "past_due"]);
@@ -21,7 +22,7 @@ export function accessState(company, now = new Date()) {
 }
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const READ_ONLY_EXEMPT = ["/api/billing/", "/api/auth/", "/api/credits/checkout"];
+const READ_ONLY_EXEMPT = ["/api/billing/", "/api/auth/", "/api/credits/checkout", "/api/credits/auto-recharge"];
 // Homeowners and trades are the builder's customers: the builder's unpaid trial must not stop
 // them filing or updating warranty work.
 const READ_ONLY_EXEMPT_ROLES = new Set(["HOMEOWNER", "TRADE"]);
@@ -101,7 +102,7 @@ export function subscriptionFields(subscription) {
 export async function syncSubscription(subscriptionId) {
   const subscription = await stripe().subscriptions.retrieve(subscriptionId);
   const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
-  const select = { id: true, stripeSubscriptionId: true, subscriptionStatus: true };
+  const select = { id: true, plan: true, stripeSubscriptionId: true, subscriptionStatus: true };
   const company =
     (await prisma.company.findUnique({ where: { stripeCustomerId: customerId }, select })) ||
     (subscription.metadata?.companyId &&
@@ -142,7 +143,7 @@ export async function syncSubscription(subscriptionId) {
   }
   await prisma.company.update({
     where: { id: company.id },
-    data: { stripeCustomerId: customerId, ...fields },
+    data: { stripeCustomerId: customerId, ...fields, ...leavingEnterprise(company.plan, fields.plan) },
   });
   return company.id;
 }

@@ -3,7 +3,7 @@ import { getPlan } from "./plans.js";
 
 export class PlanLimitError extends Error {
   constructor(limit, maximum) {
-    const label = { teamSeats: "team members", kbDocuments: "knowledge base documents", nurturedLeads: "leads in automatic nurture", communities: "communities" }[limit];
+    const label = { teamSeats: "team members", kbDocuments: "knowledge base documents", nurturedLeads: "leads in automatic nurture", communities: "communities", homes: "homes", activeLeads: "active leads", campaigns: "active campaigns" }[limit];
     super(`Your plan allows ${maximum} ${label}. Upgrade your plan to add more.`);
     this.status = 403;
     this.expose = true;
@@ -13,7 +13,7 @@ export class PlanLimitError extends Error {
   }
 }
 
-export const COUNT_LIMITS = ["teamSeats", "kbDocuments", "nurturedLeads", "communities"];
+export const COUNT_LIMITS = ["teamSeats", "kbDocuments", "nurturedLeads", "communities", "homes", "activeLeads", "campaigns"];
 export const DAILY_LIMITS = { EMAIL: "emailsPerDay", SMS: "smsSegmentsPerDay", AI: "aiCallsPerDay" };
 /** Limits the Super Admin may set per company. */
 export const OVERRIDE_LIMITS = [...COUNT_LIMITS, "csvImportRows", ...Object.values(DAILY_LIMITS)];
@@ -36,8 +36,14 @@ export function creditOverrides(input) {
     .map((key) => [key, input[key]]));
 }
 
-/** The plan's limits with this company's own limits and credits on top. */
-export const companyLimits = (company) => ({ ...getPlan(company.plan).limits, ...cleanLimitOverrides(company.limits), ...creditOverrides(company.limits) });
+/** The plan's limits with this company's own limits on top, and its own credits while on Enterprise. */
+export const companyLimits = (company) => ({
+  ...getPlan(company.plan).limits, ...cleanLimitOverrides(company.limits),
+  ...(company.plan === "enterprise" && creditOverrides(company.limits)),
+});
+
+/** Leaving Enterprise drops the deal's own limits, credits and switched-off features. */
+export const leavingEnterprise = (from, to) => (from === "enterprise" && to && to !== "enterprise" ? { limits: {}, features: {} } : {});
 
 export const planLimitResponse = (error) => ({
   message: error.message, code: error.code, limit: error.limit, maximum: error.maximum,
@@ -79,6 +85,12 @@ export async function countUsed(tx, companyId, limit) {
     });
   } else if (limit === "communities") {
     return tx.community.count({ where: { companyId } });
+  } else if (limit === "homes") {
+    return tx.property.count({ where: { companyId } });
+  } else if (limit === "activeLeads") {
+    return tx.lead.count({ where: { companyId, archived: false } });
+  } else if (limit === "campaigns") {
+    return tx.campaign.count({ where: { companyId, kind: "MANUAL", status: "Active" } });
   }
   throw new Error(`Unsupported count limit: ${limit}`);
 }
@@ -96,9 +108,20 @@ export async function dailyUsed(companyId, channel) {
     : prisma.messageUsage.count({ where });
 }
 
+// Marketing email stops while a spam guard pause is on; Super Admin resumes it.
+export const emailPauseKey = (companyId) => `emailPause:${companyId}`;
+export async function pauseMarketingEmail(companyId, reason) {
+  const key = emailPauseKey(companyId);
+  const value = { reason, at: new Date().toISOString() };
+  const existing = await prisma.platformSetting.findUnique({ where: { key } });
+  if (!existing) await prisma.platformSetting.create({ data: { key, value } }).catch(() => {});
+  return !existing;
+}
+
 /** True when the company has used today's (UTC) limit for this channel. */
 export async function dailyLimitReached(companyId, channel, source = null) {
   if (!companyId || (channel !== "AI" && !MARKETING_SOURCES.includes(source))) return false;
+  if (channel === "EMAIL" && (await prisma.platformSetting.findUnique({ where: { key: emailPauseKey(companyId) } }))) return true;
   const company = await prisma.company.findUnique({ where: { id: companyId }, select: { plan: true, limits: true } });
   const max = company ? companyLimits(company)[DAILY_LIMITS[channel]] : null;
   if (max == null) return false;
@@ -109,6 +132,23 @@ export function createWithPlanLimit(companyId, limit, create) {
   return withCompanyPlan(companyId, async (tx, plan) => {
     await assertPlanCapacity(tx, companyId, plan, limit);
     return create(tx);
+  });
+}
+
+/** How many more fit under the limit (Infinity when unlimited). */
+export function planRoom(companyId, limit) {
+  return withCompanyPlan(companyId, async (tx, plan) => {
+    const maximum = plan.limits[limit];
+    return maximum == null ? Infinity : Math.max(0, maximum - (await countUsed(tx, companyId, limit)));
+  });
+}
+
+/** Throws when adding this many would go over the limit. */
+// ponytail: not locked with the insert, so two bulk imports at once can overshoot slightly.
+export function checkPlanRoom(companyId, limit, adding = 1) {
+  return withCompanyPlan(companyId, async (tx, plan) => {
+    const maximum = plan.limits[limit];
+    if (maximum != null && (await countUsed(tx, companyId, limit)) + adding > maximum) throw new PlanLimitError(limit, maximum);
   });
 }
 

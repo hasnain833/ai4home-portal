@@ -13,7 +13,7 @@ import { api, errorMessage } from "@/lib/api";
 import { Panel, day, money } from "./company-info";
 import { formatCredits } from "@/lib/utils";
 
-export type LimitKey = "teamSeats" | "kbDocuments" | "nurturedLeads" | "communities" | "csvImportRows" | "emailsPerDay" | "smsSegmentsPerDay" | "aiCallsPerDay";
+export type LimitKey = "teamSeats" | "kbDocuments" | "nurturedLeads" | "communities" | "homes" | "activeLeads" | "campaigns" | "csvImportRows" | "emailsPerDay" | "smsSegmentsPerDay" | "aiCallsPerDay";
 export type LimitMap = Partial<Record<LimitKey, number | null>>;
 interface BillingState {
   plan: string;
@@ -26,6 +26,7 @@ interface BillingState {
   cancelAtPeriodEnd: boolean;
   trialEndsAt: string | null;
   lockedReason: "trial_ended" | "credits_used" | null;
+  emailPause: { reason: string; at: string } | null;
   balanceMicros: number;
   budgetMicros: number;
   setupFee: { cents: number | null; paidAt: string | null };
@@ -49,6 +50,9 @@ export const LIMITS: { key: LimitKey; label: string; short: string }[] = [
   { key: "kbDocuments", label: "Knowledge base documents", short: "documents" },
   { key: "nurturedLeads", label: "Leads in automatic nurture", short: "nurtured leads" },
   { key: "communities", label: "Communities", short: "communities" },
+  { key: "homes", label: "Homes", short: "homes" },
+  { key: "activeLeads", label: "Active leads", short: "active leads" },
+  { key: "campaigns", label: "Active campaigns", short: "campaigns" },
   { key: "csvImportRows", label: "Rows per CSV import", short: "CSV rows" },
   { key: "emailsPerDay", label: "Marketing emails per day", short: "emails a day" },
   { key: "smsSegmentsPerDay", label: "Marketing text segments per day", short: "texts a day" },
@@ -163,6 +167,18 @@ export function CompanyBilling({ companyId, canManage, onChanged }: { companyId:
       </Panel>
 
       <section className="rounded-[14px] border border-border bg-card px-6 py-2">
+        {state.emailPause && (
+          <Row
+            title="Marketing email paused by the spam guard"
+            hint={`${state.emailPause.reason}, on ${day(state.emailPause.at)}. Nurture, announcement and automation emails are held.`}
+            warn
+            action={canManage && (
+              <Button variant="outline" className="h-10 px-4" onClick={async () => {
+                try { setState(await api.delete<BillingState>(`${url}/email-pause`)); toast.success("Email resumed."); } catch (e) { toast.error(errorMessage(e)); }
+              }}>Resume email</Button>
+            )}
+          />
+        )}
         {trialRow()}
         <Row title="Credits" hint={last ? `Last change: ${signed(last.amountMicros)} on ${day(last.createdAt)}` : "No changes yet."} action={edit("credits", "Add or remove")} />
         <Row title={`Plan: ${state.planName}`} hint={planHint()} warn={state.status === "past_due"} action={edit("plan", "Change plan")} />
