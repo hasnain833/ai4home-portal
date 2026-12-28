@@ -2,34 +2,13 @@
 
 import { useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { shrinkImage } from "@/lib/shrink-image";
 import { Camera, Loader2, X, ImagePlus } from "lucide-react";
 
 export interface ChatPhoto {
   id: string;
   url: string | null;
   fileName: string;
-}
-
-const MAX_EDGE = 2000;
-const JPEG_QUALITY = 0.85;
-
-async function shrink(file: File): Promise<File> {
-  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
-    if (!blob) return file;
-    const name = file.name.replace(/\.[^.]+$/, "") + ".jpg";
-    return new File([blob], name, { type: "image/jpeg" });
-  } catch {
-    return file;
-  }
 }
 
 export default function PhotoRequestCard({
@@ -65,7 +44,7 @@ export default function PhotoRequestCard({
       const body = new FormData();
       body.append("companyId", companyId);
       body.append("conversationId", conversationId);
-      for (const file of await Promise.all(picked.map(shrink))) body.append("photos", file);
+      for (const file of await Promise.all(picked.map(shrinkImage))) body.append("photos", file);
       const data = await api.post<{ photos?: ChatPhoto[] }>(`${endpoint}/photos`, body);
       setPhotos(data?.photos || []);
     } catch (e) {

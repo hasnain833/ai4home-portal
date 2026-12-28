@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, errorMessage } from "@/lib/api";
+import { shrinkImage } from "@/lib/shrink-image";
 import { useAuth } from "@/contexts/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -109,12 +110,17 @@ export function HomeownerDashboard() {
   const uploadPhoto = async (file: File) => {
     if (!user) return;
     setPhotoError("");
-    if (!file.type.startsWith("image/")) return setPhotoError("Choose a photo (JPG, PNG or HEIC).");
-    if (file.size > 10 * 1024 * 1024) return setPhotoError("That photo is over 10 MB. Choose a smaller one.");
     setPhotoBusy(true);
     try {
+      const photo = await shrinkImage(file);
+      // Same types the server accepts. An iPhone HEIC photo the browser cannot convert stops here.
+      if (!["image/jpeg", "image/png", "image/gif", "image/webp"].includes(photo.type)) {
+        return setPhotoError("This photo type can't be used. Choose a JPG or PNG photo.");
+      }
+      // Hosting rejects requests over about 4.5 MB.
+      if (photo.size > 4 * 1024 * 1024) return setPhotoError("That photo is over 4 MB. Choose a smaller one.");
       const body = new FormData();
-      body.append("file", file);
+      body.append("file", photo);
       const updated = await api.post<{ photoUrl: string | null }>(`/api/homeowners/${user.id}/house-photo`, body);
       setSummary((prev) => (prev?.home ? { ...prev, home: { ...prev.home, photoUrl: updated.photoUrl } } : prev));
     } catch (e) {
