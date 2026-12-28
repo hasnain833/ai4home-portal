@@ -1,8 +1,5 @@
 import type { ReactNode } from "react";
 
-// Shared presentational helpers for the legal pages (Terms, Privacy) so both
-// read as one consistent, theme-aware document.
-
 export function LegalSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-8 first:mt-0">

@@ -1,7 +1,5 @@
 "use client";
 
-// The homeowner's builder, shown at the top of every homeowner page. Logo and name come from the
-// homeowner's own company, so each builder's homeowners see their builder.
 export function BuilderHeader({ name, logo }: { name?: string | null; logo?: string | null }) {
   if (!name) return null;
   const initials = name

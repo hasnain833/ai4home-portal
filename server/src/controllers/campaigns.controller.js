@@ -481,8 +481,6 @@ export const enrollCampaign = async (req, res) => {
     return res.status(404).json({ message: "Campaign not found" });
   }
 
-  // Same gate as launching: enrolling into a campaign this workspace cannot
-  // deliver on would consume the leads without sending anything.
   const missingEnrollChannels = await missingChannelsForSteps(
     req.user.companyId,
     campaign.steps,
@@ -880,7 +878,6 @@ export const generateCampaignCopy = async (req, res) => {
 
     const parsed = parseJsonBlock(content || "");
     const subject = parsed?.subject ? String(parsed.subject).slice(0, 200) : "";
-    // Steps are plain text (line breaks become <br> when sent), so an AI <br> would show as literal text.
     const body = (parsed?.body ? String(parsed.body) : content).replace(/<br\s*\/?>/gi, "\n");
 
     return res.json({

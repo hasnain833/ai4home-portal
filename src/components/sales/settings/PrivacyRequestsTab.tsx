@@ -55,8 +55,6 @@ export default function PrivacyRequestsTab() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const confirm = useConfirm();
 
-  // The request history is read-only and shared, so it comes from the query
-  // cache; `refresh` is called after an export or erasure adds an entry.
   const { data: logData, loading: loadingLog, refresh: loadLog } =
     useQuery<{ entries: LogEntry[] }>("/api/sales/privacy/log");
   const log: LogEntry[] = logData?.entries ?? [];

@@ -6,9 +6,7 @@ import { B2B_PLAYBOOK_NAME, b2bPlaybookSteps } from "../lib/b2b-nurture-playbook
 // The one built-in campaign. A fixed id, so every caller finds it without a lookup table.
 export const B2B_AUTO_ID = "b2b-auto-180";
 
-// Manual and CSV leads made before auto-join existed stay manual, so turning it on didn't email the whole backlog.
 const MANUAL_AUTO_JOIN_FROM = new Date("2026-11-13T00:00:00Z");
-// Leads still in the old journey's sending stages move over. Ones that replied or booked are with the agent.
 const JOURNEY_SENDING_STAGES = ["FIRST_TOUCH", "NO_RESPONSE", "QUARTERLY"];
 
 export const ensureB2BAutoCampaign = () =>
@@ -24,11 +22,6 @@ export const startB2BEnrollments = async (ids) => {
   }
 };
 
-/**
- * Enrolls every lead the 180-day nurture should have and doesn't yet: new website, manual and CSV
- * leads we've never talked to, plus leads moving over from the old journey. Each lead joins once;
- * a lead that replied, booked or finished isn't added again. Runs on lead creation and every 15 minutes.
- */
 export async function autoEnrollB2BLeads() {
   const campaign = await ensureB2BAutoCampaign();
   if (campaign.status !== "ACTIVE") return { enrolled: 0, skipped: "180-day nurture is switched off" };

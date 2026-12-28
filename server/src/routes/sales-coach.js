@@ -3,7 +3,6 @@ import { requireRoles } from "../middlewares/auth.js";
 import { createRateLimiter } from "../middlewares/rate-limit.js";
 import * as coach from "../controllers/sales-coach.controller.js";
 
-// Sales Coach for the builder's sales team. Mounted behind the sales guard and the "sales.coach" feature.
 const router = Router();
 const byUser = (req) => req.user.id;
 // NFR-06: 15 role-plays per trainee per day; Ask is capped per hour.

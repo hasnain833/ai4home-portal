@@ -70,8 +70,6 @@ export default function TicketBookingPage({
         manageToken: result.manageToken,
       });
     } catch (e) {
-      // 409 means somebody took the slot while this page was open — the times
-      // on screen are stale, so they get refreshed rather than re-submitted.
       if (isSlotTaken(e)) {
         setError(serverMessageOr(e, "That time was just taken. Please pick another."));
         setSelected("");

@@ -33,12 +33,6 @@ export class ComplianceService {
     }
   }
 
-  /**
-   * The hours a text to this lead must fall in (every window must hold). A marketing text always keeps
-   * to 8am-9pm on the lead's own clock (TCPA), narrower when their location is unknown; the
-   * company's own quiet hours can only narrow that. Replies and appointment messages follow
-   * only the company's setting.
-   */
   static smsWindows(lead, marketing) {
     const { company } = lead;
     const windows = [];
@@ -57,7 +51,6 @@ export class ComplianceService {
     return windows;
   }
 
-  /** The first quarter hour, from `from` on, that is inside every window. Null when there is none in two days. */
   static nextSendTime(windows, from = new Date()) {
     const first = Math.ceil(from.getTime() / QUARTER_HOUR_MS) * QUARTER_HOUR_MS;
     for (let i = 0; i < 2 * 24 * 4; i++) {
@@ -67,10 +60,6 @@ export class ComplianceService {
     return null;
   }
 
-  /**
-   * May this message go out now? Pass `marketing: true` for nurture, announcement and automation texts.
-   * A text stopped by quiet hours also returns `resumeAt` (ISO), the next time it may go out.
-   */
   static async validateOutboundMessage(leadId, channel, { marketing = false } = {}) {
     const lead = await prisma.lead.findUnique({
       where: { id: leadId },
@@ -102,8 +91,6 @@ export class ComplianceService {
     // 1. Check suppression list
     const suppressed = await prisma.suppressionList.findFirst({
       where: {
-        // A null companyId is a platform-wide opt-out, recorded when a STOP
-        // arrives on the shared sending number with no tenant attached.
         OR: [{ companyId: lead.companyId }, { companyId: null }],
         value: {
           equals: normalizedValue,
@@ -163,7 +150,6 @@ export class ComplianceService {
   }
 
   static async handleInboundKeyword(companyId, senderContact, messageText, channel) {
-    // "Stop.", "STOP!", "stop please", "opt-out" and "stop all" all count: carriers treat them as opt-outs.
     const text = String(messageText || "").toUpperCase().replace(/[^A-Z ]/g, "").replace(/\bPLEASE\b/g, "").replace(/\s+/g, "");
     const isSms = channel === "SMS";
 
@@ -195,8 +181,6 @@ export class ComplianceService {
     if (stopKeywords.includes(text)) {
       // 1. Opt-out
       for (const lead of leads) {
-        // Never opted in: nothing to revoke, and no STOP stamp for START to
-        // read later as consent this lead once gave.
         if (isSms && !lead.smsOptIn) continue;
         await prisma.lead.update({
           where: { id: lead.id },
@@ -228,7 +212,6 @@ export class ComplianceService {
           });
         }
       }
-      // A STOP to one builder never touches AI4Home's B2B texts (SRS SMS-08); only the shared number's does.
       if (isSms && !companyId) await setB2BSmsOptOut(normalizedContact, true);
 
       return {
@@ -387,7 +370,6 @@ export class ComplianceService {
     return leads;
   }
 
-  /** "Don't contact me again", in the lead's own words: stops both email and texts from this company. */
   static async optOutEverywhere(lead, sourceLabel) {
     let stopped = 0;
     for (const [channel, contact] of [["SMS", lead.phone], ["EMAIL", lead.email]]) {

@@ -30,8 +30,6 @@ export const scheduleCalendarItem = inngest.createFunction(
       return { skipped: true, reason: "Content calendar is not switched on for this company" };
     }
 
-    // Only a blog post linked to this item can go out from the calendar. Emails, texts and
-    // announcements are sent from Campaigns and Announcements, so they are never marked Sent here.
     const dispatchResult = await step.run("dispatch-calendar-item", async () => {
       const post = item.channel === "Blog"
         ? await prisma.blogPost.findFirst({ where: { calendarEventId: item.id, companyId: item.companyId } })

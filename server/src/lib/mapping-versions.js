@@ -66,8 +66,6 @@ export async function rollbackToVersion(companyId, version, userId) {
 
   const snapshot = Array.isArray(target.mappings) ? target.mappings : [];
 
-  // Replace-in-transaction so a failure can't leave a half-restored mapping set
-  // that a sync could pick up.
   await prisma.$transaction([
     prisma.salesforceFieldMapping.deleteMany({ where: { companyId } }),
     ...snapshot.map((m) =>

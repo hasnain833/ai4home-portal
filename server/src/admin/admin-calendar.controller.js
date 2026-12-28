@@ -1,4 +1,3 @@
-// Super Admin → Appointments: each Super Admin / Super Staff member connects their own Google or Outlook calendar.
 import prisma from "../lib/prisma.js";
 import { adminHandler } from "../middlewares/auth.js";
 import { writeAuditLog } from "../lib/audit.js";

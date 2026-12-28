@@ -100,8 +100,6 @@ export async function bookSlot({
   const resolvedAgentId = agentId || (await resolveAgentId(lead));
   if (!resolvedAgentId) return { success: false, reason: "No agent available to assign" };
 
-  // A homeowner or the AI agent may only take a slot the calendar offers: inside working hours,
-  // on the slot grid, and clear of the agent's other visits. Staff may book any time.
   if (bookedVia !== "STAFF") {
     const days = Math.min(60, Math.ceil((start.getTime() - Date.now()) / 86_400_000) + 1);
     const offered = await getAvailableSlots({ companyId: lead.companyId, agentId: resolvedAgentId, days, limit: 5000 });
@@ -161,8 +159,6 @@ export async function bookSlot({
     context: { appointmentId: appointment.id, bookedVia },
   });
 
-  // SW-CRM-008: write the Event (creating the Lead if Salesforce has none yet),
-  // then reflect the new status on the Lead. Both gated per tenant.
   pushAppointmentToSalesforce(appointment.id)
     .then(() => writeBackLeadToSalesforce(lead.companyId, leadId, { status: LEAD_STATUS.APPOINTMENT_SET }))
     .catch((e) => console.error("[Scheduling] Salesforce write-back failed:", e?.message || e));

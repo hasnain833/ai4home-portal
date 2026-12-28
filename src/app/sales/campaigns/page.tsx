@@ -176,8 +176,6 @@ export default function CampaignsPage() {
     try {
       const data = await api.get<Campaign[]>("/api/sales/campaigns");
       setCampaigns(data);
-      // Keep the open campaign's status in step with the list: adding a step turns Draft into
-      // Ready on the server, and Launch stays disabled until the open copy hears about it.
       setActiveSeq((prev) => {
         if (!prev) return data[0] ?? null;
         const fresh = data.find((c) => c.id === prev.id);
@@ -276,12 +274,8 @@ export default function CampaignsPage() {
       setActiveSeqDetail(await api.get<CampaignDetail>(`/api/sales/campaigns/${activeSeq.id}`));
       fetchCampaigns();
       toast.success(editingStepIndex !== null ? "Step updated successfully." : "Step added successfully.");
-      // Saving is never blocked — a tenant can draft SMS steps before SMS
-      // exists — but they are told the step will not be delivered.
       for (const w of saved?.warnings || []) toast.warning(w, { duration: 8000 });
     } catch (error) {
-      // Editing steps on a running campaign is refused when the new steps need
-      // a channel the platform cannot currently deliver on; the message says so.
       toast.error(errorMessage(error), { duration: 10000 });
     }
   };
@@ -347,8 +341,6 @@ export default function CampaignsPage() {
       setActiveSeq({ ...activeSeq, status: "Active" });
       toast.success("Campaign launched.");
     } catch (e) {
-      // A launch refused for missing email/SMS credentials explains itself and
-      // names the fix, so show the server's message rather than a generic one.
       toast.error(errorMessage(e), { duration: 10000 });
     }
   };
@@ -375,8 +367,6 @@ export default function CampaignsPage() {
     setTagFilter("ALL");
     setLoadingLeads(true);
     try {
-      // NFR-P-001: concurrent, and the segment list comes from the cache shared
-      // with the leads and announcements pages.
       const [leadsResult, segResult] = await Promise.allSettled([
         fetchKey<unknown[] | { leads?: unknown[] }>("/api/sales/leads?pageSize=200"),
         fetchKey<Segment[] | { segments?: Segment[] }>(QUERY_KEYS.segments),
@@ -631,8 +621,6 @@ export default function CampaignsPage() {
                         activeSeqDetail.steps.map((step, index) => {
                           const isRunning = activeSeq.status === "Active" || activeSeq.status === "Paused" || activeSeq.status === "Completed";
                           const totalEnrollments = activeSeqDetail?.enrollments?.length || 0;
-                          // currentStepPosition is the next step to run, so a step counts
-                          // as done only once the pointer has moved past it.
                           const completedCount = activeSeqDetail?.enrollments?.filter((e) => e.currentStepPosition > (step.position ?? 0)).length || 0;
                           const isFullyCompleted = isRunning && totalEnrollments > 0 && completedCount === totalEnrollments;
 
@@ -854,8 +842,6 @@ export default function CampaignsPage() {
                       placeholder={`Enter ${newStep.type} message content...`}
                     />
                     {newStep.type === "SMS" && newStep.body.trim() && (() => {
-                      // The company-name prefix and opt-out line are appended
-                      // server-side, so the real segment cost is invisible here.
                       const cost = describeSmsCost(newStep.body, companyName);
                       return (
                         <p

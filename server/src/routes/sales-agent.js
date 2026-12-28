@@ -4,8 +4,6 @@ import { createRateLimiter, clientKey } from "../middlewares/rate-limit.js";
 
 const router = express.Router();
 
-// Keyed by recipient, not IP: callers arrive from a few shared bot IPs, and the
-// abuse to stop is one phone/inbox being flooded at the platform's expense.
 const byRecipient = (req) =>
   String(req.body?.phone || req.body?.email || clientKey(req)).trim().toLowerCase();
 

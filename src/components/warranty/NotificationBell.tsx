@@ -57,8 +57,6 @@ export function NotificationBell({
   apiBase?: string;
 }) {
   const router = useRouter();
-  // The dropdown carries only what still needs attention; everything ever
-  // received lives in the archive dialog.
   const [items, setItems] = useState<Notification[]>([]);
   const [archive, setArchive] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
@@ -194,8 +192,6 @@ export function NotificationBell({
     <>
       <p className="text-xs text-muted-foreground">{n.body}</p>
       {n.emailFallback && (
-        // No email went out. Say so, so nobody assumes the notification and
-        // the email went out together.
         <p className="flex items-center gap-1 text-[11px] text-amber-600">
           <MailWarning className="h-3 w-3 shrink-0" />
           No email sent — email delivery is temporarily unavailable.

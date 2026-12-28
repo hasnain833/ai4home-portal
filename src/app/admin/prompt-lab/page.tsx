@@ -29,6 +29,7 @@ import {
   History,
   Trash2,
   FlaskConical,
+  Lightbulb,
   MessagesSquare,
   Radio,
   BookOpen,
@@ -42,6 +43,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import KnowledgeBasePanel from "@/components/admin/prompt-lab/KnowledgeBasePanel";
+import GuideLearningPanel from "@/components/admin/prompt-lab/GuideLearningPanel";
 import HelpAgentLab from "@/components/admin/prompt-lab/HelpAgentLab";
 import WebsiteAgentLab from "@/components/admin/prompt-lab/WebsiteAgentLab";
 import B2BAgentLab from "@/components/admin/prompt-lab/B2BAgentLab";
@@ -160,6 +162,7 @@ const AGENTS = [
   ["coach", "Sales Coach", GraduationCap],
 ] as const;
 const EDITOR_TABS = [["prompt", "Prompt"], ["kb", "Knowledge base", BookOpen]] as const;
+const WARRANTY_TABS = [...EDITOR_TABS, ["learning", "Learning", Lightbulb]] as const;
 const PHASES = WARRANTY_PHASE_KEYS.map((key) => [key, PHASE_LABELS[key]] as const);
 
 function VersionsButton({ count, onClick }: { count: number; onClick: () => void }) {
@@ -170,7 +173,6 @@ function VersionsButton({ count, onClick }: { count: number; onClick: () => void
   );
 }
 
-/** The JSON body a failed request returned. Saves and set-live put errors, warnings and acknowledgements there. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const failedBody = (e: unknown): Record<string, any> => (e instanceof ApiError && e.body && typeof e.body === "object" ? e.body : {});
 
@@ -222,7 +224,7 @@ export default function PromptLabPage() {
   const [wDraft, setWDraft] = useState<WarrantyDraft>(EMPTY_WARRANTY_DRAFT);
   const [wSavedDraft, setWSavedDraft] = useState<WarrantyDraft>(EMPTY_WARRANTY_DRAFT);
   const [wPhaseTab, setWPhaseTab] = useState<WarrantyPhaseKey>("INTAKE");
-  const [wTab, setWTab] = useState<"prompt" | "kb">("prompt");
+  const [wTab, setWTab] = useState<"prompt" | "kb" | "learning">("prompt");
   const [wVersions, setWVersions] = useState<PromptVersion[]>([]);
   const [wLive, setWLive] = useState<LiveState | null>(null);
   const [wVersionLabel, setWVersionLabel] = useState("");
@@ -989,11 +991,6 @@ export default function PromptLabPage() {
                       </div>
                     )}
 
-                    {/*
-                      The passages retrieval handed the agent for this turn. Without
-                      these, a weak answer caused by a KB gap is indistinguishable
-                      from one caused by a bad prompt.
-                    */}
                     {m.retrieved && m.retrieved.length > 0 && (
                       <details className="group mt-1.5">
                         <summary className="flex cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
@@ -1075,7 +1072,7 @@ export default function PromptLabPage() {
           <div className={labGrid}>
             {/* Warranty Prompt Editor */}
             <section className={labCard}>
-              <LabHead icon={FilePenLine} title="Prompt" aside={<Segment label="Editor view" items={EDITOR_TABS} value={wTab} onChange={setWTab} />} />
+              <LabHead icon={FilePenLine} title="Prompt" aside={<Segment label="Editor view" items={WARRANTY_TABS} value={wTab} onChange={setWTab} />} />
               {/* The four phases only mean something while editing a prompt, so they sit under Prompt. */}
               {wTab === "prompt" && (
                 <div className="shrink-0 space-y-2">
@@ -1086,7 +1083,9 @@ export default function PromptLabPage() {
                 </div>
               )}
               <div className={labBody}>
-                {wTab === "kb" ? (
+                {wTab === "learning" ? (
+                  <GuideLearningPanel />
+                ) : wTab === "kb" ? (
                   <KnowledgeBasePanel
                     agent="warranty"
                     communityId={wCommunityId}
@@ -1149,11 +1148,6 @@ export default function PromptLabPage() {
                   </Button>
                 }
               />
-              {/*
-                The community is chosen on the Knowledge base tab, which may
-                not be the tab you are looking at. Shown here because a chat
-                grounding on a community you cannot see is a trap.
-              */}
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <StatusPill tone="grey">Phase: {wChatPhase}</StatusPill>
                 <StatusPill tone="grey">
@@ -1188,12 +1182,6 @@ export default function PromptLabPage() {
                           </div>
                         )}
 
-                        {/*
-                          Only the DIAGNOSE and RESOLVE phases retrieve, so an empty
-                          list here is expected during intake and identification.
-                        */}
-                        {/* Choices the agent offered. Clickable here too, so the
-                            property-selection path can actually be walked in the lab. */}
                         {msg.role === "agent" && msg.options && msg.options.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {msg.options.map((opt) => (

@@ -59,10 +59,6 @@ const SHORT_CODE_LENGTH = 6;
 const shortCode = () =>
   Array.from(randomBytes(SHORT_CODE_LENGTH), (b) => SHORT_CODE_CHARS[b % SHORT_CODE_CHARS.length]).join("");
 
-/**
- * A short /m/<code> link that redirects to bookingLinkFor(lead, campaignId, stepId), for texts,
- * where every character counts. The same lead, campaign and step always reuse one code.
- */
 export async function shortBookingLinkFor(lead, campaignId = null, stepId = null) {
   const key = { leadId: lead.id, campaignId: campaignId || null, stepId: stepId || null };
   const existing = await prisma.b2BShortLink.findFirst({ where: key, select: { code: true } });
@@ -105,10 +101,6 @@ export async function saveB2BJourneySettings(value) {
   return getB2BJourneySettings();
 }
 
-/**
- * Counts the lead's manual-campaign messages this week. The 180-day nurture's own messages don't
- * count, so a lead in the nurture can still get a campaign the Super Admin sends. Live replies don't count.
- */
 export async function weeklyLimitReached(leadId, channel, settings) {
   const limit = channel === "SMS" ? settings.smsPerWeek : settings.emailsPerWeek;
   const sent = await prisma.b2BMessage.count({
@@ -145,8 +137,6 @@ export function meetingInvite(lead, start, setting) {
   return { filename: "meeting.ics", content: lines.join("\r\n"), contentType: "text/calendar; charset=utf-8" };
 }
 
-// Unsubscribing has its own signed token, so a forwarded booking link can't opt someone out.
-// It never expires: an unsubscribe link must keep working for as long as the email exists.
 const unsubscribeSignature = (leadId) =>
   createHmac("sha256", process.env.APP_ENCRYPTION_KEY || "b2b-unsubscribe").update(`b2b-unsubscribe:${leadId}`).digest("base64url");
 
@@ -172,8 +162,6 @@ export function b2bEmailHtml(text, lead, { bookingLink, bookingButton = true }) 
   return Templates.getB2BCampaignEmail(html, { bookingLink, unsubscribeLink: unsubscribeLinkFor(lead), portalUrl: appUrl(), websiteUrl, bookingButton });
 }
 
-// The merge fields renderB2BStep fills. Anything else would reach the builder
-// as literal "{{…}}" text, so saving rejects it.
 export const B2B_PLACEHOLDERS = ["firstName", "contactName", "companyName", "city", "bookingLink"];
 
 export function unknownPlaceholders(text) {
@@ -215,10 +203,6 @@ export function cleanSteps(steps) {
   }));
 }
 
-/**
- * Where a lead on old step i belongs after an edit: the same step, or the next one that
- * survived. Steps saved before ids existed can only stay at the same position.
- */
 export function remapStepIndex(oldSteps, newSteps, i) {
   if (!oldSteps[i]?.id) return Math.min(i, newSteps.length);
   for (let k = i; k < oldSteps.length; k++) {
@@ -336,7 +320,6 @@ export function isAutoReply({ headers, subject, body }) {
   return AUTO_BODY_RE.test(latestReplyText(body).slice(0, 400));
 }
 
-/** True when the mail server's checks say the From address is forged. No checks means unknown, not forged. */
 export function looksForged(headers) {
   const auth = lowerHeaders(headers)["authentication-results"] || "";
   return /\bdmarc=fail\b/.test(auth) || (/\bspf=fail\b/.test(auth) && /\bdkim=fail\b/.test(auth));
@@ -352,8 +335,6 @@ export const isAgentPaused = (lead) =>
 export const LEAD_DAILY_LIMIT = "the daily reply limit for this lead";
 export const pausedForDailyLimit = (lead) => isAgentPaused(lead) && lead.agentPauseReason === `it reached ${LEAD_DAILY_LIMIT}`;
 
-// A lead saying they're ready ("I'm interested", "how can I reach you") is the reply that matters
-// most, so it is answered even past the per-lead daily limit. The lifetime and platform limits still apply.
 const INTERESTED_RE =
   /\binterested\b|\bsign (me|us) up\b|\bcount (me|us) in\b|\blet'?s (talk|chat|meet|book|schedule|do it)\b|\bbook (a|me|us)\b|\bset up a (call|demo|meeting)\b|\b(how|where) (can|do|should) (i|we) (contact|reach|call|book|sign up|get started|start)\b|\bget started\b|\bcall me\b|\bdemo\b/i;
 const NOT_INTERESTED_RE = /\bnot\s+(really\s+|very\s+)?interested\b|\bno longer interested\b/i;
@@ -384,7 +365,6 @@ const replyPlainText = (body) =>
   latestReplyText(body).replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/[ \t]+/g, " ").trim();
 
 /** Why the agent must not answer this lead on this channel, or null. */
-/** `interested`: the lead's latest message shows interest, which gets past the per-lead daily limit. */
 export async function agentBlockReason(lead, channel, { interested = false } = {}) {
   if (!hasLLM()) return "no AI provider is configured";
   if (isAgentPaused(lead) && !(interested && pausedForDailyLimit(lead))) {
@@ -436,8 +416,6 @@ export async function handleB2BReply({ channel, sender, body, subject, headers }
       data: { leadId: lead.id, direction: "IN", actor: "LEAD", channel, subject: subject || null, body: text || "(empty message)", handledAt },
     });
 
-  // A text has no unsubscribe link, so words count there. Email opts out only through its
-  // link; a request by email is answered with that link by the agent.
   if (channel === "SMS" && asksToOptOut({ body, subject })) {
     await record(new Date());
     await prisma.b2BLead.update({ where: { id: lead.id }, data: { smsOptOut: true } });
@@ -457,8 +435,6 @@ export async function handleB2BReply({ channel, sender, body, subject, headers }
     await prisma.b2BLead.update({ where: { id: lead.id }, data: { status: "CONTACTED" } });
   }
 
-  // The agent answers and reports the turn itself; otherwise a person gets the reply now.
-  // While paused, keep the message open: a person can have the AI answer it on resume.
   let blocked = await agentBlockReason(lead, channel, { interested: showsInterest(text) });
   await record(blocked && !isAgentPaused(lead) ? new Date() : null);
   if (!blocked) {

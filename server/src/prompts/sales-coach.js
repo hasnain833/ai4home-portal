@@ -1,6 +1,3 @@
-// Sales Coach prompts for builders' sales teams (selling homes to home buyers).
-// These are the code defaults; Prompt Lab can override each one for every builder.
-
 export const BUYER_PROMPT = `You are playing a home buyer in a sales-training role-play. The trainee is a new-home salesperson (onsite sales agent or online sales counselor) for {{builderName}}, a homebuilder. They are practising selling new homes.
 
 # Your character

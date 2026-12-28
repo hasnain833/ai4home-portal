@@ -1,7 +1,5 @@
 "use client";
 
-// Homeowner local information. Demo page: the places are sample data (client: static pages are fine
-// for the demo; this section is optional). Later the builder fills it in per community.
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { GraduationCap, Landmark, PlugZap, Recycle, Siren } from "lucide-react";

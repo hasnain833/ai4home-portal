@@ -1,10 +1,14 @@
 import prisma from "../lib/prisma.js";
 import { clearCardCache } from "../lib/warranty-cards.js";
 import { embedText } from "./embedding.service.js";
-import { embedChunks, retrievalStatus, saveEmbeddings, searchWithFallback, toSearchResult } from "./vector-store.service.js";
+import { embedChunks, retrievalStatus, saveEmbeddings, toSearchResult } from "./vector-store.service.js";
 
 const FTS_LANG = "english";
 const MAX_CHUNK_CHARS = 8000;
+
+// Playbook files are not warranty terms. Repeated inline in ftsQuery.
+const NOT_PLAYBOOK = `AND NOT EXISTS (SELECT 1 FROM "WarrantyKBChunk" p WHERE p."documentId" = c."documentId"
+    AND (p.content LIKE '%topic_id: %' OR p.content LIKE '%Service Type / Problem Code: %'))`;
 
 export async function upsertChunks(companyId, documentId, chunks, meta = {}) {
   if (!chunks.length) return 0;
@@ -49,13 +53,64 @@ export async function deleteDocument(companyId, documentId) {
   clearCardCache();
 }
 
-export const queryDetailed = (companyId, text, k = 5, categories = null, communityId = null, includeSandbox = false) =>
-  searchWithFallback(
-    text,
-    k,
-    (q, limit) => semanticQuery(companyId, q, limit, categories, communityId, includeSandbox),
-    (q, limit) => ftsQuery(companyId, q, limit, categories, communityId, includeSandbox),
-  );
+const CANDIDATES = 20;
+const RRF_K = 50;
+// About 15k tokens: a library this small is read whole, so no passage can be missed.
+export const WHOLE_LIBRARY_CHARS = 60_000;
+
+/** Reciprocal rank fusion: a passage high in either list comes first. */
+export function fuseRanks(lists, k, idOf = (r) => r.id) {
+  const scores = new Map();
+  for (const list of lists) {
+    list.forEach((row, rank) => {
+      const entry = scores.get(idOf(row)) || { row, score: 0 };
+      entry.score += 1 / (RRF_K + rank + 1);
+      scores.set(idOf(row), entry);
+    });
+  }
+  return [...scores.values()].sort((a, b) => b.score - a.score).slice(0, k).map((e) => e.row);
+}
+
+/** Meaning and keyword search together. Keyword search alone when embeddings are unavailable. */
+export async function queryDetailed(companyId, text, k = 5, categories = null, communityId = null, includeSandbox = false) {
+  const q = (text || "").trim();
+  if (!q) return { method: "empty", results: [] };
+  const limit = Math.min(Number(k) || 5, 20);
+
+  const [semantic, keyword] = await Promise.all([
+    semanticQuery(companyId, q, CANDIDATES, categories, communityId, includeSandbox),
+    ftsQuery(companyId, q, CANDIDATES, categories, communityId, includeSandbox).catch((err) => err),
+  ]);
+  if (keyword instanceof Error) {
+    if (semantic === null) throw keyword;
+    console.error("[Vector Store] Keyword query failed:", keyword.message);
+    return { method: "semantic", results: semantic.slice(0, limit).map(toSearchResult) };
+  }
+  return {
+    method: semantic === null ? "fts (semantic unavailable)" : "hybrid",
+    results: fuseRanks([semantic || [], keyword], limit).map(toSearchResult),
+  };
+}
+
+/** Every passage this home may see, in reading order, or null when there is too much to read whole. */
+export async function wholeLibrary(companyId, communityId = null, includeSandbox = false) {
+  const rows = await prisma.$queryRaw`
+    WITH lib AS (
+      SELECT c.id, c."documentId", c."chunkIndex", doc.name, doc.category, c.content, c.scope
+      FROM "WarrantyKBChunk" c
+      JOIN "WarrantyKB" doc ON c."documentId" = doc.id
+      WHERE (c.scope = 'PLATFORM' OR c."companyId" = ${companyId})
+        AND (c."communityId" IS NULL OR c."communityId" = ${communityId})
+        AND (${includeSandbox}::boolean OR doc."isSandbox" = false)
+        AND NOT EXISTS (SELECT 1 FROM "WarrantyKBChunk" p WHERE p."documentId" = c."documentId"
+          AND (p.content LIKE '%topic_id: %' OR p.content LIKE '%Service Type / Problem Code: %'))
+        AND doc."isActive" = true
+    )
+    SELECT * FROM lib
+    WHERE (SELECT SUM(LENGTH(content)) FROM lib) <= ${WHOLE_LIBRARY_CHARS}
+    ORDER BY name, "documentId", "chunkIndex"`;
+  return rows.length ? rows.map(toSearchResult) : null;
+}
 
 export const getRetrievalStatus = (companyId) => retrievalStatus("WarrantyKBChunk", companyId);
 
@@ -79,8 +134,6 @@ async function semanticQuery(companyId, text, limit, categories, communityId = n
     : `AND c."communityId" IS NULL`;
   const communityArgs = communityId ? [communityId] : [];
 
-  // A literal, not a bound parameter, so adding it does not renumber $1..$4
-  // above. Empty when the lab opts in.
   const sandboxClause = includeSandbox ? "" : `AND doc."isSandbox" = false`;
 
   try {
@@ -94,6 +147,7 @@ async function semanticQuery(companyId, text, limit, categories, communityId = n
              AND doc.category = ANY($3::text[])
              ${communityClause}
              ${sandboxClause}
+             ${NOT_PLAYBOOK}
              AND doc."isActive" = true
              AND c.embedding IS NOT NULL
            ORDER BY c.embedding <=> $1::vector
@@ -112,6 +166,7 @@ async function semanticQuery(companyId, text, limit, categories, communityId = n
            WHERE (c.scope = 'PLATFORM' OR c."companyId" = $2)
              ${communityClause}
              ${sandboxClause}
+             ${NOT_PLAYBOOK}
              AND doc."isActive" = true
              AND c.embedding IS NOT NULL
            ORDER BY c.embedding <=> $1::vector
@@ -122,7 +177,7 @@ async function semanticQuery(companyId, text, limit, categories, communityId = n
         ...communityArgs,
       );
 
-    return rows.filter((r) => Number(r.score) >= 0.3).map(toSearchResult);
+    return rows.filter((r) => Number(r.score) >= 0.3);
   } catch (err) {
     console.error("[Vector Store] Semantic query failed (pgvector may not be set up):", err.message);
     return null;
@@ -142,6 +197,8 @@ async function ftsQuery(companyId, text, limit, categories, communityId = null, 
         WHERE (c.scope = 'PLATFORM' OR c."companyId" = ${companyId})
           AND (c."communityId" IS NULL OR c."communityId" = ${communityId})
           AND (${includeSandbox}::boolean OR doc."isSandbox" = false)
+          AND NOT EXISTS (SELECT 1 FROM "WarrantyKBChunk" p WHERE p."documentId" = c."documentId"
+            AND (p.content LIKE '%topic_id: %' OR p.content LIKE '%Service Type / Problem Code: %'))
           AND doc."isActive" = true
           AND doc.category = ANY(${categories})
           AND to_tsvector('english'::regconfig, c.content) @@ replace(websearch_to_tsquery(${FTS_LANG}::regconfig, ${text})::text, '&', '|')::tsquery
@@ -155,10 +212,12 @@ async function ftsQuery(companyId, text, limit, categories, communityId = null, 
         WHERE (c.scope = 'PLATFORM' OR c."companyId" = ${companyId})
           AND (c."communityId" IS NULL OR c."communityId" = ${communityId})
           AND (${includeSandbox}::boolean OR doc."isSandbox" = false)
+          AND NOT EXISTS (SELECT 1 FROM "WarrantyKBChunk" p WHERE p."documentId" = c."documentId"
+            AND (p.content LIKE '%topic_id: %' OR p.content LIKE '%Service Type / Problem Code: %'))
           AND doc."isActive" = true
           AND to_tsvector('english'::regconfig, c.content) @@ replace(websearch_to_tsquery(${FTS_LANG}::regconfig, ${text})::text, '&', '|')::tsquery
         ORDER BY score DESC
         LIMIT ${limit}`;
 
-  return rows.map(toSearchResult);
+  return rows;
 }

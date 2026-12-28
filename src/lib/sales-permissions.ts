@@ -21,7 +21,6 @@ export const SALES_PERMISSION_LABELS: Record<SalesPermission, string> = {
   "kb.manage": "Manage knowledge base",
 };
 
-/** `salesPermissions` is the final list from /api/auth/me; the server owns the rules. This only hides what can't be used. */
 export function hasSalesPermission(
   user: { salesPermissions?: string[] } | null | undefined,
   permission: SalesPermission,

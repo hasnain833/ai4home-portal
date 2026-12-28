@@ -89,8 +89,6 @@ async function sendViaTelnyx({ to, body, cfg }) {
 export const CONVERSATION_LOCK_MS = 24 * 60 * 60 * 1000;
 export const B2B_OWNER = "B2B";
 
-// Platform-wide cap on marketing texts to one phone on the shared number, across every sender
-// (B2B and all builders), per rolling 24 h. Transactional texts (tickets, bookings, codes) are never capped.
 export const MARKETING_SMS_SOURCES = ["nurture", "b2b-campaign", "announcement", "automation"];
 const PHONE_MARKETING_CAP = Number(process.env.SMS_PHONE_DAILY_MARKETING_CAP) || 2;
 
@@ -186,7 +184,6 @@ export function forgetCompanySender(companyId) {
 
 export const SMS_STATUS = { NONE: "NONE", PENDING: "PENDING", APPROVED: "APPROVED", REJECTED: "REJECTED" };
 
-/** The builder that owns this number (one of ours, approved), or null for the shared platform number. */
 export async function companyForSmsNumber(number) {
   const e164 = toE164(number);
   if (!e164) return null;
@@ -210,7 +207,6 @@ export const sendSms = async ({ to, body, tag, companyId = null, source = null, 
   if (await isCompanySuspended(companyId)) {
     return { outcome: SMS_OUTCOME.SUSPENDED, to, body, provider: null, error: "Company is suspended." };
   }
-  // The Super Admin can switch text messages off for a builder (lib/features.js); nothing is sent then.
   if (companyId && !(await companyHasFeature(companyId, "messaging.sms"))) {
     return { outcome: SMS_OUTCOME.SKIPPED, to, body, provider: null, error: "Text messages aren't switched on for this company." };
   }
@@ -238,8 +234,6 @@ export const sendSms = async ({ to, body, tag, companyId = null, source = null, 
   const recipient = normalizePhone(to);
 
   const segments = countSegments(finalBody);
-  // Never throws: a metering error after Telnyx accepted the text must not report it as
-  // failed, or the caller would retry and the homeowner would get it twice.
   const meter = (outcome, providerMessageId = null) =>
     Promise.resolve()
       .then(() => recordUsage({

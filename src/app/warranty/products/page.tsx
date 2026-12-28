@@ -1,7 +1,5 @@
 "use client";
 
-// Homeowner products list. Demo page: the products are sample data (client: static pages are fine
-// for the demo). Later the list comes from the builder's Knowledge Base for this home's plan.
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import PortalLayout from "@/components/layout/PortalLayout";

@@ -54,7 +54,6 @@ model User {
   salesPermissions      String[]               @default([])
   adminPermissions      String[]               @default([])
   lastActiveWorkspace   String?                @default("warranty")
-  /// Homeowner alert settings: { [alert]: { email: boolean, text: boolean } }. Null = defaults (auth.controller.js ALERT_DEFAULTS).
   alertPrefs            Json?
    pendingEmail          String?
   emailChangeTokenHash  String?
@@ -137,9 +136,7 @@ model Company {
   newsSources             Json?
   salesEnabled            Boolean                 @default(false)
   warrantyEnabled         Boolean                 @default(true)
-  /// Explicit Super Admin overrides ({ "sales.blog": false }); missing keys use the plan defaults. See server/src/lib/features.js.
   features                Json?
-  /// Super Admin limits for this company ({ "teamSeats": 10, "nurturedLeads": null }); null = unlimited, missing keys use the plan's limit. See server/src/lib/plan-limits.js.
   limits                  Json?
   verificationStatus      String                  @default("PENDING")
   suspendedAt             DateTime?
@@ -1079,8 +1076,6 @@ model SalesAgentAppointment {
   @@index([assignedUserId])
 }
 
-/// A Super Admin or Super Staff member's own Google or Outlook calendar. Bookings are written to it
-/// and its busy times block open slots. userId has no relation: the env Super Admin has no User row.
 model AdminCalendarConnection {
   id           String   @id @default(cuid())
   userId       String   @unique
@@ -1095,8 +1090,6 @@ model AdminCalendarConnection {
   updatedAt    DateTime @updatedAt
 }
 
-/// A Super Admin or Super Staff member's own booking hours and public link (/demo/<slug>).
-/// Meeting length and buffer stay team-wide (b2b.availability). userId has no relation, as above.
 model StaffBookingProfile {
   id          String   @id @default(cuid())
   userId      String   @unique
@@ -1379,6 +1372,22 @@ model WarrantyKBChunk {
   @@index([scope])
   @@index([communityId])
   @@index([documentId])
+}
+
+model WarrantyGuideStep {
+  id             String   @id @default(cuid())
+  topicId        String
+  step           String   @db.Text
+  status         String   @default("GUIDE")
+  worked         Int      @default(0)
+  failed         Int      @default(0)
+  sourceTicketId String?
+  reviewedByName String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([topicId, step])
+  @@index([status])
 }
 
 model WarrantyConversation {

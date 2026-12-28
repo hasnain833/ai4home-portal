@@ -137,8 +137,6 @@ export default function SalesKnowledgeBasePage() {
       },
       {
         validate: (file) =>
-          // Extension wins: Windows sends .xlsx as a generic ZIP often enough
-          // that a MIME-only check rejects perfectly good workbooks.
           !(/\.(pdf|docx|xlsx|csv|txt|md)$/i.test(file.name) || ACCEPTED_MIME.includes(file.type))
             ? /\.xls$/i.test(file.name)
               ? "Save legacy .xls workbooks as .xlsx first."

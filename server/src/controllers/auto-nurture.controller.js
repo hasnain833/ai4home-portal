@@ -80,8 +80,6 @@ export const setAutoNurtureActive = async (req, res) => {
   try {
     const campaign = await ensureAutoCampaign(req.user.companyId);
     const active = !!req.body?.active;
-    // Paused runs stop at their next send; the stalled-enrollment sweep picks
-    // them back up after it is switched on again.
     await prisma.campaign.update({ where: { id: campaign.id }, data: { status: active ? "Active" : "Paused" } });
     return res.json({ active });
   } catch (error) {

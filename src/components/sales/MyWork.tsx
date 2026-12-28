@@ -1,7 +1,5 @@
 "use client";
 
-// "My work" on the sales dashboard: the signed-in team member's own leads and appointments.
-// Reads GET /api/sales/dashboard/mine.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";

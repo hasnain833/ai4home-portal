@@ -29,8 +29,6 @@ export const DEFAULT_FIELD_MAPPINGS = [
 ];
 
 export class SalesforceClient {
-  // onUnauthorized: optional async () => new access token, tried once when Salesforce answers 401
-  // (a token revoked or timed out before its recorded expiry).
   constructor(instanceUrl, accessToken, onUnauthorized = null) {
     this.instanceUrl = instanceUrl;
     this.accessToken = accessToken;
@@ -253,10 +251,6 @@ export class SalesforceClient {
 }
 
 
-/**
- * One token renewal at a time per connection. Salesforce replaces the refresh token on every renewal
- * and the old one stops working, so `fn` must re-read the saved tokens and save the new ones through `tx`.
- */
 export const withRenewalLock = (key, fn) =>
   prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`salesforce-renew:${key}`}))`;
@@ -388,7 +382,6 @@ export async function filterQueryableFields(client, sObjectType, fields) {
 
 
 export function parseBulkCSV(csvText) {
-  // Shared parser: keeps line breaks inside quoted values (e.g. a multi-line Description) in one record.
   const [headers, ...rows] = parseCsvText(csvText);
   if (!headers) return [];
   return rows.map((values) =>

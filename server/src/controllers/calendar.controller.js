@@ -311,10 +311,6 @@ export const createCalendarEvent = async (req, res) => {
   return res.status(201).json(event);
 };
 
-// ─── AI4Home library ideas (Super Admin → Content) ───────────────────────────
-// Builders no longer generate their own suggestions; they add or dismiss ideas the
-// AI4Home team published. Each idea is offered once per builder.
-
 const withCompanyName = (text, name) => String(text || "").replace(/\{\{\s*companyName\s*\}\}/g, name);
 
 export const getLibraryIdeas = async (req, res) => {

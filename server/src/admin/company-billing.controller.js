@@ -1,5 +1,3 @@
-// Super Admin control of a company's credits, trial and limits, plus the change history and AI models.
-// Nothing here charges a card or changes a Stripe subscription.
 import { randomUUID } from "node:crypto";
 import prisma from "../lib/prisma.js";
 import { writeAuditLog } from "../lib/audit.js";

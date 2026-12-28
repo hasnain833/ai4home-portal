@@ -46,14 +46,10 @@ export function renderB2BStep(step, lead, campaignId, stepId, link) {
 
   if (step.channel === "SMS") {
     let text = renderMergeFields(step.body, vars);
-    // Every message carries the booking link, even if the template forgot it.
-    // A lead who already has a meeting shouldn't be told to book one.
     if (!hasLink && !step.noBookingLink) text = `${text.trim()} Book a time: ${bookingLink}`;
     return { text, body: ComplianceService.addSmsOptOutSuffix(brandSmsBody(text, SENDER)) };
   }
 
-  // Keep the CTA where the author placed it; the email template turns it into
-  // a button. Add a default button only when the content omits the link.
   const text = renderMergeFields(step.body, vars).trim();
   return {
     text,
@@ -84,7 +80,6 @@ export async function blockReason(lead, channel) {
 }
 
 export async function sendStep(step, lead, campaignId, stepId) {
-  // A text is billed per 160 characters, so it carries the short link; the redirect keeps the tracking.
   const link = step.channel === "SMS" && !step.noBookingLink ? await shortBookingLinkFor(lead, campaignId, stepId) : null;
   const msg = renderB2BStep(step, lead, campaignId, stepId, link);
   const track = { leadId: lead.id, campaignId, stepId };
@@ -131,8 +126,6 @@ export const runB2BCampaign = inngest.createFunction(
     id: "run-b2b-campaign",
     concurrency: [{ limit: 5 }, { key: "event.data.enrollmentId", limit: 1 }],
     triggers: [{ event: "b2b.enrollment.started" }],
-    // Platform jobs have no tenant dead-letter queue: surface the failure on the enrollment
-    // (shown in the campaign's progress view); the stalled-run sweep retries it.
     onFailure: async ({ event, error }) => {
       const id = event?.data?.event?.data?.enrollmentId;
       if (!id) return;
@@ -145,8 +138,6 @@ export const runB2BCampaign = inngest.createFunction(
     const { enrollmentId } = event.data;
 
     for (let i = 0; i < MAX_ITERATIONS; i++) {
-      // Re-read every pass: the run sleeps for days, and a booking, reply, opt-out,
-      // pause or edit in the meantime must be seen before anything goes out.
       const state = await step.run(`check-${i}`, async () => {
         const e = await load(enrollmentId);
         if (!e || e.status !== "ACTIVE") return { stop: "enrollment not active" };
@@ -164,8 +155,6 @@ export const runB2BCampaign = inngest.createFunction(
           // Picked in the campaign (always 8am–9pm), on the lead's own clock, for email and SMS.
           due = nextLocalSendTime(due, tz, safeSendTime(current.sendTime, known));
         } else if (current.channel === "SMS" || current.sendTime) {
-          // Same 8am–9pm local-time rule the Sales workspace uses for texts. A retry of a
-          // timed step goes out soon after its slot, but still inside these hours.
           const hours = sendHoursFor(known);
           due = new Date(getNextValidSendWindow(due, tz, "Mon,Tue,Wed,Thu,Fri,Sat,Sun", hours.start, hours.end));
         }
@@ -198,8 +187,6 @@ export const runB2BCampaign = inngest.createFunction(
         // A step switched off in the 180-day nurture passes without sending, like the Sales one.
         const off = current.enabled === false;
 
-        // Over the weekly limit: try again tomorrow. The step isn't lost. The 180-day nurture
-        // sets its own pace (several touches in week one), as the Sales version does.
         if (!blocked && !off && e.campaignId !== B2B_AUTO_ID && (await weeklyLimitReached(e.leadId, current.channel, await getB2BJourneySettings()))) {
           await prisma.b2BEnrollment.update({
             where: { id: e.id },
@@ -218,7 +205,6 @@ export const runB2BCampaign = inngest.createFunction(
           return { next: true };
         }
 
-        // A builder is mid-conversation with this phone on the shared number: wait, so their reply isn't ours.
         const heldUntil = !blocked && !off && current.channel === "SMS" ? await smsConversationHold(e.lead.phone, null) : null;
         if (heldUntil) {
           await prisma.b2BEnrollment.update({
@@ -228,8 +214,6 @@ export const runB2BCampaign = inngest.createFunction(
           return { next: true };
         }
 
-        // Claim the step before sending: if a second run (resume, stalled-run sweep) got
-        // here first the update matches nothing, and this run stops without a duplicate send.
         const nextStep = (Array.isArray(e.campaign.steps) ? e.campaign.steps : [])[state.stepIndex + 1];
         const nextRunAt = nextStep ? new Date(Date.now() + (nextStep.delayDays || 0) * DAY_MS) : null;
         const claim = await prisma.b2BEnrollment.updateMany({
@@ -244,8 +228,6 @@ export const runB2BCampaign = inngest.createFunction(
           return { next: true };
         }
 
-        // The step is already claimed, so an Inngest retry would stop here and the message would
-        // vanish. An unexpected error has to take the same retry path as a failed send.
         let sent;
         try {
           sent = await sendStep(current, e.lead, e.campaignId, `b2b:${state.stepIndex + 1}`);

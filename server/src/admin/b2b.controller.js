@@ -136,7 +136,6 @@ export const listLeads = wrap("Leads", async (req, res) => {
   const leads = await prisma.b2BLead.findMany({
     orderBy: { createdAt: "desc" },
     include: {
-      // ponytail: every lead loads at once with light inquiries; move to server paging past a few thousand leads.
       inquiries: req.query.lite ? false : { orderBy: { createdAt: "desc" }, take: 5 },
       enrollments: {
         where: { status: "ACTIVE" },
@@ -196,8 +195,6 @@ export const importLeads = wrap("Lead import", async (req, res) => {
       count += result.count;
     } catch (error) {
       if (!isLeadPhoneError(error)) throw error;
-      // The failed batch was rolled back. Isolate its conflicting rows while
-      // keeping the normal path efficient for large files.
       for (const data of batch) {
         try {
           const result = await prisma.b2BLead.createMany({ data: [data], skipDuplicates: true });
@@ -583,8 +580,6 @@ export const updateCampaign = wrap("Campaign update", async (req, res) => {
   const steps = Array.isArray(req.body?.steps) ? req.body.steps : [];
   const blocker = campaign.status === "ACTIVE" ? await launchBlocker(steps) : validateSteps(steps);
   if (blocker) return res.status(400).json({ message: blocker });
-  // Edits apply to leads already in the sequence from their next step on, and each lead
-  // stays on the same message even when steps are added or removed before it.
   const cleaned = cleanSteps(steps);
   const oldSteps = Array.isArray(campaign.steps) ? campaign.steps : [];
   const active = await prisma.b2BEnrollment.findMany({ where: { campaignId: campaign.id, status: "ACTIVE" }, select: { id: true, currentStep: true } });
@@ -690,8 +685,6 @@ export const enrollLeads = wrap("Enroll", async (req, res) => {
     if (!reachable) { skipped.optedOut++; continue; }
     eligible.push(lead.id);
   }
-  // Large segments must not require thousands of individual database writes.
-  // Keep completed/exit history counters, just as individual re-enrollment did.
   const reset = { status: "ACTIVE", exitedReason: null, currentStep: 0, stepAttempts: 0, nextRunAt: firstRunAt, lastError: null };
   for (let offset = 0; offset < eligible.length; offset += 500) {
     const batch = eligible.slice(offset, offset + 500);
@@ -829,10 +822,6 @@ export const publicBook = wrap("Public book", async (req, res) => {
   res.status(201).json({ label, confirmationEmailSent: !!confirmationEmail?.success });
 }, { admin: false });
 
-/**
- * The lead's confirmation email (with a calendar invite) and the team's "new meeting" alert.
- * `bookedVia` is trusted HTML appended to the alert ("" or ` from the campaign "…"`).
- */
 export async function sendMeetingConfirmation({ lead, start, label, setting, bookedVia = "" }) {
   const who = escapeHtml(lead.contactName || lead.companyName);
   const confirmationEmail = await MailService.sendEmail({

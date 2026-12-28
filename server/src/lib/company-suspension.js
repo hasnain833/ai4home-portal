@@ -1,7 +1,5 @@
 import prisma from "./prisma.js";
 
-// Suspension is checked on every outbound message, so the lookup is cached.
-// ponytail: per-instance 60s cache; a suspend takes up to a minute to stop sends everywhere.
 const TTL_MS = 60_000;
 const cache = new Map();
 

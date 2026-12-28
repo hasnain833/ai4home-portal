@@ -1,6 +1,3 @@
-// Super Admin / Super Staff personal calendars (Google or Outlook), over plain REST.
-// Two-way: each person's busy times block open slots, and the meetings assigned to them
-// are written into their calendar (no attendees, so the calendar sends no invites of its own).
 import crypto from "node:crypto";
 import prisma from "../lib/prisma.js";
 import { encrypt, decrypt } from "../lib/crypto.js";
@@ -57,7 +54,6 @@ export function authorizeUrl(provider, userId) {
   return `${url(p.authorize)}?${params}`;
 }
 
-/** { provider, userId } the state was issued for, or null if tampered with or over 15 minutes old. */
 export function verifyState(state) {
   const [provider, user, issuedAt, mac] = String(state || "").split(".");
   if (!PROVIDERS[provider] || !user || !issuedAt || !mac) return null;
@@ -81,7 +77,6 @@ async function tokenRequest(provider, body) {
   return data;
 }
 
-// The id_token comes straight from the provider's token endpoint over TLS, so its claims are read, not verified.
 const idTokenEmail = (idToken) => {
   try { return JSON.parse(Buffer.from(String(idToken).split(".")[1], "base64url").toString()).email || null; } catch { return null; }
 };
@@ -147,8 +142,6 @@ async function api(conn, method, path, body) {
 
 // ---------- Busy times ----------
 
-// ponytail: per-instance cache; a cold serverless instance refetches. Bookings are still
-// checked against our own meetings in a serializable transaction, so a stale read can't double-book.
 const busyCache = new Map();
 
 /** Busy intervals, or null when the calendar can't be read (that person is then not offered). */
@@ -229,7 +222,6 @@ async function removeEventsOf(conn) {
   }
 }
 
-/** Removes this person's events from their calendar, then the connection. Their meetings stay assigned to them. */
 export async function disconnectCalendar(userId) {
   const conn = await prisma.adminCalendarConnection.findUnique({ where: { userId } });
   if (!conn) return;

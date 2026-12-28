@@ -1,7 +1,5 @@
 import prisma from "./prisma.js";
 
-// Platform OAuth belongs to the platform, including when the admin is an
-// environment login with no User row. Tokens are encrypted by the service.
 export const PLATFORM_CALENDLY_OWNER = "platform-calendly";
 const PLATFORM_CONNECTION_KEY = "platform.calendly.connection";
 

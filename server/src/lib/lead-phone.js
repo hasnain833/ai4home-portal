@@ -1,5 +1,3 @@
-// Shared by lead persistence and SMS delivery. Keep the SQL normalizer in
-// prisma/sql/lead-phone-uniqueness.sql consistent with this function.
 export const PHONE_ERROR = "Only +1 phone numbers are supported, e.g. +1 (555) 123-4567.";
 export const PHONE_CONFLICT = "This phone number is already assigned to another lead. Use a different number or contact an administrator.";
 
@@ -29,9 +27,6 @@ function normalizeData(data) {
   return { ...data, phone };
 }
 
-// Every lead write uses the same normalizer, including interactive transactions,
-// imports and CRM sync. The database registry is the shared, atomic duplicate
-// check; no read-before-write race or query outside the caller's transaction.
 export const leadPhoneExtension = {
   name: "lead-phone-uniqueness",
   query: {

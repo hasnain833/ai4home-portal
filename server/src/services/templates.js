@@ -56,11 +56,9 @@ export function bookingButtonsInEmail(html) {
   });
 }
 
-/** Builder emails carry the builder's logo; platform emails, and builders with no logo, carry ours. */
 export const isPlatformEmail = ({ companyId = null, source = null, branding } = {}) =>
   branding ? branding === "platform" : !companyId || PLATFORM_EMAIL_SOURCES.has(source);
 
-/** `builder` is the sending company's { name, logo }, looked up by the caller for builder emails. */
 export function prepareOutgoingEmail(html, { companyId = null, source = null, branding, builder = null } = {}) {
   const content = bookingButtonsInEmail(html);
   const strip = () => content.replaceAll("<!--ai4hb-logo-->", "");
@@ -123,9 +121,6 @@ function emailHighlightBox(content) {
   `;
 }
 
-// ---------- Letter design (portal palette: navy, gold, cream) ----------
-// Super Admin campaign emails and builder marketing emails share it. Tables and inline styles
-// keep it intact in Gmail, Outlook and on phones.
 const LETTER = {
   page: "#f2ede4", paper: "#faf8f4", hair: "#e7e1d6", navy: "#0e1623", gold: "#b48c3c",
   ink: "#1f2733", body: "#3f4856", mute: "#6b7280", quiet: "#8a8f98",
@@ -172,7 +167,6 @@ function letterEmail({ logoHtml = "<!--ai4hb-logo-->", bodyHtml, signatureHtml =
 </table></td></tr></table></body></html>`;
 }
 
-/** Builder nurture and announcement emails: the builder's logo, no CEO, their contact details and unsubscribe. */
 function builderLetter(bodyHtml, { companyName, phone, email, address, unsubscribeUrl }) {
   const name = escapeHtml(companyName || "");
   const contact = [phone && escapeHtml(phone), email && letterLink(`mailto:${email}`, email, 11)].filter(Boolean).join(dot);
@@ -692,6 +686,15 @@ export const Templates = {
     return wrapEmail(content, "Super Admin Sign-in Code");
   },
 
+  getWarrantyCodeEmail: (code, companyName) => {
+    const content = `
+      <p style="margin-top: 0;">Your code for the ${companyName} warranty chat is:</p>
+      <p style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: ${COLORS.primary};">${code}</p>
+      <p style="font-size: 14px; color: ${COLORS.textMuted};">It works once, for 10 minutes. If you did not just ask for it, ignore this email and share the code with nobody.</p>
+    `;
+    return wrapEmail(content, "Your Warranty Chat Code");
+  },
+
 
   getWorkspaceActiveEmail: (companyName, portalUrl) => {
     const content = `
@@ -727,7 +730,6 @@ export const Templates = {
     return wrapEmail(content, "Verification Document Submitted");
   },
 
-  /** Builder emails. `footer` = { companyName (raw; escaped here), phone, email, address, unsubscribeUrl }. */
   getNurtureEmail: (userHtml, footer = {}) =>
     builderLetter(
       `${bookingButtonsInEmail(userHtml)}<p style="margin:24px 0 0;color:${LETTER.mute};font-size:12px">You're messaging an automated assistant. Reply to this email and it will pick up the conversation.</p>`,
@@ -875,8 +877,6 @@ export const SmsTemplates = {
   getNurtureSms: (userText, companyName) =>
     `${companyName}: ${userText}`,
 
-  // Warranty texts mirror the emails one-for-one. sendSms prefixes the company
-  // name, so it is not repeated here.
   getTicketCreatedSms: (ref, issueType, url) =>
     `We received your warranty request ${ref} (${issueType}). Track it here: ${url}`,
 

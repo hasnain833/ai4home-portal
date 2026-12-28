@@ -77,16 +77,12 @@ export const updateCompany = async (req, res) => {
     const isAdmin = String(session.role).toUpperCase() === "ADMIN" || session.isSuperAdmin === true;
     const canManageSettings = hasSalesPermission(session, "settings.manage");
 
-    // The company profile and warranty policy are the admin's: staff can view them, not change them.
-    // botColor stays open: staff set the chat widget color from the AI Assistant page.
     const PROFILE_FIELDS = ["name", "logo", "email", "phone", "address", "warrantyPolicy"];
 
     const sent = (fields) => fields.filter((f) => req.body[f] !== undefined);
     const refusedSettings = canManageSettings ? [] : sent(SETTINGS_FIELDS);
     const refusedCompliance = isAdmin ? [] : sent(COMPLIANCE_FIELDS);
     const refusedProfile = isAdmin ? [] : sent(PROFILE_FIELDS);
-    // Named explicitly so a caller can tell which field was refused rather than
-    // guessing why the whole request failed.
     const refused = [...refusedSettings, ...refusedCompliance, ...refusedProfile];
     if (refused.length) {
       return res.status(403).json({
@@ -127,7 +123,6 @@ export const updateCompany = async (req, res) => {
       }
       data.bookingNotificationEmail = email.trim().toLowerCase();
     }
-    // Onboarding tour progress: 1..n = step to resume, 99 = finished or skipped (src/lib/onboarding.ts).
     if (data.setupStep !== undefined && (!Number.isInteger(data.setupStep) || data.setupStep < 1 || data.setupStep > 99)) {
       return res.status(400).json({ message: "Unknown setup step." });
     }

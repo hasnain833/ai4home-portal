@@ -1,7 +1,5 @@
 "use client";
 
-// The Coach tab: help with the salesperson's real appointments (prep before, debrief after),
-// their skills from practice, and what to practise next.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {

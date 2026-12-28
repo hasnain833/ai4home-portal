@@ -214,7 +214,6 @@ export const updateProfile = async (req, res) => {
   });
 };
 
-// Homeowner alert settings (Profile page): defaults and the senders' check live in lib/alert-prefs.js.
 export const getAlertPrefs = async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { alertPrefs: true } });
   return res.json(withAlertDefaults(user?.alertPrefs));
@@ -543,14 +542,6 @@ export const logout = async (req, res) => {
   return res.json({ message: "Logged out" });
 };
 
-/**
- * A signup whose email was never confirmed holds its email: signing up again said "User
- * already exists" and signing in said "Email not confirmed", so a lost verification email (or
- * someone signing up with another builder's address first) locked the email out for good.
- * Such a pending signup (an admin, alone in a company, whose Supabase login was never
- * confirmed) is deleted so the new signup can go ahead. Returns false, leaving everything as
- * it is, for any confirmed or otherwise real account.
- */
 async function discardUnconfirmedSignup(user) {
   if (user.role !== "ADMIN" || !user.companyId) return false;
   try {
@@ -588,8 +579,6 @@ export async function hadTrial(email, phone) {
 export const signup = async (req, res) => {
   try {
     const { companyName, password, companyPhone, companyAddress } = req.body || {};
-    // Supabase stores emails lowercased and requireAuth looks users up by that exact
-    // value, so a mixed-case email here would create an account that can never sign in.
     const companyEmail = String(req.body?.companyEmail || "").trim().toLowerCase();
 
     if (!companyName || !companyEmail || !password || typeof password !== "string") {
@@ -674,8 +663,6 @@ export const signup = async (req, res) => {
       return res.status(400).json({ message: error.message });
     }
 
-    // The login page trades this one-time token for a session (verifyOtp), so the
-    // verification click signs the builder in and opens their dashboard.
     const tokenHash = data.properties?.hashed_token;
     const actionLink = tokenHash && `${process.env.NEXT_PUBLIC_URL}/login?token_hash=${encodeURIComponent(tokenHash)}&type=signup`;
     if (!actionLink) {
@@ -704,8 +691,6 @@ export const signup = async (req, res) => {
       await prisma.user.delete({ where: { email: companyEmail } });
       await prisma.company.delete({ where: { id: newCompany.id } });
 
-      // Pages through every auth user; the first page alone missed anyone past user 50,
-      // leaving an orphan that blocked signing up again with the same email.
       const supabaseUser = await findSupabaseUserByEmail(supabaseAdmin, companyEmail).catch(() => null);
       if (supabaseUser) {
         await supabaseAdmin.auth.admin.deleteUser(supabaseUser.id);
@@ -802,8 +787,6 @@ export const forgotPassword = async (req, res) => {
     return res.status(400).json({ message: "Email is required" });
   }
 
-  // Answers before the lookup, so neither the reply nor its timing says whether
-  // the account exists. Delivery failures therefore show only in the logs.
   waitUntil(sendPasswordReset(email.trim().toLowerCase()));
   return res.json({ message: "If that email has an account, a reset link is on its way." });
 };

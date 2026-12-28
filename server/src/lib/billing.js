@@ -1,6 +1,3 @@
-// Stripe subscriptions for the company plans (ported from warranty-care-mini).
-// Stripe is the source of truth: each webhook re-reads the subscription and
-// stores its state, so out-of-order events settle on the latest state.
 import Stripe from "stripe";
 import prisma from "./prisma.js";
 import { planFromLookupKey, priceLookupKey } from "./plans.js";
@@ -23,14 +20,8 @@ export function accessState(company, now = new Date()) {
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const READ_ONLY_EXEMPT = ["/api/billing/", "/api/auth/", "/api/credits/checkout", "/api/credits/auto-recharge"];
-// Homeowners and trades are the builder's customers: the builder's unpaid trial must not stop
-// them filing or updating warranty work.
 const READ_ONLY_EXEMPT_ROLES = new Set(["HOMEOWNER", "TRADE"]);
 
-/**
- * Does the read-only lock refuse this request? Only writes by the builder's own staff are refused,
- * and never on Billing, sign-in/out or the credit top-up, so a locked builder can still pay.
- */
 export function trialLockBlocks({ isSuperAdmin, role, method, url, company }, now = new Date()) {
   if (isSuperAdmin || READ_ONLY_EXEMPT_ROLES.has(role) || READ_METHODS.has(method)) return false;
   if (READ_ONLY_EXEMPT.some((p) => String(url || "").startsWith(p))) return false;
@@ -40,7 +31,6 @@ export function trialLockBlocks({ isSuperAdmin, role, method, url, company }, no
 /** Email, SMS and AI may spend: credits left and the account isn't read-only. */
 export const canSpend = (company) => Number(company?.creditBalanceMicros) > 0 && !accessState(company).locked;
 
-/** canSpend as a Prisma filter on Company, for jobs that pick work in bulk. Keep the two in step. */
 export const canSpendWhere = (now = new Date()) => ({
   creditBalanceMicros: { gt: 0 },
   OR: [
@@ -74,7 +64,6 @@ export async function ensureCustomer(company) {
   return customer.id;
 }
 
-/** Company fields for a Stripe subscription. The plan changes only while the subscription is live. */
 export function subscriptionFields(subscription) {
   const item = subscription.items?.data?.[0];
   // Newer Stripe API versions keep current_period_end on the item.
@@ -85,20 +74,15 @@ export function subscriptionFields(subscription) {
     currentPeriodEnd: end ? new Date(end * 1000) : null,
     cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end),
   };
-  // A price that was replaced has lost its lookup key to the new one; its metadata still names the plan.
   const { plan, interval } = item?.price?.metadata || {};
   const paid = planFromLookupKey(item?.price?.lookup_key) || planFromLookupKey(priceLookupKey(plan, interval));
   if (paid) fields.billingInterval = paid.interval;
-  // A mid-cycle plan switch changes features now; the new plan's monthly credits arrive with the
-  // next paid invoice (the renewal grant), not at the moment of the switch.
   if (paid && LIVE_STATUSES.has(subscription.status)) fields.plan = paid.plan;
   else if (!paid) console.warn(`[Billing] Subscription ${subscription.id} has no known plan price (${item?.price?.lookup_key}).`);
-  // An ended subscription returns the company to an expired trial: read-only until a new plan is paid.
   if (ENDED_STATUSES.has(subscription.status)) Object.assign(fields, { plan: "trial", trialEndsAt: new Date() });
   return fields;
 }
 
-/** Re-reads a subscription from Stripe and stores it on its company. Returns the company id or null. */
 export async function syncSubscription(subscriptionId) {
   const subscription = await stripe().subscriptions.retrieve(subscriptionId);
   const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
@@ -111,9 +95,6 @@ export async function syncSubscription(subscriptionId) {
     console.warn(`[Billing] No company for Stripe customer ${customerId}; subscription ${subscription.id} ignored.`);
     return null;
   }
-  // Only the company's own subscription, or a new live one, may change it. A late event for an
-  // older subscription must not replace a live one or a plan the Super Admin set since.
-  // An Enterprise deal's subscription counts only after its first invoice is paid (enterpriseFirstPaid).
   if (subscription.metadata?.dealId) {
     const saved = (await prisma.platformSetting.findUnique({ where: { key: `enterprise:${company.id}` } }))?.value;
     if (saved?.invoiceSubscriptionId !== subscription.id) return null;
@@ -123,8 +104,6 @@ export async function syncSubscription(subscriptionId) {
     console.warn(`[Billing] Ignored ${subscription.status} subscription ${subscription.id}; the company's subscription is ${company.stripeSubscriptionId}.`);
     return company.id;
   }
-  // A second live subscription (two Checkout tabs both paid) is cancelled, not adopted: the
-  // company keeps the one it has, and the duplicate grants no credits (null = not this company's).
   if (!own && company.stripeSubscriptionId && LIVE_STATUSES.has(company.subscriptionStatus)) {
     console.error(
       `[Billing] Duplicate subscription ${subscription.id} for company ${company.id} (keeps ${company.stripeSubscriptionId}); cancelling it. Refund its first invoice in Stripe.`,
@@ -135,8 +114,6 @@ export async function syncSubscription(subscriptionId) {
     return null;
   }
   const fields = subscriptionFields(subscription);
-  // The end of a subscription returns the company to an ended trial once; a retried event must not
-  // undo a plan set after that.
   if (own && ENDED_STATUSES.has(company.subscriptionStatus) && ENDED_STATUSES.has(subscription.status)) {
     delete fields.plan;
     delete fields.trialEndsAt;

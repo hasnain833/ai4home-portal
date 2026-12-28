@@ -527,8 +527,6 @@ export const dispatchTicket = async (req, res) => {
       });
     }
 
-    // The trade is optional: with none, the homeowner books from company hours.
-    // Tickets go out to trades only, never to staff.
     let staff = null;
     if (staffId) {
       staff = await prisma.user.findFirst({
@@ -571,8 +569,6 @@ export const dispatchTicket = async (req, res) => {
 
     const result = await notifyTicketDispatched(id);
 
-    // Email is the only way the homeowner gets their booking link, so a blocked
-    // or unconfigured send is not a footnote — without it nothing can be booked.
     let notice = null;
     if (result.emailConfigured === false) {
       notice =

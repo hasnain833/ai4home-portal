@@ -7,8 +7,6 @@ import {
   publicCancel,
 } from "../controllers/ticket-scheduling.controller.js";
 
-// Every route here is reached from an email link with no session — the token in
-// the URL is the authorisation. Nothing in this file may take requireAuth.
 const router = express.Router();
 
 router.get("/public/:token", publicGetBooking);

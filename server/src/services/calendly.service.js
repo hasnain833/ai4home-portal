@@ -14,8 +14,6 @@ export const calendlyConfigured = () =>
 
 const redirectUri = () => process.env.CALENDLY_REDIRECT_URI || `${(process.env.NEXT_PUBLIC_URL || "").replace(/\/$/, "")}/api/integrations/calendly/callback`;
 
-// OAuth `state`: the user id, signed so a callback can't be replayed onto
-// someone else's account.
 const sign = (value) =>
   crypto.createHmac("sha256", process.env.CALENDLY_CLIENT_SECRET || "").update(value).digest("base64url");
 
@@ -81,8 +79,6 @@ export async function connectCalendly(userId, code, callbackUri = redirectUri())
   const conn = await saveCalendlyConnection(userId, data, { create: true });
   busyCache.delete(userId);
 
-  // Booking still works without automatic updates. Missing permissions require
-  // reauthorization; a webhook failure is not necessarily a subscription issue.
   try {
     const webhookUri = await ensureWebhook(conn, me.resource.current_organization);
     await saveCalendlyConnection(userId, { webhookUri });
@@ -91,8 +87,6 @@ export async function connectCalendly(userId, code, callbackUri = redirectUri())
       err.requiredScopes?.length ? { requiredScopes: err.requiredScopes } : "");
   }
 
-  // Without an event type, homeowners book from the builder's hours. With only
-  // one to choose from, choose it; otherwise the trade picks in Settings.
   if (!conn.eventTypeUri) {
     try {
       const types = await listEventTypes(userId);
@@ -169,8 +163,6 @@ async function accessTokenFor(conn) {
   return tokens.access_token;
 }
 
-// ponytail: per-instance cache; on serverless a cold instance refetches, which
-// only costs a few Calendly calls. Move to a shared store if rate limits bite.
 const busyCache = new Map();
 
 export async function calendlyBusyFor(userId, from, to) {
@@ -313,7 +305,6 @@ export async function calendlyAvailableTimes(conn, from, to) {
     .map((t) => new Date(t.start_time));
 }
 
-/** The account's default Calendly schedule: its timezone and weekly hours (the API can read these, not change them). */
 export async function defaultSchedule(conn) {
   const params = new URLSearchParams({ user: conn.calendlyUser });
   const data = await calendlyApi(conn, `/user_availability_schedules?${params}`);
@@ -370,7 +361,6 @@ export async function createCalendlyVisit(conn, { startTime, name, email, timezo
   }
 }
 
-/** Where to meet: the video link Calendly made, or the address or phone. `processing` while Calendly is still making the link. */
 export async function calendlyEventLocation(conn, eventUri) {
   const data = await calendlyApi(conn, `/scheduled_events/${uuidOf(eventUri)}`);
   const loc = data.resource?.location || {};

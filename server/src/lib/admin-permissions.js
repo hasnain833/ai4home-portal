@@ -1,5 +1,3 @@
-// Areas of the Super Admin portal a Super Staff member can be given. The
-// Super Admin always has all of them; managing staff is never one of them.
 export const ADMIN_PERMISSIONS = {
   "companies.view": {
     label: "View companies",

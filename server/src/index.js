@@ -189,7 +189,6 @@ const warrantyChatLimiter = createRateLimiter({
 app.use(
   "/api/public/warranty/chat",
   warrantyChatLimiter,
-  // The website widget names its company; a builder without the widget or the AI agent gets "not available".
   requireCompanyFeature("warranty.widget", (req) => req.body?.companyId),
   requireCompanyFeature("warranty.aiAgent", (req) => req.body?.companyId),
   publicWarrantyChatRouter,
@@ -210,8 +209,6 @@ app.use("/api/credits", creditsRouter);
 app.use("/api/billing", billingRouter);
 app.use("/api/company", companyRouter);
 app.use("/api/knowledge-base", ...warrantyGuard, requireFeature("warranty.knowledgeBase"), knowledgeBaseRouter);
-// OAuth returns without a tenant session; signed state identifies the owner.
-// Register this exact path before the company-only integrations router.
 app.get("/api/integrations/calendly/callback", calendlyCallback);
 app.get("/api/integrations/admin-calendar/callback/:provider", adminCalendarCallback);
 app.use("/api/integrations", requireAuth, requireWorkspace("warranty"), requireCompany, requireVerifiedCompany, integrationsRouter);
@@ -280,8 +277,6 @@ app.get("/api/health", (req, res) => {
   res.json({ status: "healthy", timestamp: new Date() });
 });
 
-// Express 5 sends anything a route throws (async included) here, so routes need no try/catch
-// just to answer 500. Only errors marked safe to show (bad JSON, body too large) keep their 4xx.
 app.use((err, req, res, _next) => {
   const status = err.expose && err.status >= 400 && err.status < 500 ? err.status : 500;
   if (status === 500) console.error(`[API] ${req.method} ${req.originalUrl} failed:`, err);

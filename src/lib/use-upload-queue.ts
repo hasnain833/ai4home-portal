@@ -16,10 +16,6 @@ export type UploadItem = {
 
 type Send<R> = (file: File, opts: { signal: AbortSignal; onProgress: (loaded: number, total: number) => void }) => Promise<R>;
 
-/**
- * Uploads files one after another, tracking progress per file, with a cancel for each.
- * `validate` returns a reason to skip a file (wrong type, too big) before it is sent.
- */
 export function useUploadQueue() {
   const [items, setItems] = useState<UploadItem[]>([]);
   const controllers = useRef(new Map<string, AbortController>());

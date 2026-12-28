@@ -8,14 +8,6 @@ import { LIVE_STATUSES, appUrl } from "../../lib/billing.js";
 
 const MONTHLY_PLANS = Object.keys(PLANS).filter((id) => PLANS[id].limits.monthlyCreditsMicros > 0);
 
-/**
- * Monthly credits that no Stripe invoice grants:
- * - Yearly subscribers are invoiced once a year; the invoice grants month 1 (billing webhook), this grants
- *   months 2-12. Each date is counted back from the period end, so month ends never drift
- *   (period end Jan 31 gives Feb 28, Mar 31, Apr 30 ...).
- * - Plans the Super Admin set without a Stripe subscription renew one month after the last grant.
- * Each run grants at most one month per company, so a missed day catches up the next day.
- */
 export const yearlyMonthlyCredits = inngest.createFunction(
   { id: "billing-yearly-monthly-credits", triggers: [{ cron: "0 6 * * *" }] },
   async ({ step }) =>

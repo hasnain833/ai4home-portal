@@ -9,8 +9,6 @@ const MAX_CHUNK_CHARS = 8000;
 const EMBEDDING_TABLES = new Set(["SalesKBChunk", "WarrantyKBChunk"]);
 const EMBEDDING_WRITE_BATCH = 200;
 
-// One UPDATE per 200 chunks instead of one round trip per chunk.
-// rows: [{ id, embedding: number[] | null }]; null embeddings are skipped.
 export async function saveEmbeddings(table, rows, db = prisma) {
   if (!EMBEDDING_TABLES.has(table)) throw new Error(`saveEmbeddings: unknown table ${table}`);
   const ready = rows.filter((r) => r.embedding);
@@ -64,7 +62,6 @@ export async function searchWithFallback(text, k, semantic, fts) {
   return { method, results: await fts(q, limit) };
 }
 
-/** How much of a company's (plus platform) knowledge base has embeddings. `table` is SalesKBChunk or WarrantyKBChunk. */
 export async function retrievalStatus(table, companyId) {
   if (!EMBEDDING_TABLES.has(table)) throw new Error(`retrievalStatus: unknown table ${table}`);
   let pgvectorReady = false;
@@ -270,7 +267,6 @@ export async function backfillEmbeddings(companyId, batchSize = 50) {
   return { processed: updated, remaining: remaining[0]?.count || 0 };
 }
 
-// Help Agent, B2B and Sales Coach docs live in their own scopes, so no other agent's query can reach them.
 async function queryOwnScope(scope, text, limit) {
   const q = (text || "").trim();
   if (!q) return { method: "empty", results: [] };

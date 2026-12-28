@@ -1,8 +1,6 @@
 import prisma from "./prisma.js";
 import { notifySuperAdmin } from "./b2b.js";
 
-// Platform-wide limit on B2B campaign emails (manual campaigns and the 180-day nurture), so a
-// burst from our domain doesn't land us in spam. Must-arrive mail and agent replies are not counted.
 const KEY = "b2b.emailWarmup";
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -24,7 +22,6 @@ export function warmupLimit(startedAt, now = Date.now()) {
 const save = (value) =>
   prisma.platformSetting.upsert({ where: { key: KEY }, create: { key: KEY, value }, update: { value } });
 
-/** The warm-up starts the first time it is checked. Set `startedAt` in this setting to restart it. */
 async function getState(now) {
   const row = await prisma.platformSetting.findUnique({ where: { key: KEY } });
   if (row?.value?.startedAt) return row.value;
@@ -35,10 +32,6 @@ async function getState(now) {
 
 const jitter = (maxMs) => Math.floor(Math.random() * maxMs);
 
-/**
- * Null when a B2B campaign email may go now. Otherwise `{ until, reason }`: wait, the step isn't lost.
- * ponytail: check-then-send, so up to 4 extra emails (the run's concurrency) can slip past a full window.
- */
 export async function b2bEmailCapWait(now = Date.now()) {
   let state = await getState(now);
   const weekAgo = new Date(now - 7 * DAY_MS);
@@ -79,7 +72,6 @@ export async function b2bEmailCapWait(now = Date.now()) {
       orderBy: { createdAt: "asc" },
       select: { createdAt: true },
     });
-    // A slot frees when the oldest send leaves the window; the jitter keeps waiting leads from all waking at once.
     const free = (oldest ? new Date(oldest.createdAt).getTime() : now) + w.span;
     return { until: new Date(Math.max(free, now + 60_000) + jitter(w.spread)), reason: `the ${w.label} was reached` };
   }

@@ -37,8 +37,6 @@ const formatWhen = (iso: string) =>
     minute: "2-digit",
   });
 
-// `datetime-local` works in local time, so both the field's value and its
-// minimum have to be shifted out of UTC first.
 const toLocalInput = (iso: string) => {
   const d = new Date(iso);
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
@@ -130,8 +128,6 @@ export function TicketAppointments({
         }),
       });
 
-      // The move succeeded either way — the notice only says whether the
-      // homeowner and staff member were emailed as well as notified in the portal.
       if (updated.notice) toast.warning(updated.notice);
       else toast.success("Visit moved. Both sides have been emailed the new time.");
 

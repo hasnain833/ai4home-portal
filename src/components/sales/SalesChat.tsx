@@ -295,7 +295,6 @@ function HomeDetails({
   );
 }
 
-/** "Pick a time" button and the pop-up calendar of open slots. Picking one opens the booking form. */
 function SlotDialog({
   slots,
   themeColor,
@@ -435,8 +434,6 @@ export default function SalesChat({
   const [prefill, setPrefill] = useState<{ name: string; email: string; phone: string } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Openers are written from this builder's KB, homes and live prompt. An empty
-  // list hides the panel.
   useEffect(() => {
     let cancelled = false;
     api.get<{ suggestions?: string[] }>("/api/sales/chat/suggestions")

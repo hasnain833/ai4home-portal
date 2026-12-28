@@ -26,8 +26,6 @@ export async function websiteGuard(req, res) {
   if (typeof operation !== "string" || !Object.hasOwn(RULES, operation)) return res.status(400).json({ message: "Invalid operation." });
   const rule = RULES[operation];
   try {
-    // Only the authenticated website may request these fixed server-side rules.
-    // Never accept a visitor-specified key, window, or limit.
     for (const [key, max] of [["global", rule.global], [websiteVisitorKey(req), rule.limit]]) {
       const bucket = await hit(`website-guard:${operation}:${key}`, rule.seconds);
       if (bucket.count > max) {

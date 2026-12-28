@@ -126,8 +126,6 @@ const TOUCHES = [
     "Hi {{firstName}},\n\nWe've enjoyed staying in touch. Let us know what works best for you: reply with an updated area, budget, or timeline and we'll tailor what we send; book a visit if you're ready ({{bookingLink}}); or unsubscribe below if you're no longer looking.\n\nThank you for considering {{companyName}}."),
 ];
 
-// Campaign steps for the playbook: a DELAY before each touch that isn't due
-// straight away, then the touch itself.
 export function playbookSteps() {
   const steps = [];
   let prev = 0;

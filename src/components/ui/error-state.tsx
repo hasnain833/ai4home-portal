@@ -11,10 +11,6 @@ export function isConnectionError(error: unknown) {
   return error instanceof ApiError && error.status === 0
 }
 
-/**
- * Shown in place of a list or panel whose data failed to load, so a failed
- * request never looks like "you have nothing yet".
- */
 function ErrorState({
   error,
   title,

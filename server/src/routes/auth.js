@@ -19,8 +19,6 @@ import {
 const WINDOW_15_MIN = 15 * 60_000;
 const byEmail = (req) => `email:${String(req.body?.email || "").trim().toLowerCase()}`;
 
-// Every sign-in posts here first, and the login page carries on to Supabase on a
-// 429, so these limits slow password guessing without blocking ordinary users.
 const superadminLoginLimits = [
   createRateLimiter({ max: 30, windowMs: WINDOW_15_MIN, failClosed: true, label: "Super Admin login" }),
   createRateLimiter({ max: 10, windowMs: WINDOW_15_MIN, failClosed: true, label: "Super Admin login", keyFn: byEmail }),

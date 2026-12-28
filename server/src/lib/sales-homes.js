@@ -62,9 +62,6 @@ export async function loadOfferableHomes(companyId, { limit = MAX_HOMES_LOADED }
   });
 }
 
-// The model miscopies full 25-character ids, and a card with a wrong id is dropped,
-// so it gets a short code: the end of the id.
-// ponytail: 6 base-36 characters; lengthen if a builder ever lists enough homes to collide.
 export const homeRef = (id) => String(id).replace(/^home:/i, "").trim().slice(-6);
 
 function homeLine(h) {
@@ -96,7 +93,6 @@ function groupHomes(homes) {
   return [...groups.values()];
 }
 
-/** Up to `max` homes, taken in turn from each community/status/bedroom group so none is left out. */
 export function sampleHomes(homes, max = MAX_HOMES_IN_PROMPT) {
   if (homes.length <= max) return homes;
   const groups = groupHomes(homes);

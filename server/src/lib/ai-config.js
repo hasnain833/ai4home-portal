@@ -6,8 +6,6 @@ const DEFAULT_MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5";
 const FAST_MODEL = process.env.ANTHROPIC_FAST_MODEL || "claude-haiku-4-5";
 
 export const AI_MODELS_SETTING_KEY = "ai.models";
-// The models a Super Admin can choose. Add one only if usage.js has its price and it accepts a forced
-// tool call, which every agent here uses (Opus 5.5 and Sonnet 5.5 answer those with an error).
 export const AI_MODELS = [
   { id: "claude-sonnet-5", name: "Claude Sonnet 5" },
   { id: "claude-opus-5", name: "Claude Opus 5" },
@@ -45,7 +43,7 @@ export function supportsEffort(model) {
 const PHASE_EFFORT = {
   INTAKE: "low",
   IDENTIFY: "low",
-  DIAGNOSE: "medium",
+  DIAGNOSE: "low",
   RESOLVE: "medium",
 };
 

@@ -75,8 +75,6 @@ export default function UpdatePasswordPage() {
             errorMsg = queryError;
           }
 
-          // Invite and reset emails link here with a one-time token (see
-          // passwordSetupLink); trading it for a session happens on this page.
           const tokenHash = queryParams.get("token_hash");
           if (!errorMsg && tokenHash && queryParams.get("type") === "recovery") {
             const { error: verifyError } = await supabase.auth.verifyOtp({

@@ -183,8 +183,6 @@ const formatWhen = (iso: string) =>
     minute: "2-digit",
   });
 
-// Email replies carry the whole thread below "On <date>, <sender> wrote:".
-// Only the new text matters; the earlier turns are already in the transcript.
 const stripQuotedReply = (text: string) =>
   text
     .split(/\n\s*On [^\n]*(?:\n[^\n]*)?wrote:\s*(?:\n|$)/)[0]
@@ -404,8 +402,6 @@ export default function LeadDetailPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Main column */}
             <div className="lg:col-span-2 space-y-6">
-              {/* The most useful thing on the page, so it leads. Same layout as the
-                  ticket page: one compact line per turn, not a chat transcript. */}
               <Card className="border-amber-500/20 bg-linear-to-br from-slate-900 to-slate-950 text-slate-100 shadow-md overflow-hidden">
                 <div className="bg-linear-to-r from-amber-600/10 to-orange-600/10 px-6 py-4 flex items-center gap-3 border-b border-slate-800">
                   <div className="p-2 bg-amber-500/20 rounded-xl">

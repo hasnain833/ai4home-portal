@@ -2,7 +2,6 @@ import prisma from "../lib/prisma.js";
 
 const NEWS_MAX_AGE_DAYS = 30;
 
-/** Builders (and homeowners) see only what the Super Admin published; the same feed for everyone. */
 export const getNews = async (req, res) => {
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 200);

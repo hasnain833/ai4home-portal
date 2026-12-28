@@ -79,15 +79,12 @@ const sameDay = (a: Date, b: Date) =>
   a.getDate() === b.getDate();
 
 export default function ContentCalendarPage() {
-  // SRS 4.12: a homeowner views their own calendar items. AI suggestion
-  // generation and approval are builder actions.
   const { user } = useAuth();
   const isHomeowner = user?.role === "homeowner";
   const [suggestions, setSuggestions] = useState<CalendarEvent[]>([]);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  // Ideas published by the AI4Home team (Super Admin → Content) that this builder hasn't added or dismissed.
   const [libraryIdeas, setLibraryIdeas] = useState<CalendarEvent[]>([]);
   const [view, setView] = useState<ViewMode>("month");
   const [draggedId, setDraggedId] = useState<string | null>(null);

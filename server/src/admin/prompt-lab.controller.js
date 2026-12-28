@@ -486,7 +486,6 @@ export async function getWebsiteAgent(req, res) {
   }
 }
 
-// Saves one prompt: { prompt } is the website Sales agent, { warrantyPrompt } the website Warranty agent.
 export async function saveWebsiteAgent(req, res) {
   if (denyUnlessAdminAccess(req, res)) return;
   if (req.body?.warrantyPrompt !== undefined && req.body?.prompt !== undefined) {

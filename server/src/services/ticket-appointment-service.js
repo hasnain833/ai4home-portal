@@ -47,15 +47,11 @@ function detailsFor(appointment, whenLabel) {
     whenLabel,
     durationMinutes: appointment.durationMinutes || null,
     address: ticket.property?.address || appointment.location || null,
-    // The assignee is stored on the appointment as tradeName/tradeEmail — the
-    // columns predate staff assignment, so they carry the staff member now.
     tradeName: appointment.tradeName || null,
     staffName: appointment.tradeName || null,
     homeownerName: appointment.homeowner?.name || "Homeowner",
     homeownerEmail: appointment.homeowner?.email || null,
     notes: appointment.notes || null,
-    // Self-service: the homeowner can move or cancel from any mail they get,
-    // which is what "reminder gives ability to change appointment" means.
     manageUrl: appointment.rescheduleToken
       ? `${portalUrl()}/schedule/manage/${appointment.rescheduleToken}`
       : null,

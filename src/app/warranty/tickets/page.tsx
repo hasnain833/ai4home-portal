@@ -92,8 +92,6 @@ interface Ticket {
     name: string | null;
     email: string;
   } | null;
-  // Present only once the homeowner has picked a time. Its absence on a
-  // dispatched ticket is what "awaiting booking" means.
   nextVisitAt?: string | null;
   outOfCoverage?: boolean;
 }
@@ -236,8 +234,6 @@ const NO_PROPERTIES: PropertyOption[] = [];
 function TicketsPageInner() {
   const { user } = useAuth();
   const router = useRouter();
-  // Set when arriving from a Properties row: scopes the list to that one home.
-  // The filter lives in the URL so the view is linkable and survives a reload.
   const searchParams = useSearchParams();
   const propertyFilter = searchParams.get("propertyId") || "";
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -245,7 +241,6 @@ function TicketsPageInner() {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [search, setSearch] = useState("");
-  // "default" = homeowners see open tickets (ACTIVE), everyone else sees all; resolved stay one filter away.
   const [statusChoice, setStatus] = useState<string>("default");
   const [priority, setPriority] = useState<string>("all");
   const [dateRange, setDateRange] = useState<string>("all");
@@ -441,8 +436,6 @@ function TicketsPageInner() {
     }
 
     if (ticket.status === "DISPATCHED") {
-      // "Awaiting booking" is shown in the Status column — this cell stays a
-      // single control so every row's action lines up.
       return (
         <Button
           size="sm"
@@ -684,8 +677,6 @@ function TicketsPageInner() {
             </motion.div>
           )}
 
-          {/* Scoped to one home, arrived at from the Properties list. Clearing
-              it drops the query param, which re-fetches the full list. */}
           {propertyFilter && (
             <motion.div variants={fadeInUp} className="flex items-center gap-2">
               <span className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-muted/60 px-3 py-1.5 text-sm">
@@ -906,8 +897,6 @@ function TicketsPageInner() {
                                   {ticket.status.replace("_", " ")}
                                 </Badge>
                                 {ticket.status === "DISPATCHED" && !ticket.nextVisitAt && (
-                                  // A sub-state of dispatched, so it sits with the status
-                                  // rather than competing with the action button for width.
                                   <span
                                     className="mt-1 flex items-center gap-1 text-[10px] font-medium text-amber-600 dark:text-amber-500"
                                     title="The homeowner has been emailed a booking link but has not picked a time yet."
@@ -929,8 +918,6 @@ function TicketsPageInner() {
                               {canManage && (
                                 <TableCell
                                   className="py-3.5 pr-6 text-right"
-                                  // The row itself opens the ticket, so a click
-                                  // on a button must not navigate as well.
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   <div className="flex justify-end">{renderRowActions(ticket)}</div>
@@ -1023,8 +1010,6 @@ function TicketsPageInner() {
                       <Select
                         value={createForm.homeownerId}
                         onValueChange={(val) =>
-                          // The chosen property must belong to the homeowner,
-                          // so switching homeowner clears it.
                           setCreateForm((f) => ({ ...f, homeownerId: val, propertyId: "" }))
                         }
                       >
@@ -1218,8 +1203,6 @@ function TicketsPageInner() {
   );
 }
 
-// useSearchParams needs a Suspense boundary above it or the page cannot be
-// prerendered at build time — same wrapper the login and sales settings pages use.
 export default function TicketsPage() {
   return (
     <Suspense

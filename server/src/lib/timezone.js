@@ -173,7 +173,6 @@ export function b2bLeadTimezone(lead) {
   return resolveLeadTimezone(state, lead?.phone);
 }
 
-// With no known location, stay inside 8am–9pm across the mainland time zones, on the default zone's clock.
 export const SEND_HOURS = { start: "08:00", end: "21:00" };
 export const UNKNOWN_TZ_SEND_HOURS = { start: "11:00", end: "20:00" };
 
@@ -251,11 +250,6 @@ export function getNextValidSendWindow(baseDate, timezone, sendWindowDays, sendW
 
 const SEND_TIME_GRACE_MS = 60 * 60 * 1000;
 
-/**
- * When a step picked for `hhmm` on the lead's clock goes out, given the earliest
- * allowed moment `base`. A slot that has just arrived is kept, so a queued run
- * isn't pushed to tomorrow; anything later rolls to the next occurrence.
- */
 export function nextLocalSendTime(base, timezone, hhmm, now = new Date()) {
   const [hour, minute] = hhmm.split(":").map(Number);
   const booked = new Date(base);

@@ -8,8 +8,6 @@ import { OFFERABLE_STATUSES } from "../lib/sales-homes.js";
 
 
 const SUGGESTION_COUNT = 6;
-// Asked for under TARGET_CHARS; anything up to MAX_CHARS is still kept, since
-// dropping a good question for running a little long left the panel empty.
 const TARGET_CHARS = 60;
 const MAX_CHARS = 110;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
@@ -153,8 +151,6 @@ export async function getSalesSuggestions(companyId) {
   const generated = suggestions.length >= 3;
   if (!generated) suggestions = fallback(ctx);
 
-  // An empty list is never cached, so the next page load tries again rather
-  // than showing a bare panel for the whole TTL.
   if (suggestions.length) {
     cache.set(companyId, { at: Date.now(), ttl: generated ? CACHE_TTL_MS : FALLBACK_TTL_MS, suggestions });
   } else {

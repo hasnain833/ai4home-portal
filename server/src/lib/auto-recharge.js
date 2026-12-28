@@ -49,7 +49,6 @@ export async function maybeAutoRecharge(companyId, balanceMicros) {
     if (!card) card = (await stripe().paymentMethods.list({ customer: company.stripeCustomerId, type: "card", limit: 1 })).data[0]?.id;
     if (!card) return stop(companyId, setting, "there is no saved card.");
 
-    // One charge per 10 minutes at most, however many sends cross the line at once: the first claims the window.
     const lock = `autoRechargeLock:${companyId}`;
     await prisma.platformSetting.deleteMany({ where: { key: lock, updatedAt: { lt: new Date(Date.now() - WINDOW_MS) } } });
     const claim = await prisma.platformSetting.create({ data: { key: lock, value: { at: Date.now() } } }).catch(() => null);

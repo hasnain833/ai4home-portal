@@ -80,8 +80,6 @@ export async function createWarrantyTicket({
   coverage = null,
   ticketType = "AI Chat",
   conversationId = null,
-  // "RESOLVED" records an issue the homeowner fixed during the chat: it is on
-  // file and counted, but nobody needs to act on it.
   status = "OPEN",
 }) {
   let homeowner = null;
@@ -128,8 +126,6 @@ export async function createWarrantyTicket({
   const issueType = String(classification?.issueType || "General Warranty").slice(0, 80);
 
   const ticketCompanyId = homeowner.companyId ?? companyId ?? null;
-  // One ticket per conversation: the row lock makes a retry after a timeout, or
-  // a double submit, find the first ticket instead of filing a second.
   let duplicateOf = null;
   const ticket = await prisma.$transaction(async (tx) => {
     if (conversationId) {
@@ -178,8 +174,6 @@ export async function createWarrantyTicket({
     }
   }
 
-  // Photos taken in the chat move onto the ticket before anyone is told about
-  // it, so the notification and the ticket page both have them.
   const photos = await attachConversationPhotos(conversationId, ticket.id).catch((err) => {
     console.error(`[Warranty Ticket] Could not attach photos to #${ticket.id}:`, err.message);
     return 0;
@@ -233,10 +227,6 @@ export async function escalateWarrantyTicket(ticketId, { reason = "Emergency det
   return ticket;
 }
 
-/**
- * The homeowner says a resolved issue is back: the ticket returns to the open queue with their
- * words added, and the team is told. null when the ticket is not RESOLVED (nothing to reopen).
- */
 export async function reopenWarrantyTicket(ticketId, note) {
   if (!ticketId) return null;
   const existing = await prisma.ticket.findUnique({ where: { id: ticketId } }).catch(() => null);

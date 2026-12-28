@@ -39,10 +39,6 @@ const readView = (): "week" | "month" => {
   }
 };
 
-/**
- * Week and month view of booked meetings, in the viewer's own timezone. Cancelled meetings and
- * requests without a time are left out (they stay in the list view).
- */
 export function AppointmentsCalendar({
   appointments,
   people,

@@ -1,9 +1,3 @@
-// Two-way sync between Business Leads and AI4Home's own Salesforce org.
-//   Salesforce Lead  <-> B2BLead (details, status, opt-outs, links, next meeting; deletes both ways)
-//   Salesforce Event <-> demo meetings (deleting the Event in Salesforce cancels the meeting)
-//   Salesforce Task  <-  every message in the conversation
-// A record is due when its updatedAt is newer than salesforceSyncedAt. Every write path in the
-// portal bumps updatedAt, so nothing has to remember to call the sync.
 import { createHash } from "crypto";
 import prisma from "../lib/prisma.js";
 import { appUrl, bookingLinkFor, completeFinishedCampaigns, getB2BAvailability, B2B_LEAD_STATUSES } from "../lib/b2b.js";
@@ -66,7 +60,6 @@ export async function leadStatuses(client) {
   return rows.filter((s) => !s.IsConverted).map((s) => ({ value: s.ApiName || s.MasterLabel, label: s.MasterLabel, isDefault: !!s.IsDefault }));
 }
 
-/** A first guess at the status mapping, from the org's own labels. Staff confirm it before sync starts. */
 export function suggestStatusMap(statuses) {
   const find = (re) => statuses.find((s) => re.test(s.label))?.value || null;
   return {
@@ -82,7 +75,6 @@ export function suggestStatusMap(statuses) {
 const pick = (payload, fields, flag) =>
   Object.fromEntries(Object.entries(payload).filter(([k, v]) => v !== undefined && fields.get(k.toLowerCase())?.[flag]));
 
-/** What the Salesforce Lead should look like. Standard fields left blank are omitted, so a blank portal field never wipes Salesforce. */
 export function leadPayload(lead, { statusMap = {}, meeting = null } = {}) {
   const words = String(lead.contactName || "").trim().split(/\s+/).filter(Boolean);
   return {
@@ -110,10 +102,6 @@ export function leadPayload(lead, { statusMap = {}, meeting = null } = {}) {
 const sfName = (sf) => [sf.FirstName, sf.LastName].filter((p) => p && p !== "-").join(" ");
 const sfPhone = (sf) => toE164(sf.MobilePhone) || toE164(sf.Phone) || null;
 
-/**
- * The portal changes a Salesforce Lead asks for. A blank in Salesforce never blanks the portal,
- * and an opt-out is only ever added here, never lifted.
- */
 export function leadChangesFromSalesforce(lead, sf, statusMap = {}) {
   const data = {};
   const set = (key, value) => {
@@ -137,7 +125,6 @@ export function leadChangesFromSalesforce(lead, sf, statusMap = {}) {
   return data;
 }
 
-// Prisma keeps DateTime as UTC wall-clock in timestamp(3); casting the ISO text avoids any session-timezone shift.
 const stamp = (date) => (date ? new Date(date).toISOString() : null);
 const markLead = (id, sfId, sfHash, syncedAt) =>
   prisma.$executeRaw`UPDATE "B2BLead" SET "salesforceId" = ${sfId}, "salesforceHash" = ${sfHash}, "salesforceSyncedAt" = ${stamp(syncedAt)}::timestamp(3) WHERE id = ${id}`;
@@ -189,11 +176,6 @@ async function applySalesforceLead(sf, statusMap) {
   return changed ? "updated" : "same";
 }
 
-/**
- * New and changed Salesforce Leads, oldest change first, from where the last run stopped.
- * ponytail: a ">" cursor can skip a Lead sharing the exact SystemModstamp of the last one in a full
- * batch. Rare; "Resync everything" re-reads all. Switch to an Id tiebreak if it ever matters.
- */
 export async function pullLeads(client, { fields, statusMap }) {
   const state = await platformSalesforceSyncState();
   const wanted = ["Id", "FirstName", "LastName", "Company", "Email", "Phone", "MobilePhone", "Website", "City", "Description", "Status", "HasOptedOutOfEmail", "SystemModstamp", "AI4HB_SMS_Opt_Out__c"]
@@ -250,7 +232,6 @@ export async function pushLeads(client, { fields, statusMap }) {
         // Deleted or merged in Salesforce: unlink, and the next run links or creates again.
         await markLead(id, null, null, null);
       } else {
-        // Rejected data (validation rule, converted Lead...): reported once, tried again when the lead next changes.
         await markLead(id, lead.salesforceId, null, lead.updatedAt).catch(() => {});
         if (!/CANNOT_UPDATE_CONVERTED_LEAD/.test(e.message)) out.errors.push(`${lead.companyName}: ${short(e)}`);
       }
@@ -281,7 +262,6 @@ export function eventPayload(meeting, lead, minutes = 30) {
   };
 }
 
-/** Where to join: the link Calendly made for this booking, else the fixed link in the booking settings. */
 async function meetingLink(meeting, availability) {
   if (meeting.calendlyEventUri) {
     const pointer = await platformCalendlyPointer();
@@ -382,7 +362,6 @@ export async function pushMessages(client) {
   });
   for (const [i, r] of (Array.isArray(results) ? results : []).entries()) {
     const m = messages[i];
-    // A rejected record won't pass on retry either (bad data, converted lead), so it's marked and reported once.
     await prisma.b2BMessage.update({ where: { id: m.id }, data: { salesforceTaskId: r.success ? r.id : "FAILED" } });
     if (r.success) out.pushed++;
     else out.errors.push(`Message to ${m.lead.companyName}: ${(r.errors || []).map((x) => x.message).join("; ") || "rejected"}`);
@@ -414,7 +393,6 @@ export async function pushDeletions(client) {
   return out;
 }
 
-/** Leads deleted in Salesforce (its recycle bin) are deleted here. A merge moves the link to the surviving Lead instead. */
 export async function pullDeletions(client) {
   const state = await platformSalesforceSyncState();
   const since = state.deleteCursor ? ` AND SystemModstamp > ${soqlDate(state.deleteCursor)}` : "";
@@ -440,12 +418,6 @@ export async function pullDeletions(client) {
   return out;
 }
 
-/**
- * A demo's Event deleted in Salesforce cancels the meeting here, exactly like Cancel in the portal:
- * Calendly cancels it too (and tells the lead) and the journey moves on. Only open meetings are touched.
- * Events Salesforce removed along with a deleted Lead are skipped: that lead is already gone here
- * (pullDeletions runs first) and a lead delete never cancels its meeting.
- */
 export async function pullEventDeletions(client) {
   const state = await platformSalesforceSyncState();
   const since = state.eventDeleteCursor ? ` AND SystemModstamp > ${soqlDate(state.eventDeleteCursor)}` : "";

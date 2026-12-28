@@ -3,11 +3,6 @@ import type { LucideIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-/**
- * One look for every "nothing here" screen. Two flavours, picked by the caller:
- * - first run (no data yet): say what this list is for and offer the first step;
- * - no results (filters/search hid everything): say so and offer to clear them.
- */
 function EmptyState({
   icon: Icon,
   title,

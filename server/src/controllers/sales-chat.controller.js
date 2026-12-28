@@ -103,8 +103,6 @@ export const postMessage = async (req, res) => {
 
     if (!canSpend(company)) return res.json({ reply: "Thanks for your message. We'll get back to you.", action: "reply", slots: [], homes: [], pendingBooking: null });
 
-    // Only a homeowner is chatting as themselves; for staff the buyer is unknown
-    // until they fill in the booking form.
     const leadForPrompt = {
       id: "portal-chat",
       companyId,
@@ -162,8 +160,6 @@ export const postMessage = async (req, res) => {
     if (decision.action === "book") {
       const offered = slots.find((s) => s.iso === decision.slot_iso);
       if (offered) {
-        // Nothing is booked yet: the agent's "you're all set" would be untrue
-        // until the buyer says who they are.
         pendingBooking = {
           slotIso: offered.iso,
           label: offered.label,

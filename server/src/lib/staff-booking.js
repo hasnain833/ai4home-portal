@@ -1,5 +1,3 @@
-// Super Admin / Super Staff booking profiles: each member's own hours and public link (/demo/<slug>).
-// Meeting length, buffer and the default meeting link stay team-wide in b2b.availability.
 import prisma from "./prisma.js";
 
 const TIME_RE = /^\d{1,2}:\d{2}$/;
@@ -55,7 +53,6 @@ export const getProfileBySlug = (slug) => prisma.staffBookingProfile.findUnique(
 export const listProfiles = () => prisma.staffBookingProfile.findMany({ orderBy: { createdAt: "asc" } });
 export const listBookableMembers = () => prisma.staffBookingProfile.findMany({ where: { active: true }, orderBy: { createdAt: "asc" } });
 
-/** Creates or updates a member's profile. Throws { status, message } for input the member can fix. */
 export async function saveProfile(userId, input = {}, { displayName } = {}) {
   const hours = parseHours(input);
   if (!hours.ok) throw fail(400, hours.message);

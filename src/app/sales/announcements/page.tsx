@@ -98,8 +98,6 @@ export default function AnnouncementsPage() {
   const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState<"past" | "create">("past");
 
-  // Set when the composer is editing an existing Draft/Scheduled announcement
-  // rather than authoring a new one.
   const [editingId, setEditingId] = useState<string | null>(null);
 
   // SW-ANN dead-letter queue: inspect + retry failed recipients.
@@ -137,7 +135,6 @@ export default function AnnouncementsPage() {
     loadAnnouncements();
   }, [loadAnnouncements]);
 
-  // Bumped whenever the composer is cleared or loaded, which makes its contents the new "saved" baseline.
   const [formVersion, setFormVersion] = useState(0);
   const { dialog: composerGuard, confirmDiscard } = useUnsavedChanges({
     dirty: useDirty(form, true, formVersion),
@@ -434,8 +431,6 @@ export default function AnnouncementsPage() {
                               </td>
                               <td className="py-3.5 px-4">
                                 <div className="flex items-center gap-0.5">
-                                  {/* Editable only while nothing has gone out --
-                                      matches updateAnnouncement's Draft/Scheduled guard. */}
                                   {(a.status === "Draft" || a.status === "Scheduled") && (
                                     <Button
                                       variant="ghost"
@@ -508,8 +503,6 @@ export default function AnnouncementsPage() {
               <CardContent className="p-6">
                 <form
                   onSubmit={(e) => {
-                    // Nothing sends on a bare submit (e.g. Enter in a text field);
-                    // dispatching requires the explicit Send button.
                     e.preventDefault();
                   }}
                   className="space-y-2"

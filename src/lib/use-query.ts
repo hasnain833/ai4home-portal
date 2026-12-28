@@ -70,7 +70,6 @@ export function fetchKey<T = unknown>(
   });
   return promise;
 }
-// Once the connection is back, reload whatever failed while it was down, for the screens still showing it.
 if (typeof window !== "undefined") {
   window.addEventListener(RECONNECTED_EVENT, () => {
     for (const [key, entry] of cache) {
@@ -79,10 +78,6 @@ if (typeof window !== "undefined") {
   });
 }
 
-/**
- * Forget every cached response. Called on login, logout and sign-out: the cache is
- * keyed by URL only, so the next user would otherwise see the last user's data.
- */
 export function clearQueryCache() {
   generation += 1;
   const keys = [...cache.keys()];
@@ -120,8 +115,6 @@ export function useQuery<T = unknown>(
 
   useEffect(() => {
     if (!key) return;
-    // Re-render whenever this key's cache entry changes, including when another
-    // component or a mutation updates it.
     const unsubscribe = subscribe(key, () => {
       if (mounted.current) forceRender((n) => n + 1);
     });
@@ -151,8 +144,6 @@ export function useQuery<T = unknown>(
   };
 }
 
-// Keys for the endpoints read by more than one page. Using the constant rather
-// than a string literal is what makes the cache shared instead of per-page.
 export const QUERY_KEYS = {
   company: "/api/company",
   segments: "/api/sales/segments",

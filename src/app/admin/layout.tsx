@@ -36,8 +36,6 @@ import { SidebarAccount, SidebarBrand, SidebarSectionLabel, sidebarSectionFor } 
 import { PermissionDenied } from "@/components/auth/PermissionDenied";
 import { PageLoader } from "@/components/ui/page-loader";
 
-// `perm`: the Super Staff areas that open the page (any one is enough);
-// null means Super Admin only. The server enforces the same areas.
 const adminNavItems: { name: string; href: string; icon: LucideIcon; perm: AdminPermission[] | null }[] = [
   { name: "Overview", href: "/admin", icon: LayoutGrid, perm: ["companies.view"] },
   { name: "Companies", href: "/admin/companies", icon: Building2, perm: ["companies.view"] },
@@ -126,12 +124,6 @@ export default function AdminLayout({
         transition={{ duration: 0.2, ease: "easeInOut" }}
         className="fixed inset-y-0 left-0 z-50 hidden md:block overflow-hidden bg-sidebar text-white shadow-xl">
         <div className="flex h-full flex-col">
-          {/*
-            Header. The rail is 80px when collapsed, which fits the logo (a 280x216
-            mark, so ~57px tall at h-11) but not the logo beside the wordmark and the
-            toggle. So the collapsed state drops the wordmark and stacks the toggle
-            underneath, rather than shrinking the logo to buy room.
-          */}
           <div
             className={`flex h-16 items-center mt-2 ${
               sidebarExpanded ? "justify-between px-4" : "justify-center px-2"
@@ -333,9 +325,6 @@ export default function AdminLayout({
 
         {/* Page Content */}
         <div className="flex-1 overflow-auto no-scrollbar p-4 md:p-8">
-          {/* min-h-full, not h-full: a long page grows the box, so the scroll
-              area keeps its bottom padding. The grid keeps h-full pages (Prompt
-              Lab) filling the screen; minmax(0,1fr) stops wide tables widening it. */}
           <div className="mx-auto grid min-h-full max-w-7xl grid-cols-[minmax(0,1fr)]">
             {pageAllowed ? (
               children

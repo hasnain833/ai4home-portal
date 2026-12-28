@@ -1,9 +1,5 @@
 import prisma from "../lib/prisma.js";
 
-// Builders publish only articles the AI4Home team approved (Super Admin → Content).
-// They take one with "Use this", their name is filled in, and the text can't be changed.
-// Posts written before the library existed stay editable.
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function slugify(text) {

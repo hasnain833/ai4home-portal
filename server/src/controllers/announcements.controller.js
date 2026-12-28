@@ -99,8 +99,6 @@ export const createAnnouncement = async (req, res) => {
     return res.status(400).json({ message: "scheduledAt must be a valid future date" });
   }
 
-  // Checked before anything is queued: a send on a channel the tenant cannot
-  // deliver on would otherwise churn the whole audience and report zeros.
   if (action === "send" || wantsSchedule) {
     const missing = await missingChannelsFor(req.user.companyId, resolvedChannel);
     if (missing.length) {

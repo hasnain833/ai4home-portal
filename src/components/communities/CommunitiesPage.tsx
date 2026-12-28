@@ -174,8 +174,6 @@ export default function CommunitiesPage({ workspace }: { workspace: "warranty" |
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {shown.map((c) => {
-                // salesHomeCount leaves out SOLD homes, so the server still has
-                // the final say on delete.
                 const inUse = c.propertyCount > 0 || c.salesHomeCount > 0 || c.kbCount > 0;
                 return (
                   <Card key={c.id}>

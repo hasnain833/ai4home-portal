@@ -96,8 +96,6 @@ export default function KnowledgeBasePage() {
       }
 
       if (payload) {
-        // The endpoint now returns { communities, types, maxHomes }; older
-        // deployments returned a bare array.
         setCommunities(Array.isArray(payload) ? payload : (payload.communities ?? []));
       }
     } catch (error) {
@@ -135,8 +133,6 @@ export default function KnowledgeBasePage() {
         return uploadWithProgress<Uploaded>("/api/knowledge-base", formData, { signal, onProgress });
       },
       {
-        // Matched on extension rather than MIME: Windows reports .xlsx as a
-        // generic ZIP often enough that a MIME check drops valid workbooks.
         validate: (file) =>
           !/\.(pdf|docx|xlsx|csv)$/i.test(file.name)
             ? /\.xls$/i.test(file.name)

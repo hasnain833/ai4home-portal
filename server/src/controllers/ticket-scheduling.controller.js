@@ -110,8 +110,6 @@ export const publicBook = async (req, res) => {
       return res.status(409).json({ message: "This claim cannot be booked online yet. Please contact us." });
     }
 
-    // A trade with a Calendly event type: book it there first. Calendly is
-    // their calendar of record and turns away a slot that has gone.
     const calendly = await calendlyBookingFor(ticket.assignedStaff?.id);
     let calendlyEventUri = null;
     let slotDuration = null;
@@ -331,8 +329,6 @@ export const publicReschedule = async (req, res) => {
       }
     }
 
-    // Serializable with the slot re-checked inside, like a first booking: two people moving
-    // into the same free slot at once can't both get it.
     const updated = await prisma.$transaction(
       async (tx) => {
         if (!calendly) {
@@ -413,8 +409,6 @@ export const publicCancel = async (req, res) => {
       return res.status(410).json({ message: "This claim has already been resolved." });
     }
 
-    // One transaction: a cancelled visit without a fresh booking token leaves the ticket stuck
-    // (dispatched, no visit, no way to pick another time). The status guard makes a double click a no-op.
     const cancelled = await prisma.$transaction(async (tx) => {
       const { count } = await tx.ticketAppointment.updateMany({
         where: { id: appointment.id, status: "SCHEDULED" },

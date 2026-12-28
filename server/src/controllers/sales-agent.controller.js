@@ -25,8 +25,6 @@ export const bookAppointment = async (req, res) => {
       to: phone,
       body: `Hi ${name}, your appointment with AI4Homebuilders is confirmed for ${preferredTime}. We look forward to speaking with you!`,
       tag: "sales-agent-booking",
-      // The platform's own booking flow — there is no tenant to attribute to,
-      // and the copy already names AI4Homebuilders.
       source: "sales-agent-booking",
       brand: false,
     });

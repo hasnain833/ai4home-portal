@@ -1,5 +1,3 @@
-// Business-meeting follow-up: reminders, the no-show email and the unmarked-meeting alert.
-// Scheduled nurture lives in the 180-day campaign (services/b2b-auto-nurture.js).
 import prisma from "./prisma.js";
 import { b2bLeadTimezone, sendHoursFor } from "./timezone.js";
 import { formatSlotLabel, getZonedParts } from "./scheduling.js";

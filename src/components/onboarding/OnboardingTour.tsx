@@ -27,7 +27,6 @@ const LOST_TICKS = 15; // ~3 s without a target
 
 type View = { rect: DOMRect | null; viaMenu: boolean; menuLabel: string; hidden: boolean; inside: boolean; missing: number; box: { w: number; h: number } };
 
-/** Spotlight tour of the main features: shows the first one not done yet, checked against real data. */
 export default function OnboardingTour({ home }: { home: string }) {
   const { user, refreshUser } = useAuth();
   const pathname = usePathname();
@@ -130,7 +129,6 @@ export default function OnboardingTour({ home }: { home: string }) {
 
   if (!active || !step || view.hidden || typeof document === "undefined") return null;
   const { rect, box } = view;
-  // A target that never appears (no tickets yet, switched off): offer Do it later rather than a dead end.
   const lost = !rect && view.missing > LOST_TICKS;
   if (!rect && !lost) return null;
 

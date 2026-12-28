@@ -8,6 +8,12 @@ const HAZARD_ICON = {
   [SEVERITY.CONTAINMENT]: "⚠️",
 };
 
+// A single chirp is a low battery; a burner flame is not a fire.
+const LOW_BATTERY = /\bchirp|\bbatter(?:y|ies)\b|\b(?:once|every|each|one|single)\b[^.\n]{0,25}\b(?:minute|seconds?)\b/i;
+const CO_DANGER = /\b(?:headache|dizz|nause|vomit|faint|sick\b|ill\b|sleepy|confus|blaring|sounding|alarming|continuous|constant|non-?stop|again and again|(?:go(?:es|ing)?|went) off(?!\s+(?:all\s+(?:day|morning|night|week)|every|once|since))|pass(?:ed|ing) out|short(?:ness)? of breath|(?:four|4|three|3)\s*(?:loud\s*|quick\s*)?(?:beeps?|chirps?|times)|(?:carbon monoxide|co) (?:leak|level|poison))/i;
+const BURNER = /\b(?:burners?|stove|cooktop|range|oven|pilot|fireplace|furnace|water heater|grill|candle)\b/i;
+const FLAME_DANGER = /\b(?:(?:on|caught)\s*fire|spread|smok|shoot|leap|reach(?:es|ed|ing)?\s+(?:the|my|up)\b|(?:huge|big|large)\s+flames?|flames?\s+(?:is\s+|are\s+)?everywhere|out of control|coming (?:out|from)|outlet|wir(?:e|ing)|flames\s+(?:in|all over)|(?:on|up|to|behind)\s+(?:the|my)\s+(?:walls?|cabinets?|ceiling|curtains?))/i;
+
 const HAZARDS = [
   {
     key: "GAS",
@@ -30,6 +36,7 @@ const HAZARDS = [
       /\bcarbon\s*monoxide\b/i,
       /\bco\s*(?:detector|alarm)\b/i,
     ],
+    ignore: (s) => (LOW_BATTERY.test(s) && !matchesUnnegated(CO_DANGER, s) ? "" : s),
     fallback: "get everyone outside into fresh air now and call 911.",
     given: /\b(?:call\s*911|outside|fresh\s*air)\b/i,
   },
@@ -43,6 +50,7 @@ const HAZARDS = [
       /\bflames?\b/i,
       /\bsmoke\s*(?:is\s*)?(?:coming|filling|pouring|billowing)\b/i,
     ],
+    ignore: (s) => (BURNER.test(s) && !matchesUnnegated(FLAME_DANGER, s) ? s.replace(/\bflames?\b/gi, "") : s),
     fallback: "get everyone out of the house and call 911 now.",
     given: /\b(?:call\s*911|get\s*everyone\s*out)\b/i,
   },
@@ -57,7 +65,7 @@ const HAZARDS = [
       /\bburning\s*(?:smell|plastic|odou?r)\b/i,
       /\bsmells?\s*like\s*burning\b/i,
       /\b(?:got\s*)?(?:an\s*)?electric(?:al)?\s*shock\b/i,
-      /\bshocked\s*(?:me|him|her|us|my)\b/i,
+      /\bshocked\s*(?:me|him|her|us|my)\b(?!\s+(?:how|that)\b|[^.\n]{0,30}\b(?:price|cost|bill|quote)\b)/i,
       /\boutlet\s*(?:is\s*)?(?:hot|smoking|melting|burnt|burned)\b/i,
     ],
     fallback: "don't touch it, switch off the breaker for that area if you can reach the panel safely, and call 911 if you see smoke or flames.",
@@ -106,6 +114,7 @@ const HAZARDS = [
     key: "WATER",
     severity: SEVERITY.CONTAINMENT,
     label: "water where it shouldn't be",
+    ignore: (s) => s.replace(NOT_WATER, ""),
     patterns: [
       /\bleak(?:s|ing|ed|age)?\b/i,
       /\bdrip(?:s|ping|ped)?\b/i,
@@ -130,17 +139,20 @@ export function homeownerText(transcript = [], latest = "") {
   return [...said, String(latest || "")].join("\n").trim();
 }
 
-// "no gas smell", "I don't smell gas", "it's not leaking": a negation just before the match, in
-// the same clause. "Not sure if it's a gas leak" stays a hazard: when unsure, warn.
-const NEGATION = /\b(?:no|not|never|without|nothing|isn't|wasn't|aren't|don't|doesn't|didn't|haven't|hasn't|can't|cannot|no\s+longer)\b(?:(?!\b(?:but|and|though|although|except|while)\b)[^.!?,;\n]){0,20}$/i;
-const UNSURE = /\b(?:not\s+sure|don't\s+know|unsure|not\s+certain|can't\s+tell|no\s+idea)\b/i;
+// "Cold air leaking" is a draft or a worn seal, not water. "Central air is leaking" is.
+const NOT_WATER = /(?<!\bcentral\s)\b(?:air|drafts?|sound|refrigerant|freon|coolant)\s+(?:(?:is|was|keeps|just|still|also|always|definitely|slowly)\s+){0,2}leak(?:s|ing|ed|age)?\b(?!\s+(?:some\s+)?water)|\bleak(?:s|ing|ed)?\s+(?:out\s+)?(?:(?:cold|cool|hot|warm)\s+)?(?:air|heat|sound|refrigerant|freon|coolant)\b(?!\s+(?:condition|handler))/gi;
+
+const NEGATION = /\b(?:no|nobody|none|not|never|without|nothing|isn'?t|wasn'?t|aren'?t|don'?t|doesn'?t|didn'?t|haven'?t|hasn'?t|can'?t|cannot|no\s+longer)\b(?:(?!\b(?:but|and|though|although|except|while)\b)[^.!?,;\n]){0,20}$/i;
+const UNSURE = /\b(?:(?:can't|cannot|couldn't|didn't|doesn't)\s+(?:stop|shut|turn|fix|control|close)|not\s+sure|don't\s+know|unsure|not\s+certain|can't\s+tell|no\s+idea)\b/i;
 const NO_LONGER = /^[^.!?;\n]{0,15}\b(?:anymore|any\s+more)\b/i;
 
-function matchesUnnegated(re, s) {
+export function matchesUnnegated(re, text, { inside = false } = {}) {
+  const s = String(text || "").replaceAll("’", "'");
   for (const m of s.matchAll(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`))) {
-    const before = s.slice(Math.max(0, m.index - 40), m.index);
+    // inside: "the toilet isn't leaking" negates the last word of the match.
+    const before = s.slice(Math.max(0, m.index - 40), m.index) + (inside ? m[0].replace(/\S+$/, "") : "");
     const after = s.slice(m.index + m[0].length, m.index + m[0].length + 20);
-    const negated = (NEGATION.test(before) && !UNSURE.test(before)) || NO_LONGER.test(after);
+    const negated = (NEGATION.test(before) && !UNSURE.test(before.split(/[.!?;,\n]/).at(-1))) || NO_LONGER.test(after);
     if (!negated) return true;
   }
   return false;
@@ -151,7 +163,8 @@ export function detectHazard(text) {
   if (!s.trim()) return null;
 
   for (const hazard of HAZARDS) {
-    if (hazard.patterns.some((re) => matchesUnnegated(re, s))) {
+    const checked = hazard.ignore ? hazard.ignore(s) : s;
+    if (hazard.patterns.some((re) => matchesUnnegated(re, checked))) {
       return {
         key: hazard.key,
         severity: hazard.severity,
@@ -230,12 +243,6 @@ export function hazardNotice(hazard, { advised = false, identified = false, done
   ].join("\n");
 }
 
-/**
- * The reply when an emergency could not be filed yet (no home on file). The 911
- * sentence is for life-safety only: a leak or other damage-only hazard never gets
- * one. When no hazard was detected the model escalated for its own reason, so it stays.
- * The email is not asked for again when the reply (`lead`) already asks.
- */
 export function emergencyNotFiledLine({ hazard = null, lead = "" } = {}) {
   const lifeSafety = hazard?.severity !== SEVERITY.CONTAINMENT;
   // Asks only: "what email is on your file?", "reply with your email". Not "we'll email you".

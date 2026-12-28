@@ -29,7 +29,6 @@ import {
 } from "../lib/sales-coach.js";
 
 const SOURCE = "sales-coach";
-// New key: overrides saved for the old AI4Home-team coach ("sales-coach.prompts") don't fit home selling.
 const PROMPTS_KEY = "sales-coach.builder.prompts";
 const MAX_PROMPT_CHARS = 30_000;
 const PROMPT_KEYS = Object.keys(COACH_PROMPTS);
@@ -47,8 +46,6 @@ async function livePrompts() {
 const MAX_MESSAGE_CHARS = 2000;
 const MAX_ASK_TURNS = 20;
 
-// Builder routes: access is checked by the router (sales workspace + "sales.coach" feature).
-// Prompt Lab routes keep the Super Admin check.
 const handler = adminHandler("Sales Coach");
 const wrap = (label, fn) => handler(label, fn, { admin: false });
 const adminWrap = (label, fn) => handler(label, fn);
@@ -68,10 +65,6 @@ function scenarioVars(scenario, builderName) {
   };
 }
 
-/**
- * The builder's own sales KB (their homes, plans, incentives) plus the platform Sales Coach
- * material (general home-selling technique, uploaded by the Super Admin). Coach docs never reach a live agent.
- */
 async function coachKnowledge(companyId, question) {
   const [own, coach] = await Promise.all([
     querySalesKb(companyId, question, 5).catch(() => ({ results: [] })),
@@ -258,7 +251,6 @@ export const getSessionDetail = wrap("Detail", async (req, res) => {
 
 export const getTeam = wrap("Team", async (req, res) => {
   if (!isCompanyAdmin(req)) return res.status(403).json({ message: "Only your company admin can see the team." });
-  // ponytail: everyone on the sales side counts as a trainee; filter by a sales permission if builders ask.
   const members = await prisma.user.findMany({
     where: { companyId: req.user.companyId, role: { in: ["ADMIN", "STAFF"] } },
     select: { id: true, name: true, email: true },
@@ -302,10 +294,6 @@ const list = (v, max, n = 300) => (Array.isArray(v) ? v : []).map((x) => clip(x,
 const leadName = (l) => [l.firstName, l.lastName].filter(Boolean).join(" ") || "the buyer";
 const ended = (a, now = Date.now()) => new Date(a.time).getTime() + (a.durationMinutes || 30) * 60_000 < now;
 
-/**
- * Everything the coach may know about one of the company's leads, as prompt text, plus the
- * buyer's own words (for knowledge-base search). Null when the lead isn't the company's.
- */
 async function leadContext(companyId, leadId, appointment = null) {
   const lead = await prisma.lead.findFirst({
     where: { id: leadId, companyId },
@@ -471,9 +459,6 @@ export const debriefAppointment = wrap("Debrief", async (req, res) => {
   });
   res.json({ debrief });
 });
-
-// ─── Prompt Lab ───────────────────────────────────────────────────────────
-// ponytail: Save goes live at once for every builder (Help Agent pattern). Copy the B2B versions table if history is wanted.
 
 export const getCoachPrompts = adminWrap("Prompts", async (_req, res) => {
   const saved = await savedPrompts();

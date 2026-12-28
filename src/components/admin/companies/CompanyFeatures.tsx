@@ -23,11 +23,6 @@ const GROUPS: { workspace: Feature["workspace"]; title: string; icon: LucideIcon
 ];
 const TEXTING_GROUPS: typeof GROUPS = [{ workspace: null, title: "Texting feature", icon: MessageSquare }];
 
-/**
- * The Super Admin's on/off switches for one builder company. Turning a feature off hides it from the
- * builder and pauses it; nothing is deleted. Workspaces themselves are switched on the Setup tab.
- * `texting` shows only the text message switch, for the Texting tab.
- */
 export function CompanyFeatures({ companyId, canManage, workspacesKey, texting = false }: { companyId: string; canManage: boolean; workspacesKey: string; texting?: boolean }) {
   const [state, setState] = useState<FeatureState | null>(null);
   const [saving, setSaving] = useState<string | null>(null);

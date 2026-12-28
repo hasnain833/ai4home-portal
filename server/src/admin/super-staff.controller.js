@@ -8,8 +8,6 @@ import { Templates } from "../services/templates.js";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SELECT = { id: true, name: true, email: true, adminPermissions: true, createdAt: true };
 
-// Staff management is the one thing never delegated: Super Admin only, checked
-// here rather than through an admin area.
 const wrap = (label, fn) => async (req, res) => {
   try {
     if (!req.user?.isSuperAdmin) return res.status(403).json({ message: "Only the Super Admin can manage staff." });

@@ -26,8 +26,6 @@ interface ScrapedNews {
 const PAGE_SIZE = 8;
 
 export default function SalesNewsPage() {
-  // SRS 4.12: a homeowner may view the news feed. Everyone sees the same
-  // posts, published by the AI for Homebuilders team.
   const { user } = useAuth();
   const isHomeowner = user?.role === "homeowner";
   const router = useRouter();
@@ -152,8 +150,6 @@ export default function SalesNewsPage() {
                         )}
 
                         <div className="mt-auto pt-2.5 flex items-center justify-between gap-2 border-t border-border/50">
-                          {/* Campaigns are builder-only, so a homeowner reads the
-                              feed without being offered an action they cannot take. */}
                           {!isHomeowner && (<Button
                             size="sm"
                             variant="outline"

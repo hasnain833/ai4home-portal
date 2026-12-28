@@ -75,8 +75,6 @@ interface Property {
     type: CommunityInfo["type"];
     color: string;
   } | null;
-  // Tickets not yet resolved for this home, dispatched ones included. Absent on
-  // the homeowner's own view of the endpoint.
   openTicketCount?: number;
   createdAt: string;
 }
@@ -102,12 +100,8 @@ const fadeInUp = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
 };
 
-// Coverage is always one year; the server derives the real end date from the
-// COE date, so this is display only.
 const COVERAGE_TERM_YEARS = 1;
 
-// Scoped ticket view for one home. The address rides along so the chip there can
-// name the home even when it has no tickets to read an address from.
 const ticketsHref = (p: { id: string; address: string }) =>
   `/warranty/tickets?propertyId=${encodeURIComponent(p.id)}&address=${encodeURIComponent(p.address)}`;
 
@@ -168,15 +162,11 @@ export default function PropertiesPage() {
     }
   };
 
-  // After a property changes: refresh the community counts shown here, and
-  // drop the cached property list the tickets page uses.
   const afterPropertyChange = () => {
     fetchKey(QUERY_KEYS.communities, { force: true }).catch(() => {});
     invalidate(QUERY_KEYS.properties);
   };
 
-  // Kicked off inside the effect and guarded, so the effect body never sets
-  // state synchronously and a slow response cannot land after unmount.
   useEffect(() => {
     let cancelled = false;
     const run = async () => {
@@ -297,8 +287,6 @@ export default function PropertiesPage() {
     }
   };
 
-  // Coverage runs for exactly one year from the COE date, so a property is
-  // either inside that year or past it — there are no longer warranty tiers.
   const getCoverageState = (coverageTerm: string | null) => {
     if (!coverageTerm) return { label: "No Coverage", active: false, endsOn: null };
     const end = new Date(coverageTerm);
@@ -707,8 +695,6 @@ export default function PropertiesPage() {
                         </SelectTrigger>
                         <SelectContent>
                           {communities.map((c) => {
-                            // A full community stays visible but unselectable,
-                            // unless this home is already in it.
                             const full = c.isFull && editingProperty?.communityId !== c.id;
                             return (
                               <SelectItem key={c.id} value={c.id} disabled={full}>

@@ -1,7 +1,5 @@
 "use client";
 
-// Homeowner documents. Demo page: the documents and contacts are sample data (client: static pages
-// are fine for the demo). Later builders upload these per community and per home.
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { Button } from "@/components/ui/button";

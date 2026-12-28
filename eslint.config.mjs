@@ -7,7 +7,6 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     rules: {
-      // Images here are uploads and short-lived signed URLs (or tiny SVG logos); next/image can't optimise them.
       "@next/next/no-img-element": "off",
       // `const { secret: _secret, ...safe } = obj` strips a field on purpose; `_x` marks an unused slot.
       "@typescript-eslint/no-unused-vars": [

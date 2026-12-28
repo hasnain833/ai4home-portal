@@ -139,8 +139,6 @@ export async function executeAction(action, lead, ctx = {}) {
           data: { status: LEAD_STATUS.NURTURING },
         });
       }
-      // A campaign completes when its last lead finishes; a new lead opens it again. Only this lead
-      // starts at step 1: every enrollment keeps its own position, and finished leads stay finished.
       const { count: reopened } = await prisma.campaign.updateMany({
         where: { id: campaignId, status: "Completed" },
         data: { status: "Active" },
@@ -222,12 +220,8 @@ export async function executeAction(action, lead, ctx = {}) {
       if (!lead.phone) return { type, skipped: "no phone" };
       if (!lead.smsOptIn) return { type, skipped: "no sms opt-in" };
       if (budget && budget.remaining <= 0) return { type, skipped: "daily cap reached" };
-      // Same gate as campaigns: suppression and quiet hours (TCPA). ponytail: a text in quiet hours
-      // is skipped, not delayed; add a sleep-until-morning step if builders need it delivered.
       const gate = await ComplianceService.validateOutboundMessage(lead.id, "SMS", { marketing: true });
       if (!gate.allowed) return { type, skipped: gate.reason };
-      // Shared number: while another sender is in a conversation with this phone, a text from us
-      // would mix the two and route the reply wrongly. Skipped like quiet hours, not delayed.
       if (await smsConversationHold(lead.phone, lead.companyId)) {
         return { type, skipped: "another sender is in a conversation with this phone" };
       }
@@ -391,8 +385,6 @@ export const runAutomationRules = inngest.createFunction(
       await step.sleep(`wait-for-credits-${i}`, "6h");
     }
 
-    // Over today's email or text limit: wait for the next UTC day (up to 7 days) instead of failing.
-    // ponytail: runs that wake together can still pass the check and overshoot; add a per-company queue if that shows up.
     for (let i = 0; i < 7; i++) {
       const until = await step.run(`daily-limit-check-${i}`, async () =>
         (await dailyLimitHolds({ companyId, triggerEvent, ruleId: context?.ruleId })) ? new Date(new Date().setUTCHours(24, 5, 0, 0)).toISOString() : null);

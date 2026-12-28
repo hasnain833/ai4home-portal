@@ -1,6 +1,3 @@
-// The builder version of the Sales 180-day nurture (nurture-playbook.js): same phases, timing,
-// channels and keys, rewritten to sell AI4Home to homebuilders. No figures or customer claims:
-// the product guide forbids inventing results.
 const DAY = 24 * 60;
 
 export const B2B_PLAYBOOK_NAME = "180-Day Builder Nurture";

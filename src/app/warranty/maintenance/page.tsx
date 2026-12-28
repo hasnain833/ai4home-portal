@@ -1,7 +1,5 @@
 "use client";
 
-// Homeowner maintenance schedule. Demo page: the schedule is sample data, and "Complete" is kept in
-// the browser only (client: static pages without real functionality are fine for the demo).
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import PortalLayout from "@/components/layout/PortalLayout";

@@ -147,15 +147,11 @@ export default function LeadsPage() {
   const { user } = useAuth();
   // The Leads page itself is open to any staff member; importing is not.
   const canImportCsv = hasSalesPermission(user, SALES_PERMISSION.csvUpload);
-  // Segments are tenant-wide audiences — their counts expose the whole company
-  // lead list, which a homeowner must not see.
   const isHomeowner = user?.role === "homeowner";
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [search, setSearch] = useState("");
-  // The search box drives a request; debounce it so one is sent per pause,
-  // not per keystroke.
   const debouncedSearch = useDebouncedValue(search, 300);
   // Monotonic id of the most recently issued leads request.
   const latestLeadsRequest = useRef(0);

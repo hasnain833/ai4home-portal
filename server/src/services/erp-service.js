@@ -179,8 +179,6 @@ export async function testERPConnection(companyId, platform) {
 
 export const COMING_SOON_PLATFORMS = ["BUILTOPIA", "BUILDERTREND", "HYPHEN"];
 
-// What can actually sync. Empty means ERP is off everywhere: the dashboard and
-// reports hide their ERP figures, and ticket hooks skip sync entirely.
 export const ERP_LIVE_PLATFORMS = ["BUILTOPIA", "BUILDERTREND", "HYPHEN"].filter(
   (p) => !COMING_SOON_PLATFORMS.includes(p),
 );

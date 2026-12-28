@@ -19,7 +19,6 @@ const staff = requireRoles(["ADMIN", "STAFF"]);
 const canManage = requirePermission("blog.manage");
 
 router.get("/", requireAuth, staff, listBlogPosts);
-// Articles approved by the AI4Home team. Builders publish only these (no own AI drafts or new posts).
 router.get("/library", requireAuth, staff, listLibraryArticles);
 router.post("/library/:id/use", requireAuth, staff, canManage, useLibraryArticle);
 router.get("/:id", requireAuth, staff, getBlogPost);

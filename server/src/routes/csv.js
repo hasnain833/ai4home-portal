@@ -22,8 +22,6 @@ router.post("/validate", requireAuth, canImport, validateCsvImport);
 router.get("/imports/:id", requireAuth, getCsvImportStatus);
 router.get("/imports/:id/errors.csv", requireAuth, downloadCsvImportErrors);
 
-// SW-CSV-002: reusable column-mapping templates. Reading them is harmless — the
-// grant gates writing, which is what changes what other imports will do.
 router.get("/templates", requireAuth, getMappingTemplates);
 router.post("/templates", requireAuth, canImport, saveMappingTemplate);
 router.delete("/templates/:id", requireAuth, canImport, deleteMappingTemplate);

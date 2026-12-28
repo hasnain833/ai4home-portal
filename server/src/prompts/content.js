@@ -11,8 +11,6 @@ Source News (cite these where you draw on them):
 
 Return the post with the write_blog_post tool: title, a 1-2 sentence excerpt, an SEO metaTitle (<= 60 chars) and metaDescription (<= 160 chars), the H2 headings in order, 3-6 lowercase tags, and the full body in Markdown using ## headings.`;
 
-// Super Admin → Content. One piece is used by every builder, so it can't know any builder's
-// brand, communities or prices; {{companyName}} is filled in when a builder uses it.
 const PLATFORM_CONTENT_RULES = `It is written once by the AI for Homebuilders team and used word for word by many different US homebuilders, on their own blog and in their own marketing.
 - Write as the builder ("we", "our homes"). Where the builder's name belongs, write exactly {{companyName}} and nothing else in its place.
 - Never mention a city, community, price, incentive, floor plan or feature, since each builder's differ. Stay general and useful to home buyers and homeowners.

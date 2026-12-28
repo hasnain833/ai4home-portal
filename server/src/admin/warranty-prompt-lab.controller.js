@@ -311,8 +311,6 @@ export const previewWarrantyPrompt = async (req, res) => {
     const company = await prisma.company.findFirst({ orderBy: { createdAt: "asc" } });
     if (!company) return res.status(400).json({ message: "No company exists to preview against." });
 
-    // Sample values, not empty strings: a preview showing an empty safety block
-    // would hide the part of the prompt most worth reading before it goes live.
     const rendered = renderTemplate(draft[phase] || "", {
       companyName: company.name,
       issueState: "{}",

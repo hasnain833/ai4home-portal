@@ -41,7 +41,6 @@ export async function runWarrantyKbIngestion(documentId, companyId) {
       where: { id: documentId },
       data: { status: "READY", chunkCount: count, error: null },
     });
-    // New chunks may hold topic cards: drop the cached card sets so the agent sees them now, not in 60 s.
     clearCardCache();
 
     return { status: "ready", chunks: count };

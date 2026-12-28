@@ -1,4 +1,3 @@
-// What the Super Admin's companies list and company page share: the row type, where a company stands, and small pieces.
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { SmsRegistration } from "@/components/sms/SmsRegistrationFields";

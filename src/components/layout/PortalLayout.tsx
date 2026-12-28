@@ -170,8 +170,6 @@ export default function PortalLayout({
     if (mounted && isPlatformUser(user)) {
       router.push("/admin");
     }
-    // Trades have their own portal. Ticket links in their emails point here,
-    // so they land on the same job there.
     if (mounted && user?.role === "trade" && workspace !== "trade") {
       const ticketId = pathname.match(/^\/warranty\/tickets\/([^/]+)/)?.[1];
       router.replace(ticketId ? `/trade/jobs/${ticketId}` : "/trade");
@@ -191,7 +189,6 @@ export default function PortalLayout({
 
   const navItems =
     workspace === "trade" ? tradeNavItems : workspace === "warranty" ? warrantyNavItems : salesNavItems;
-  // A feature the Super Admin switched off: Admin/Staff see it locked ("not included"); Homeowners/Trades don't see it.
   const featureOff = (item: NavItem) => !!item.feature && !user?.isSuperAdmin && user?.features?.[item.feature] === false;
   const filteredNav = navItems
     .filter((item) => {

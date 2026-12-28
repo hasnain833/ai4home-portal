@@ -4,10 +4,6 @@ import { MAX_PHOTOS_PER_CLAIM } from "../services/warranty-photos.service.js";
 import prisma from "../lib/prisma.js";
 import { VISITOR_HELP_KEY } from "../prompts/index.js";
 
-// The website's Warranty Agent: the real warranty flow, with every visitor
-// treated as a homeowner. Nothing is stored: the conversation travels in a
-// signed token the browser sends back with each message, and photos never
-// leave the browser.
 const COMPANY = { id: null, name: "AI for Homebuilders", phone: null, email: null };
 const IDLE_MS = 30 * 60 * 1000;
 const MAX_ENTRIES = 60;
@@ -56,8 +52,6 @@ export async function websiteWarranty(req, res) {
   }
 
   const opened = openState(token);
-  // A token that no longer opens (idle too long, or altered): the browser must
-  // clear the old messages, or they stay on screen while the agent forgot them.
   if (token && !opened) {
     return res.status(400).json({ message: "This conversation timed out. Please start again with your question.", restart: true });
   }
@@ -67,8 +61,6 @@ export async function websiteWarranty(req, res) {
   }
 
   try {
-    // Edited in Prompt Lab → Website Agent; the built-in text when none is saved.
-    // A database hiccup falls back to the built-in text rather than failing the turn.
     const saved = await prisma.platformSetting.findUnique({ where: { key: VISITOR_HELP_KEY } }).catch(() => null);
     const help = saved?.value?.prompt || null;
     const result = await processWarrantyTurn({

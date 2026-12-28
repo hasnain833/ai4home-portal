@@ -2,7 +2,6 @@ import { Lock } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
-/** Shown in place of a page whose feature the Super Admin hasn't switched on for this company. billingHref null: not the admin, who alone can upgrade. */
 export default function FeatureLocked({ name, upgradePlan, billingHref = "/sales/billing" }: { name: string; upgradePlan?: string; billingHref?: string | null }) {
   return (
     <div className="flex min-h-[60vh] items-center justify-center p-6">

@@ -5,11 +5,6 @@ import { withCompanyPlan, assertPlanCapacity, PlanLimitError } from "../lib/plan
 
 const AUTO_KIND = "AUTO_180";
 
-/**
- * All automatic-nurture entry points use the same atomic company allowance.
- * olderLeads: leads imported from an older CRM start at the reactivation phase (days 91-180)
- * when the plan includes it; otherwise they start at the beginning like any new lead.
- */
 export async function enrollAutomaticLead(campaign, lead, { olderLeads = false } = {}) {
   try {
     return await withCompanyPlan(lead.companyId, async (tx, plan, company) => {
@@ -41,8 +36,6 @@ export async function enrollAutomaticLead(campaign, lead, { olderLeads = false }
   }
 }
 
-// Lead-creation triggers that start the 180-day nurture. A returning web-form
-// submitter is already a lead, and a Salesforce sync is the CRM's lead, not ours.
 export function isNewLeadEvent(triggerEvent, context = {}) {
   if (triggerEvent === "MANUAL_CREATION") return true;
   if (triggerEvent === "WEB_FORM") return !context?.returning;

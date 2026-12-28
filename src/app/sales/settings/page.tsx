@@ -547,10 +547,6 @@ function SettingsPageContent() {
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
             <motion.div variants={fadeInUp}>
-              {/* Labels run from "Privacy" to "Outreach & Compliance", and the
-                  TabsTrigger primitive sets whitespace-nowrap — so equal-width
-                  columns make the long ones overlap their neighbours. Size each
-                  tab to its own label and scroll the row when it doesn't fit. */}
               <TabsList className="flex w-full max-w-6xl items-center justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 min-h-10 h-auto dark:bg-slate-900/60">
                 <TabsTrigger value="crm" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">CRM Integrations</TabsTrigger>
                 <TabsTrigger value="outreach" data-tour="outreach-tab" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">Outreach & Compliance</TabsTrigger>

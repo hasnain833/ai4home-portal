@@ -12,13 +12,10 @@ import {
 } from "../services/warranty-photos.service.js";
 import { processWarrantyTurn } from "../lib/warranty-orchestrator.js";
 
-// One turn at a time per conversation: a turn reads the whole chat and writes it back, so two at once
-// would lose a message. The lease sits in issueState because API calls may run on different servers.
 const TURN_LEASE_MS = 3 * 60 * 1000; // a turn normally takes seconds; one that crashed frees itself after this
 const TURN_WAIT_MS = 60 * 1000;
 const TURN_POLL_MS = 500;
 
-/** Waits for its turn. Returns the lease to release, or null when the turn before is still running. */
 export async function claimTurn(conversationId, waitMs = TURN_WAIT_MS) {
   const giveUpAt = Date.now() + waitMs;
   for (;;) {
@@ -46,9 +43,6 @@ function isStale(convo) {
   return Date.now() - new Date(convo.updatedAt).getTime() > IDLE_MINUTES * 60 * 1000;
 }
 
-// A signed-in homeowner's conversation is theirs alone. One that began without a
-// login and was matched by email or address has no login to compare, so whoever
-// opened it (and so holds its id) carries on.
 function mayContinue(convo, homeownerId) {
   if (!convo.homeownerId || convo.homeownerId === homeownerId) return true;
   return !homeownerId && convo.issueState?.identifiedByLookup === true;
@@ -95,8 +89,6 @@ async function postMessage(req, res) {
     if (!company) {
       return res.status(404).json({ error: "Company not found" });
     }
-    // Suspended tenants get no AI replies (each one is a paid model call).
-    // Unverified companies count too: this public route spends platform-paid AI.
     if (company.suspendedAt || company.verificationStatus !== "VERIFIED") {
       return res.status(403).json({ error: "This assistant is currently unavailable." });
     }
@@ -152,18 +144,17 @@ async function postMessage(req, res) {
     try {
       // The turn before may have just finished: carry on from what it saved.
       convo = await prisma.warrantyConversation.findUnique({ where: { id: convo.id } });
-      result = await processWarrantyTurn({ company, convo, newMsg: message, photoStepDone, portalHomeowner });
+      result = await processWarrantyTurn({ company, convo, newMsg: message, photoStepDone, portalHomeowner, signedIn: actor.viaSession });
     } finally {
       // Before the response: a serverless function can be frozen once it has replied.
       await releaseTurn(convo.id, lease).catch((err) => console.error("[Warranty chat] Could not release the turn:", err.message));
     }
 
     return res.json({
-      conversationId: convo.id,
+      // A second issue gets a new id.
+      conversationId: result.conversationId || convo.id,
       reply: result.reply,
       phase: result.phase,
-      // Choices for this turn, for the client to render as buttons. Empty on
-      // turns that ask an open question.
       options: Array.isArray(result.options) ? result.options : [],
       // Present on the turn the agent asks for photos; the client shows the card.
       photoRequest: result.photoRequest || null,

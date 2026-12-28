@@ -67,8 +67,6 @@ export const PLATFORM_GUIDE = `
 - Overview of upcoming visits, **My Jobs** (each warranty job across every builder; mark work done with notes), **Settings** (name, photo, email, phone, connect Calendly).
 `;
 
-// Public product knowledge only. Do not add customer examples, account data,
-// internal support procedures, credentials, or excerpts from tenant documents.
 export const WEBSITE_PRODUCT_GUIDE = `AI for Homebuilders: public product and workflow guide
 
 Audience and scope

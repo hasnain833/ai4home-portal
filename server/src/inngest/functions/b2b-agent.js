@@ -35,9 +35,6 @@ import {
 const SENDER = "AI for Homebuilders";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ALL_DAYS = "Mon,Tue,Wed,Thu,Fri,Sat,Sun";
-// The platform pays for every reply, and nobody approves them first. Hitting a cap hands
-// the lead to a person.
-// ponytail: fixed caps, make them a Super Admin setting if volume needs tuning.
 const CAPS = { leadPerDay: 6, leadTotal: 30, platformPerDay: 300 };
 const OFFERED_SLOTS = 6;
 const MAX_SLOTS_PER_DAY = 2;
@@ -75,12 +72,6 @@ const GENERAL_PRICE_RE = /\bpric(e|es|ing)\b|\bhow much\b(?!\s+(time|work|effort
 const SPECIFIC_PRICE_RE = /\b(quote|discounts?|proposal|negotiat\w*)\b|\bcontract (terms?|length|review)\b|\b(send|see|review|sign)\b[^.?!]{0,30}\bcontract\b/i;
 const MEMORY_KEYS = ["role", "homes_per_year", "main_interest", "objections"];
 
-/**
- * These rules live in code, so a Prompt Lab version can't remove them. A quote, a discount, a
- * contract or a repeat price question goes to a person. A handoff the AI chose is never undone,
- * because it may have seen something else, like an upset lead or a request for a person.
- * Returns the decision to act on, and whether to tell staff this is a hot lead.
- */
 export function applyPricingRules(ctx, decision) {
   if (!decision || decision.action === "book" || decision.action === "not_interested") return { decision, hotLead: false };
   const said = (ctx.history || []).filter((m) => m.actor === "LEAD");
@@ -123,7 +114,6 @@ export function pickSlots(slots, timezone) {
   return picked;
 }
 
-/** A daily limit lifts once the oldest reply in the 24-hour window ages out; the total limit doesn't lift. */
 async function capReached(leadId, { interested = false } = {}) {
   const agentRows = (where) => prisma.b2BMessage.count({ where: { actor: "AGENT", ...where } });
   const since = new Date(Date.now() - DAY_MS);
@@ -136,7 +126,6 @@ async function capReached(leadId, { interested = false } = {}) {
     return new Date(oldest.createdAt.getTime() + DAY_MS + 60_000).toISOString();
   };
   if ((await agentRows({ leadId })) >= CAPS.leadTotal) return { reason: "the total reply limit for this lead", until: null };
-  // An interested lead still gets an answer today; the lifetime and platform limits above and below still hold.
   if (!interested && (await agentRows({ leadId, createdAt: { gte: since } })) >= CAPS.leadPerDay) {
     return { reason: LEAD_DAILY_LIMIT, until: await liftsAt({ leadId }) };
   }
@@ -268,11 +257,6 @@ export async function decideReply(ctx, { prompts, source = "b2b-agent" } = {}) {
   })) || null;
 }
 
-/**
- * Nobody approves these messages, so anything that looks like a price or a statistic goes to a
- * person. Returns what's wrong, or null.
- * ponytail: catches prices and percentages only, not every invented claim. Tighten from real transcripts.
- */
 export function messageProblem(text, channel, kbChunks = []) {
   const message = String(text || "").trim();
   if (!message) return "the reply was empty";

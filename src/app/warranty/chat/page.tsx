@@ -87,8 +87,6 @@ export default function AIChatPage() {
                     data-tour="widget-embed"
                     className="gap-2 bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white font-medium"
                     size="sm"
-                    // Unavailable until the company is known, so the snippet on
-                    // the other side is never built from an empty id.
                     disabled={!companyId}
                     disabledReason="Loading your company details…"
                   >

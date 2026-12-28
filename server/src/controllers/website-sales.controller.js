@@ -109,8 +109,6 @@ export async function websiteSales(req, res) {
         }
         const next = nextConsultationField(draft);
         if (next) {
-          // The application owns intake questions. AI text is used only for a
-          // substantive visitor question, with any generated questions removed.
           const asksQuestion = /\?|\b(?:how|what|why|explain|tell me|can you|does|do you)\b/i.test(message);
           const answer = asksQuestion ? reply.split(/(?<=[.!?])\s+|\n+/).filter((part) => !part.includes("?")).join(" ") : "";
           let question = invalid || next[1];

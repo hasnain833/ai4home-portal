@@ -16,8 +16,6 @@ type FormInfo = {
   consent: { email: string; sms: string };
 };
 
-// Public, embeddable lead form. Builders drop it on their site in an iframe or
-// share the link; each submission becomes a lead and fires the WEB_FORM trigger.
 export default function LeadFormPage() {
   const params = useParams();
   const companyId = Array.isArray(params.companyId) ? params.companyId[0] : params.companyId;

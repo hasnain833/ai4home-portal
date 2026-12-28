@@ -4,15 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
-/**
- * True once `value` differs from what it was when `active` last turned on (a dialog opening,
- * a form finishing its load). Pass a new `resetKey` after saving to make the current value the baseline.
- */
 export function useDirty<T>(value: T, active = true, resetKey: unknown = null) {
   const snapshot = JSON.stringify(value);
   const [base, setBase] = useState<string | null>(active ? snapshot : null);
   const [prev, setPrev] = useState({ active, resetKey });
-  // Adjusting state while rendering (React's "store info from previous renders" pattern), not in an effect.
   if (prev.active !== active || prev.resetKey !== resetKey) {
     setPrev({ active, resetKey });
     setBase(active ? snapshot : null);
@@ -30,15 +25,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-/**
- * Guards a form with edits that aren't saved yet.
- * - Closing or reloading the tab: the browser's own "Leave site?" prompt.
- * - Clicking a link inside the app: a dialog naming the item, with Save & continue / Discard / Stay.
- * ponytail: the browser Back button is not intercepted. The App Router has no navigation-blocking
- * API, and fighting its popstate handler is fragile; add it if Next ships one.
- *
- * Render the returned `dialog` anywhere in the component.
- */
 export function useUnsavedChanges({
   dirty,
   itemName,
@@ -107,10 +93,6 @@ export function useUnsavedChanges({
     }
   };
 
-  /**
-   * For a form in a dialog: call before closing it (Esc, outside click, Cancel).
-   * Resolves true when it's fine to close: nothing to lose, or the user chose to discard.
-   */
   const confirmDiscard = useCallback(async () => {
     if (!dirtyRef.current) return true;
     return confirm({

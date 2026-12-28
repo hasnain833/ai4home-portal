@@ -22,7 +22,6 @@ function normalizeDraft(body = {}) {
   );
 }
 
-/** The actions are enforced in code, but a prompt that never mentions them would rarely use them. */
 function validateDraft({ systemTemplate, toolDescription, kbEmptyText }) {
   const errors = [];
   if (String(systemTemplate).trim().length < 200) errors.push("The prompt is too short to run the agent safely.");

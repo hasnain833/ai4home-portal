@@ -26,8 +26,6 @@ const FILTERS: { id: string; label: string; match: (c: CompanyRecord) => boolean
   { id: "low_credits", label: "Low credits", match: lowCredits },
 ];
 
-// SRS SMS-12/13: shared-number routing goes once every active builder has its own number
-// and no builder has texted from the shared number for 60 days.
 const SHARED_REPLY_WINDOW_DAYS = 60;
 function smsMigration(companies: CompanyRecord[]) {
   const active = companies.filter((c) => !c.suspendedAt);

@@ -308,8 +308,6 @@ async function eraseLead(companyId, leadId, mode) {
   const lead = await prisma.lead.findFirst({ where: { id: leadId, companyId } });
   if (!lead) return null;
 
-  // Preserve suppression under a hash so opt-out survives erasure without the
-  // list retaining the person's actual contact details.
   const contacts = [normalizeEmail(lead.email), normalizePhone(lead.phone)].filter(Boolean);
   for (const contact of contacts) {
     const existing = await prisma.suppressionList.findUnique({
@@ -430,8 +428,6 @@ export const eraseDataSubject = async (req, res) => {
 
   const companyId = req.user.companyId;
 
-  // Capture what is about to be destroyed so the audit entry is meaningful
-  // after the record no longer exists.
   const before =
     type === "lead"
       ? await prisma.lead.findFirst({

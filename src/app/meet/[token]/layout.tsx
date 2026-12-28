@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 
-// What a phone, email app or chat shows when the booking link is shared. Without this the
-// page inherits the warranty product's title and description from the root layout.
 const title = "Book a time with AI for Homebuilders";
 const description = "Pick a 15-minute slot that suits you. We'll show how leads get answered in minutes.";
 

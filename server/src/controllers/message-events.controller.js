@@ -4,9 +4,6 @@ import { endB2BJourney, exitB2BEnrollments, notifySuperAdmin } from "../lib/b2b.
 import { escapeHtml } from "../lib/utils.js";
 import { ComplianceService } from "../services/compliance-service.js";
 
-// Brevo transactional events -> the MessageUsage column they stamp. Unlisted
-// events are ignored: proxy_open is Apple Mail pre-loading the pixel (not a real
-// open), and a soft bounce or deferral is still retried by Brevo.
 const BREVO_FIELDS = {
   delivered: "deliveredAt",
   opened: "openedAt",
@@ -31,8 +28,6 @@ async function stamp(providerMessageId, field, at) {
     where: { providerMessageId, [field]: null },
     data: { [field]: at },
   });
-  // A click with images blocked never fires the pixel; count it as opened too
-  // so the funnel never shows more clicks than opens.
   if (field === "clickedAt") {
     await prisma.messageUsage.updateMany({
       where: { providerMessageId, openedAt: null },
@@ -65,10 +60,6 @@ async function flagB2BDeliveryFailure(providerMessageId, describe) {
 
 const PERMANENT_EMAIL_FAILURES = new Set(["hard_bounce", "invalid_email", "blocked"]);
 
-/**
- * Repeatedly mailing a dead address hurts delivery for every other lead. Stop scheduled email and
- * tell staff. It isn't recorded as an unsubscribe: the person never asked for that.
- */
 async function stopEmailingBadAddress(providerMessageId, evt) {
   const usage = await prisma.messageUsage.findFirst({
     where: { providerMessageId, source: { in: ["b2b-campaign", "b2b-agent", "b2b-meeting"] }, outcome: "sent" },
@@ -86,12 +77,6 @@ async function stopEmailingBadAddress(providerMessageId, evt) {
 
 const SUPPRESSING = new Set(["BOUNCED", "COMPLAINED", "UNSUBSCRIBED"]);
 
-/**
- * A builder lead's spam complaint, Brevo unsubscribe or hard bounce suppresses the address and
- * opts the lead out (announcement counts move too). The company comes from the metered send.
- * Runs once per event: on the first stamp, or always for the suppressing events, which have
- * no stamp column (suppressing twice is harmless).
- */
 async function applyLeadEmailEvent(evt, stamped) {
   const category = ComplianceService.mapEventCategory(evt?.event);
   const key = evt?.["X-Mailin-custom"];

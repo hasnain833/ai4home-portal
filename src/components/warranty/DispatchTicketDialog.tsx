@@ -54,8 +54,6 @@ export const TRADE_CATEGORIES = [
   "General Warranty",
 ];
 
-// No date here: dispatch emails the homeowner a link to pick a time — from the
-// assignee's availability, or the company's hours when no one is assigned.
 const UNASSIGNED = "none";
 
 const EMPTY_DISPATCH_FORM = {

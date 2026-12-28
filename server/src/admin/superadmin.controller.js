@@ -11,7 +11,6 @@ import { leavingEnterprise } from "../lib/plan-limits.js";
 import { FEATURES, cleanFeatureOverrides, resolveFeatures } from "../lib/features.js";
 import { SMS_STATUS, forgetCompanySender, toE164 } from "../services/sms.service.js";
 
-/** Company rows with this month's texts, cost and charges, and short-lived links to their documents. */
 async function companyRows(where) {
 const monthStart = new Date();
 monthStart.setUTCDate(1);
@@ -212,10 +211,8 @@ const featureState = (company) => ({
 });
 const FEATURE_SELECT = { id: true, plan: true, features: true, warrantyEnabled: true, salesEnabled: true, setupFeeCents: true, setupFeePaidAt: true, subscriptionStatus: true };
 
-/** Stripe keeps charging whatever we change here, so a change on a paying company needs an explicit yes. */
 const needsStripeConfirm = (company, req) => LIVE_STATUSES.has(company.subscriptionStatus) && req.body?.confirm !== true;
 
-/** Premium setup fee in whole dollars ($500–$1,500), or null for none. Charged once at Premium checkout. */
 export const updateCompanySetupFee = async (req, res) => {
   const dollars = req.body?.dollars;
   if (dollars !== null && !(Number.isInteger(dollars) && dollars >= 500 && dollars <= 1500)) {
@@ -247,9 +244,6 @@ export const updateCompanyPlan = async (req, res) => {
     return res.status(409).json({ code: "STRIPE_LIVE", message: "This company pays through Stripe. Stripe keeps charging the old price, and its next update puts the old plan back. Confirm to change the plan anyway." });
   }
   await prisma.company.update({ where: { id: companyId }, data: { plan, ...leavingEnterprise(before.plan, plan) } });
-  // Without a live Stripe subscription nothing else grants credits: start the plan's month now.
-  // The daily billing job renews it each month after.
-  // One grant a month: a switch inside the month waits for the daily job's next renewal.
   const now = new Date();
   const renewed = await prisma.company.findUnique({ where: { id: companyId }, select: { creditRenewedAt: true } });
   const grantedRecently = renewed?.creditRenewedAt && +renewed.creditRenewedAt > new Date(now).setMonth(now.getMonth() - 1);

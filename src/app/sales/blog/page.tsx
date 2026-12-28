@@ -140,8 +140,6 @@ export default function BlogDraftingPage() {
   const [reading, setReading] = useState<LibraryArticle | null>(null);
   const locked = !!selectedPost?.platformContentId;
 
-  // Note: no synchronous setState here (loading starts true) so this is safe to
-  // call directly from an effect without triggering cascading renders.
   const fetchPosts = useCallback(async () => {
     try {
       const data = await api("");

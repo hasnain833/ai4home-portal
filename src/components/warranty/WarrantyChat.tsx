@@ -13,8 +13,6 @@ import { Send, Bot, User, Loader2, Plus } from "lucide-react";
 import PromptSuggestions from "./PromptSuggestions";
 import PhotoRequestCard from "./PhotoRequestCard";
 
-// The portal assistant may point to the homeowner's manual as [label](/warranty/manual#section).
-// Only that path becomes a link; any other Markdown link stays plain text.
 const MANUAL_LINK_RE = /\[([^\]\n]{1,80})\]\((\/warranty\/manual(?:#[a-z-]{1,30})?)\)/g;
 
 function withManualLinks(text: string) {
@@ -116,8 +114,6 @@ export default function WarrantyChat({
 
   const [conversationId, setConversationId] = useState<string | null>(null);
 
-  // The portal goes through the session so the server knows who is logged in;
-  // the embed has only a companyId and treats every visitor as a homeowner.
   const chatEndpoint = isWidget ? "/api/public/warranty/chat" : "/api/warranty/chat";
 
   const hasUserMessages = messages.some((m) => m.role === "user");
@@ -215,8 +211,6 @@ export default function WarrantyChat({
           <p className="text-xs text-white/80">Online</p>
         </div>
 
-        {/* Starts over: clears the thread and drops the conversation id, so the
-            next message opens a new conversation on the server. */}
         {messages.length > 0 && (
           <button
             type="button"
@@ -276,8 +270,6 @@ export default function WarrantyChat({
                 </div>
               </div>
             </div>
-            {/* Only while it is the latest turn: once the homeowner answers,
-                the agent has moved on and the card would be stale. */}
             {msg.photoRequest && msg.id === messages[messages.length - 1]?.id && (
               <PhotoRequestCard
                 companyId={companyId}

@@ -1,6 +1,3 @@
-// Sales Coach for builders: a builder's sales team practises selling homes to
-// home buyers. Scenarios live in code; sessions live in PlatformSetting, one
-// row each, tagged with the company.
 import prisma from "./prisma.js";
 
 export const TURN_LIMIT = 20;
@@ -18,7 +15,6 @@ export const SKILLS = [
   { key: "closing", label: "Closing / next step", weight: 15, five: "Clearly asks for the next step (tour, return visit, lender meeting, homesite hold or contract appointment), offers specific times, and confirms details.", one: "Never asks, or ends with \"let me know\"." },
 ];
 
-/** Weighted total out of 100. Up to two emphasised skills count double, then weights renormalise (SRS 8.1). */
 export function overallScore(scores, emphasis = []) {
   const doubled = emphasis.slice(0, 2);
   const weights = SKILLS.map((s) => s.weight * (doubled.includes(s.key) ? 2 : 1));
@@ -37,7 +33,6 @@ export function band(overall) {
 const clip = (v, n) => String(v ?? "").trim().slice(0, n);
 const list = (v, max, n = 400) => (Array.isArray(v) ? v : []).map((x) => clip(x, n)).filter(Boolean).slice(0, max);
 
-/** Turns the model's raw scoring output into a Scorecard; the server, not the model, does the maths. */
 export function buildScorecard(scenario, raw, { goalReached, hintsUsed }) {
   const byKey = new Map((Array.isArray(raw?.skills) ? raw.skills : []).map((s) => [s?.key, s]));
   const skills = SKILLS.map((sk) => {
@@ -69,10 +64,6 @@ export function buildScorecard(scenario, raw, { goalReached, hintsUsed }) {
     rubricVersion: PROMPT_VERSION,
   };
 }
-
-// ─── Scenarios: home buyers ───────────────────────────────────────────────
-// ponytail: scenarios are code, not data, and the same for every builder; move to a table when builders need their own.
-// Personas never name a builder or a price: the trainee answers from their own company's material.
 
 export const SCENARIOS = [
   {
@@ -236,11 +227,6 @@ export const findScenario = (id) => SCENARIOS.find((s) => s.id === id) || null;
 /** What the trainee may see before scoring: no hidden facts, objections or opener (FR-RP-03). */
 export const publicScenario = ({ hidden, objections, opener, ...rest }) => rest;
 
-// ─── Sessions ─────────────────────────────────────────────────────────────
-// ponytail: one PlatformSetting row per session (key "sales-coach.builder-session.<id>"), filtered by
-// company in the query and scanned in JS. Move to a CoachSession table once rows reach the thousands.
-// New prefix: the old AI4Home-team sessions ("sales-coach.session.*") have no company and are never listed.
-
 const PREFIX = "sales-coach.builder-session.";
 
 export async function saveSession(session) {
@@ -262,7 +248,6 @@ export async function deleteSessions(ids) {
   if (ids.length) await prisma.platformSetting.deleteMany({ where: { key: { in: ids.map((id) => PREFIX + id) } } });
 }
 
-/** One company's sessions, newest first, optionally for one user. In-progress sessions idle 24h are closed (SRS 10.1). */
 export async function listSessions(companyId, userId = null) {
   if (!companyId) return [];
   const rows = await prisma.platformSetting.findMany({
@@ -314,9 +299,6 @@ export function teamSummary(sessions, members, now = new Date()) {
   });
 }
 
-// ─── Real work: appointment prep and debrief ───────────────────────────────
-// ponytail: one PlatformSetting row per appointment and kind; move to a table with the sessions.
-
 const RECORD_PREFIX = { prep: "sales-coach.prep.", debrief: "sales-coach.debrief." };
 
 export async function getRecord(kind, appointmentId) {
@@ -340,7 +322,6 @@ export async function debriefedIds(appointmentIds) {
   return new Set(rows.map((r) => r.key.slice(RECORD_PREFIX.debrief.length)));
 }
 
-/** Average 1-5 per skill over scored role-plays, and the weakest skill. Null when nothing is scored. */
 export function skillSummary(sessions) {
   const scored = sessions.map((s) => s.scorecard).filter(Boolean);
   if (!scored.length) return null;
@@ -358,7 +339,6 @@ export function skillSummary(sessions) {
   };
 }
 
-/** Up to `n` scenarios: ones that train the weakest skill first, untried before tried, easier first. */
 export function recommendScenarios(sessions, weakest, n = 2) {
   const tried = new Set(sessions.map((s) => s.scenarioId));
   const level = { Easy: 0, Medium: 1, Hard: 2 };

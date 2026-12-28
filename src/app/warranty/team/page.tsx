@@ -59,8 +59,6 @@ interface StaffMember {
   salesPermissions?: string[];
 }
 
-// Shape of the permission catalogue the server ships alongside the staff list, so
-// the UI never keeps its own copy of the keys.
 type PermissionCatalogue = Record<string, { label: string; description: string }>;
 
 export default function TeamManagementPage() {
@@ -589,9 +587,6 @@ export default function TeamManagementPage() {
                     </p>
                   </div>
 
-                  {/* SRS §4.12 / §2.2: a Builder Member operates "per permissions
-                      granted by the Builder Admin". Everything not ticked here is
-                      refused server-side, not merely hidden. */}
                   {user?.hasSalesAccess && Object.keys(permissionCatalogue).length > 0 && (
                     <div className="space-y-2 border-t pt-4">
                       <Label>Sales permissions</Label>

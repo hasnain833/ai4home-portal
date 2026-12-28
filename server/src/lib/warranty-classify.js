@@ -1,4 +1,5 @@
 import { toolCall } from "./llm.js";
+import { SEVERITY, detectHazard, matchesUnnegated } from "./warranty-hazards.js";
 
 export const TICKET_PRIORITIES = ["NORMAL", "MEDIUM", "HIGH", "URGENT"];
 
@@ -17,8 +18,6 @@ export function priorityLabel(priority) {
 const EMERGENCY_PATTERNS = [
   /\bgas\s*(leak|smell|odor|odour)\b/i,
   /\bsmell(ing)?\s+gas\b/i,
-  /\bcarbon\s*monoxide\b/i,
-  /\bco\s*(detector|alarm)\s*(is\s*)?(going off|alarming|beeping)\b/i,
   /\b(house|home|kitchen|garage|attic|electrical|grease)?\s*fire\s*(is\s*)?(started|starting|spreading|burning|broke out)\b/i,
   /\b(there\s+is|there's|we\s+have|i\s+have)\s+a\s+fire\b/i,
   /\bon\s+fire\b/i,
@@ -96,7 +95,8 @@ const CLASSIFY_TOOL = {
       is_emergency: {
         type: "boolean",
         description:
-          "True only for a life-safety emergency: gas leak, fire, smoke, active flooding, sewage backup, exposed live wiring, or structural collapse.",
+          "True only for a life-safety emergency happening right now: gas leak, carbon monoxide, fire, smoke, sparks, active flooding, sewage backup, exposed live wiring, or structural collapse. " +
+          "False for a water stain, a drip, a leak that is slow or shut off, rain coming through a roof with nobody in danger, a breaker that keeps tripping, or a dead light or outlet.",
       },
       summary: {
         type: "string",
@@ -118,12 +118,12 @@ If a detail was never mentioned, return an empty string for it rather than guess
 
 export function matchesEmergencyPattern(text) {
   const s = String(text || "");
-  return EMERGENCY_PATTERNS.some((re) => re.test(s));
+  return detectHazard(s)?.severity === SEVERITY.EMERGENCY || EMERGENCY_PATTERNS.some((re) => matchesUnnegated(re, s));
 }
 
 export function matchesWaterLeak(text) {
   const s = String(text || "");
-  return WATER_LEAK_PATTERNS.some((re) => re.test(s));
+  return WATER_LEAK_PATTERNS.some((re) => matchesUnnegated(re, s, { inside: true }));
 }
 
 export function homeownerLinesOnly(context) {

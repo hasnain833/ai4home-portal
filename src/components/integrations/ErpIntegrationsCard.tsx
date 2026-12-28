@@ -9,8 +9,6 @@ import { Database, Zap, Plug, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 
-// All three are placeholders until we have real vendor API access; the server
-// refuses to save keys for them (COMING_SOON_PLATFORMS in erp-service.js).
 const PLATFORMS = [
   { id: "BUILTOPIA", label: "Builtopia", description: "New home construction management and warranty tracking platform.", icon: Database },
   { id: "BUILDERTREND", label: "Buildertrend", description: "Cloud-based construction project management for homebuilders.", icon: Zap },

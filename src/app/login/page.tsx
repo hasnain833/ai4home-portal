@@ -70,8 +70,6 @@ function AuthContainer() {
     }
   }, []);
 
-  // Signup states
-  // Signup states
   const [companyName, setCompanyName] = useState("");
   const [companyEmail, setCompanyEmail] = useState("");
   const [companyPhone, setCompanyPhone] = useState("");
@@ -125,8 +123,6 @@ function AuthContainer() {
   }, [searchParams]);
 
 
-  // The signup verification email links here with a one-time token: trading it
-  // for a session confirms the email, signs the builder in and opens the dashboard.
   useEffect(() => {
     const tokenHash = searchParams.get("token_hash");
     if (!tokenHash || searchParams.get("type") !== "signup" || verifying.current) return;
@@ -697,8 +693,6 @@ function AuthContainer() {
                 >
                   Create account
                 </button>
-                <span className="mx-2.5 text-white/50">·</span>
-                <Link href="/pricing" className={linkClass}>Plans &amp; pricing</Link>
               </p>
             ) : mode === "forgot" || mode === "code" ? (
               <button

@@ -106,8 +106,6 @@ const STATUS_META: Record<Status, { label: string; cls: string }> = {
 const STATUSES = Object.keys(STATUS_META) as Status[];
 const PAGE_SIZE = 10;
 
-// Column headings the importer understands (it also accepts common variants,
-// e.g. "List Price", "Beds", "Floor Plan").
 const TEMPLATE_HEADERS = [
   "Community", "Address", "City", "State", "Zip", "Lot", "Plan",
   "Price", "Beds", "Baths", "Sqft", "Status", "Move In", "Description",
@@ -193,8 +191,6 @@ export default function SalesHomesPage() {
     errors: { row: number; message: string }[];
   } | null>(null);
 
-  // Fetches without touching `loading` first, so the mount effect sets state
-  // only after the requests come back.
   const fetchAll = useCallback(async () => {
     try {
       // Communities are optional here; a failure there must not hide the homes.
@@ -234,8 +230,6 @@ export default function SalesHomesPage() {
     });
   }, [homes, search, communityFilter, statusFilter]);
 
-  // Clamped rather than reset in an effect: a filter that shrinks the list
-  // just lands on its last page.
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
   const pageRows = visible.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);

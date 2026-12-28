@@ -8,7 +8,6 @@ import { autoEnrollB2BLeads } from "../../services/b2b-auto-nurture.js";
 
 const REMINDER_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-/** Catches any new lead a creation path missed, and moves old journey leads into the 180-day nurture. */
 export const b2bAutoNurtureSweep = inngest.createFunction(
   { id: "b2b-auto-nurture-sweep", triggers: [{ cron: "*/15 * * * *" }] },
   async ({ step }) => {
@@ -38,8 +37,6 @@ export const b2bMeetingReminders = inngest.createFunction(
       const setting = await getB2BAvailability();
       let sent = 0;
       for (const appointment of rows) {
-        // Same 8am-9pm rule as every other text. Outside it, a later run picks this up;
-        // a meeting that starts before the window opens just keeps its confirmation.
         if (!insideSendWindow(appointment.b2bLead, new Date(now))) continue;
         const { timezone, known } = b2bLeadTimezone(appointment.b2bLead);
         if (await sendMeetingReminder(appointment, formatSlotLabel(appointment.startTime, known ? timezone : setting.timezone))) sent++;

@@ -79,8 +79,6 @@ export async function requireAuth(req, res, next) {
       // Signed out elsewhere, or the admin was removed: the signature alone isn't enough.
       const payload = verified && (await isSessionCurrent(verified)) ? verified : null;
       if (!payload) {
-        // An expired/revoked admin cookie must not shadow a valid company login.
-        // Clear both historical names and still require a verified Supabase token.
         invalidSuperadminSession = true;
         const { maxAge: _maxAge, ...clearOptions } = SESSION_COOKIE_OPTIONS;
         res.clearCookie("superadmin_session", clearOptions);
@@ -121,8 +119,6 @@ export async function requireAuth(req, res, next) {
 
     if (!token && req.headers.cookie) {
       let tokenKeys = Object.keys(cookies).filter(
-        // PKCE's auth-token-code-verifier is not a session chunk. Combining it
-        // with the session cookie corrupts an otherwise valid access token.
         (k) => /(?:^|-)(?:auth-token|access-token)(?:\.\d+)?$/.test(k),
       );
 
@@ -222,8 +218,6 @@ export async function requireAuth(req, res, next) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
-    // Super Staff work only in the Super Admin portal: no company, no tenant
-    // workspace, and each admin area is checked per route by requireAdmin().
     if (dbUser.role === "SUPER_STAFF") {
       req.user = {
         id: dbUser.id,
@@ -313,11 +307,6 @@ export function requireWorkspace(workspace) {
   };
 }
 
-/**
- * Refuses a request when the Super Admin has switched `key` off for the user's company
- * (see lib/features.js). Super Admin and Super Staff are never blocked.
- */
-
 export function requireCompany(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ message: "Unauthorized" });
@@ -330,8 +319,6 @@ export function requireCompany(req, res, next) {
   next();
 }
 
-// The API side of the portal's VerificationGate: until a company is approved,
-// its warranty workspace is locked. Uploading the documents stays open.
 export function requireVerifiedCompany(req, res, next) {
   if (req.user?.isSuperAdmin || req.user?.companyVerified) return next();
   return res.status(403).json({
@@ -377,8 +364,6 @@ export function requirePermission(permission) {
   };
 }
 
-// Route guard for the Super Admin portal: the Super Admin, or Super Staff
-// holding at least one of the given areas.
 export function requireAdmin(...permissions) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ message: "Unauthorized" });
@@ -390,8 +375,6 @@ export function requireAdmin(...permissions) {
   };
 }
 
-// In-handler check. Fails closed: Super Staff pass only on a route whose
-// requireAdmin() guard already approved them; anything unguarded stays Super Admin-only.
 export function denyUnlessAdminAccess(req, res) {
   if (!req.user?.isSuperAdmin && req.adminAccess !== true) {
     res.status(403).json({ message: "Unauthorized" });
@@ -400,10 +383,6 @@ export function denyUnlessAdminAccess(req, res) {
   return false;
 }
 
-/**
- * Builds a Super Admin route handler: checks access, then logs and answers 500 on an unexpected error.
- * Usage: `const wrap = adminHandler("B2B Nurture"); wrap("Loading content", fn)`. Pass `{ admin: false }` for a public route.
- */
 export const adminHandler = (tag) => (label, fn, { admin = true } = {}) => async (req, res) => {
   try {
     if (admin && denyUnlessAdminAccess(req, res)) return;

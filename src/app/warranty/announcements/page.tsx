@@ -1,9 +1,5 @@
 "use client";
 
-// Homeowner announcements. Demo page (client: static pages are fine for the demo):
-// - Builder announcements are sample data. Later the builder posts one-off announcements.
-// - The notification schedule is real dates: fixed steps counted from the home's closing date (COE).
-//   Nothing is sent yet; later these go out by email/text per the homeowner's alert settings.
 import { useEffect, useState } from "react";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";

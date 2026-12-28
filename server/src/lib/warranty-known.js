@@ -128,8 +128,32 @@ export function reportsProblemFixed(text) {
   return !reportsProblemStillPresent(reply) && !/\b(?:not|isn't|is not|hasn't|has not|never)\b.{0,20}\b(?:fixed|resolved|working|stopped)\b/i.test(reply) && /\b(?:it's fixed|it is fixed|problem is fixed|issue is resolved|(?:it|everything) (?:is )?work(?:s|ing)(?: fine)? now|(?:it|everything) works (?:great|fine|again)|(?:it's|it is) working (?:again|fine|great)|that (?:did it|did the trick|worked|fixed it)|(?:leak|leaking|drip|dripping) (?:has )?stopped)\b/i.test(reply);
 }
 
+// Router's reading, or word matching if it failed.
+export function replySignals(reading, text) {
+  if (reading) {
+    return {
+      read: true,
+      stepDone: reading.step === "done",
+      stepBlocked: reading.step === "cannot",
+      fixed: reading.problem === "fixed",
+      still: reading.problem === "still_happening",
+      back: reading.problem === "back",
+    };
+  }
+  return {
+    read: false,
+    stepDone: reportsStepDone(text),
+    stepBlocked: reportsStepBlocked(text),
+    fixed: reportsProblemFixed(text),
+    still: reportsProblemStillPresent(text),
+    back: reportsProblemBack(text),
+  };
+}
+
 export function isPhotoStepReply(text) {
   const reply = normalizedReply(text);
+  // "Skip. Is it covered?" still skips.
+  if (/^(?:skip|done)\b/i.test(reply)) return true;
   if (/\?\s*$/.test(reply)) return false;
   if (/^(?:done|skip|skip (?:it|that|photos)|no photos|already done|i already did that)[.!]*$/i.test(reply)) return true;
   if (reportsStepDone(reply) || reportsStepBlocked(reply)) return true;
@@ -139,9 +163,6 @@ export function isPhotoStepReply(text) {
   return /\b(?:added|uploaded|attached|sent|already|skip|can't|cannot|unable|don't have|do not have|don't want|do not want|prefer not|no)\b/i.test(reply);
 }
 
-// `latest` is the homeowner's newest message: what it names replaces an earlier
-// answer, so "actually it's the upstairs bathroom" corrects the location.
-// ponytail: keyword match, so a message naming two rooms keeps the longer name, not the corrected one.
 export function absorbIssueDetails(issueState, text, latest = "") {
   const newLocation = detectLocation(latest);
   const location = newLocation || detectLocation(text);
@@ -153,8 +174,6 @@ export function absorbIssueDetails(issueState, text, latest = "") {
   const fixture = detectFixture(latest) || (!issueState.fixtureHint && detectFixture(text));
   if (fixture) issueState.fixtureHint = fixture;
 
-  // "The tub tap is dripping" has already answered "where in the home is it?" —
-  // but that is our inference, so it is marked as one.
   if (!issueState.locationHint && issueState.fixtureHint) {
     const implied = FIXTURE_ROOMS[issueState.fixtureHint];
     if (implied) {
@@ -200,11 +219,10 @@ export function describeKnown({
   homeowner = null,
   community = null,
   issueState = {},
+  questionLimit = 3,
 } = {}) {
   // Verified by the system.
   const lines = [];
-  // Homeowner's own words — observations they may correct. Kept out of the
-  // verified list, and their free text stays in the conversation, not here.
   const reported = [];
 
   if (homeowner?.name) lines.push(`Homeowner: ${homeowner.name}`);
@@ -242,8 +260,6 @@ export function describeKnown({
       reported.push("They report having completed the safety step. Do not ask them to repeat or confirm it again.");
   }
 
-  // What just happened to the lookup, in the same breath as the facts, because
-  // the model writes the reply that has to account for it.
   const events = [];
   if (issueState.justIdentified) {
     events.push(
@@ -259,10 +275,16 @@ export function describeKnown({
         "A request cannot be logged without finding their file, so do not offer to. Do not guess at a property.",
     );
   }
+  if (issueState.verify) {
+    events.push(
+      "Waiting for a 6-digit code: the system emailed one if the address they gave is on a warranty file. You do not know whether it is, so never say it was or was not found. " +
+        "Ask for the code, not for their email or address. If it has not arrived, they can check spam or the spelling, or send the email address again for a new code.",
+    );
+  }
   if (issueState.stepDone) {
     events.push(
       `The homeowner has told you ${issueState.stepDone} time(s) that they already did what was asked. ` +
-        "Do not ask them to do it, try it, or confirm it again. If the problem is still there, move to logging it (transition_phase RESOLVE).",
+        "Do not ask them to do it, try it, or confirm it again. Carry on with the next question or step, or move to logging it (transition_phase RESOLVE).",
     );
   }
   if (issueState.stepBlocked) {
@@ -270,9 +292,9 @@ export function describeKnown({
       "The homeowner said they cannot do a step you gave them. Do not ask them to try it again — move on, or log it for the warranty team.",
     );
   }
-  if ((issueState.diagnoseTurns || 0) >= 3) {
+  if ((issueState.diagnoseTurns || 0) >= questionLimit) {
     events.push(
-      "You have already asked your three diagnostic questions. Do not ask another — move to logging it (transition_phase RESOLVE).",
+      "You have already asked all your diagnostic questions. Do not ask another — move to logging it (transition_phase RESOLVE).",
     );
   }
   if (Array.isArray(issueState.propertyChoices) && issueState.propertyChoices.length > 1) {

@@ -1,5 +1,3 @@
-// Super Admin → News: review scraped candidates, combine them with AI, write and publish posts.
-// Builders see only PUBLISHED posts (GET /api/sales/news).
 import prisma from "../lib/prisma.js";
 import { adminHandler } from "../middlewares/auth.js";
 import { writeAuditLog } from "../lib/audit.js";

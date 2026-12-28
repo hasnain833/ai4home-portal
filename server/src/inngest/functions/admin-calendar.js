@@ -1,5 +1,3 @@
-// Mirrors Super Admin meetings into the assigned person's Google/Outlook calendar.
-// A meeting is due when it changed since its last sync; each run works through the due ones.
 import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { appUrl, getB2BAvailability } from "../../lib/b2b.js";
@@ -48,8 +46,6 @@ async function syncMeeting(id, setting, connections) {
     eventId = await upsertEvent(target, eventId, details(meeting, setting));
     eventOwner = ownerId;
   }
-  // Raw, so updatedAt (which other syncs watch) is left alone; synced up to this read, so a change
-  // made meanwhile is still due next time.
   await prisma.$executeRaw`UPDATE "SalesAgentAppointment" SET "calendarEventId" = ${eventId}, "calendarOwnerId" = ${eventOwner}, "calendarSyncedAt" = ${meeting.updatedAt} WHERE id = ${id}`;
 }
 

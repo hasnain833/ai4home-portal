@@ -25,7 +25,6 @@ type CoachPrompt = {
 const EDITOR_TABS = [["prompt", "Prompts"], ["kb", "Knowledge base", BookOpen]] as const;
 const API = "/api/admin/sales-coach/prompts";
 
-/** Prompt Lab tab for the builders' Sales Coach: four prompts (save = live for every builder) and its shared knowledge base. */
 export default function SalesCoachLab() {
   const [saved, setSaved] = useState<CoachPrompt[] | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});

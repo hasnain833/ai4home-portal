@@ -57,7 +57,6 @@ const mutedPill = "inline-flex items-center rounded-full bg-[#eef3f6] px-2.5 py-
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 
-/** Super Admin → Content: news, blog articles and calendar ideas. Builders only get what is published here. */
 export default function AdminContentPage() {
   const [view, setView] = useState<View>("NEWS");
   const kind: Kind = view === "IDEA" ? "IDEA" : "BLOG";

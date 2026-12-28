@@ -132,8 +132,6 @@ export const updateAppointment = async (req, res) => {
       return res.status(404).json({ message: "Appointment not found" });
     }
 
-    // A resolved claim is closed for good, and so is its schedule. The card
-    // hides these controls, but the rule belongs here too.
     if (existing.ticket?.status === "RESOLVED") {
       return res.status(400).json({
         message: "This claim is resolved — its visits can no longer be changed.",
@@ -170,8 +168,6 @@ export const updateAppointment = async (req, res) => {
     if (location !== undefined) data.location = location?.trim() || null;
     if (notes !== undefined) data.notes = notes?.trim() || null;
 
-    // Keep the trade's Calendly in step. A new time is booked there first, so
-    // staff can't move a visit to a time the trade isn't free.
     const tradeId = existing.ticket?.assignedStaffId;
     const moving = data.scheduledAt && data.scheduledAt.getTime() !== existing.scheduledAt.getTime();
     const cancelling = status === "CANCELLED" && existing.status !== "CANCELLED";

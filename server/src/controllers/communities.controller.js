@@ -192,8 +192,6 @@ export const deleteCommunity = async (req, res) => {
       });
     }
 
-    // Unlinked docs would fall back to "shared by all communities", turning one
-    // community's rules into everyone's.
     if (community._count.warrantyKBs > 0) {
       return res.status(400).json({
         message:

@@ -413,8 +413,6 @@ export const getMappingVersions = async (req, res) => {
   return res.json(versions);
 };
 
-// SW-CRM-004: restore a past mapping version. Takes effect on subsequent syncs —
-// an in-flight sync already snapshotted its mappings at the start of its run.
 export const rollbackMappingVersion = async (req, res) => {
   if (!req.user || !req.user.companyId) {
     return res.status(403).json({ message: "No company associated" });
@@ -556,8 +554,6 @@ export const bulkImport = async (req, res) => {
 
     const sfFields = ["Id", ...activeMappings.map(m => m.salesforceField)];
     const uniqueFields = [...new Set(sfFields)];
-    // Drop any mapped fields that don't exist on Lead in this org (e.g.
-    // MobilePhone or custom fields) so the query doesn't fail with INVALID_FIELD.
     const { fields: queryableFields, skipped } = await filterQueryableFields(client, "Lead", uniqueFields);
     if (skipped.length) {
       console.warn(`[Salesforce Bulk Import] Skipping fields not present on Lead in this org: ${skipped.join(", ")}`);

@@ -9,8 +9,6 @@ import { pushLeadToSalesforce } from "../services/salesforce-writeback.js";
 
 const EMAIL_RE = /^[^\s@]+@([^\s@.,]+\.)+[^\s@.,]{2,}$/;
 
-// Shown next to the checkboxes and stored with the lead, so the record says
-// exactly what the person agreed to.
 const consentText = (company) => ({
   email: `I'd like to receive emails from ${company} about homes, communities and offers. I can unsubscribe at any time.`,
   sms: `I agree to receive text messages from ${company} about homes and appointments at the number provided. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Consent is not a condition of purchase.`,
@@ -39,8 +37,6 @@ export const getLeadForm = async (req, res) => {
 
 export const submitLeadForm = async (req, res) => {
   const b = req.body || {};
-  // Plain HTML forms from the builder's own site can send people back to a
-  // thank-you page of theirs.
   const redirect = /^https?:\/\//i.test(String(b.redirect || "")) ? String(b.redirect) : null;
   const done = () => (redirect ? res.redirect(303, redirect) : res.status(201).json({ success: true }));
 
@@ -78,8 +74,6 @@ export const submitLeadForm = async (req, res) => {
     const existing = await findDuplicateLead(company.id, email, phone);
     let lead;
     if (existing) {
-      // Fill gaps only, and only ever add consent: an unticked box on a second
-      // visit is not an opt-out.
       lead = await prisma.lead.update({
         where: { id: existing.id },
         data: {

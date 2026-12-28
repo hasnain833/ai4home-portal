@@ -84,7 +84,6 @@ export const connectPlatformSalesforce = wrap("Connecting Salesforce", async (re
   });
 });
 
-/** Called by the shared Salesforce callback when the state is the platform's. Returns where to send the browser. */
 export async function finishPlatformSalesforceConnect(stateData, code) {
   const done = (query) => `${portalUrl()}/admin/salesforce?${query}`;
   try {
@@ -133,7 +132,6 @@ export const disconnectPlatformSalesforce = wrap("Disconnecting Salesforce", asy
   res.json({ ok: true });
 });
 
-/** Asks Salesforce what this connection may read and write, plus the Lead statuses and our optional fields. */
 export const checkPlatformSalesforceAccess = wrap("Checking access", async (_req, res) => {
   const client = await platformSalesforceClient();
   const [global, fields, statuses, limits, userLinkField] = await Promise.all([

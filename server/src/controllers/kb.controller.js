@@ -33,8 +33,6 @@ import { formatFileSize } from "../lib/utils.js";
 export const getSalesKB = async (req, res) => {
   try {
     const documents = await prisma.salesKB.findMany({
-      // scope pins this to the company tier: a null companyId would otherwise
-      // become `IS NULL` and match PLATFORM rows.
       where: { scope: "COMPANY", companyId: req.user.companyId, isDeleted: false },
       orderBy: { createdAt: "desc" },
     });
@@ -140,8 +138,6 @@ export const uploadSalesKBDocument = async (req, res) => {
 
     const document = await createWithPlanLimit(req.user.companyId, "kbDocuments", (tx) => tx.salesKB.create({
       data: {
-        // This screen only ever writes the company tier. The platform tier is
-        // managed by super-admins in the Prompt Lab.
         scope: "COMPANY",
         companyId,
         name: originalName,

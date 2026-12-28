@@ -40,7 +40,6 @@ const FIELDS: Record<Hub, [string, string, string][]> = {
 const toDraft = (r: HubRates) =>
   Object.fromEntries((["warranty", "sales"] as Hub[]).map((h) => [h, Object.fromEntries(Object.entries(r[h]).map(([k, v]) => [k, String(v)]))])) as Record<Hub, Record<string, string>>;
 
-/** Rates behind the hub dashboards' modeled savings. Without a company, edits the platform-wide rates. */
 export function HubRatesForm({ endpoint, company }: { endpoint: string; company?: boolean }) {
   const [data, setData] = useState<Payload | null>(null);
   const [draft, setDraft] = useState<Record<Hub, Record<string, string>> | null>(null);

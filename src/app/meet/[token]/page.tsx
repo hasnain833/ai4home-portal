@@ -16,7 +16,6 @@ type BookingData = {
   slots: Slot[];
 };
 
-// A lead's personal link carries its booking token (a UUID); anything else is a team member's link name.
 const LEAD_TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** /meet/<token> books a campaign lead; /meet/<link-name> books a meeting with one team member. */

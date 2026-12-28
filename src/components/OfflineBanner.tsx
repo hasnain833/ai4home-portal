@@ -17,10 +17,6 @@ function subscribe(onChange: () => void) {
 // Seconds to wait before each automatic attempt; the last value repeats.
 const BACKOFF_S = [2, 4, 8, 15, 30];
 
-/**
- * App-wide connection status. Offline (the browser says so) and reconnecting (the browser is
- * online but our server didn't answer) both keep the page as it is; nothing already loaded is hidden.
- */
 export function OfflineBanner() {
   const online = useSyncExternalStore(subscribe, () => navigator.onLine, () => true);
   const [serverLost, setServerLost] = useState(false);
@@ -65,7 +61,6 @@ export function OfflineBanner() {
     setServerLost(true);
   }, [recovered]);
 
-  // While online but unreachable, try again on a growing delay. Offline: wait for the browser's "online".
   useEffect(() => {
     if (!lost) return;
     shown.current = true;

@@ -11,8 +11,6 @@ export const getKnowledgeBaseDocs = async (req, res) => {
     const session = req.user;
 
     const docs = await prisma.warrantyKB.findMany({
-      // scope pins this to the company tier — a null companyId would otherwise
-      // become `IS NULL` and match the shared PLATFORM documents.
       where: { scope: "COMPANY", companyId: session.companyId, isActive: true },
       orderBy: { createdAt: "desc" },
       include: { community: { select: { id: true, name: true, color: true } } },
@@ -83,8 +81,6 @@ export const uploadKnowledgeBaseDoc = async (req, res) => {
     const url = publicUrlData.publicUrl;
     const size = formatFileSize(file.size);
 
-    // 5. Save to database
-    // "" or "shared" from the picker means the document applies to every community.
     const rawCommunity = typeof req.body?.communityId === "string" ? req.body.communityId.trim() : "";
     let communityId = rawCommunity && rawCommunity !== "shared" ? rawCommunity : null;
 

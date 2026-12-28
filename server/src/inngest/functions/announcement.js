@@ -14,7 +14,6 @@ import { Templates } from "../../services/templates.js";
 import { companyHasFeature } from "../../lib/features.js";
 
 const CHUNK_SIZE = 50;
-// Texts held by quiet hours or another sender's conversation are retried this many times, then skipped.
 const MAX_HOLD_ROUNDS = 30;
 // Over the plan's daily limit: try again just after midnight UTC.
 const nextUtcDay = () => new Date(new Date().setUTCHours(24, 5, 0, 0)).toISOString();
@@ -66,8 +65,6 @@ export async function resolveAnnouncementAudience(announcement) {
   });
 }
 
-// NFR-S-008: `html` escapes the substituted lead values (not the template — the
-// tenant's own body may legitimately contain markup).
 function renderText(templateText, lead, html = false) {
   return renderMergeFields(templateText, leadMergeVars(lead), { html });
 }
@@ -84,8 +81,6 @@ function buildEmailHtml(announcement, lead, body) {
   });
 }
 
-// Has this announcement already been sent to this lead on this channel? A retried chunk
-// must not send twice. Each send is metered with campaignId = the announcement id.
 async function alreadySent(leadId, announcementId, channel) {
   const row = await prisma.messageUsage.findFirst({
     where: { leadId, campaignId: announcementId, channel, outcome: "sent" },
@@ -94,9 +89,6 @@ async function alreadySent(leadId, announcementId, channel) {
   return Boolean(row);
 }
 
-// Sends one announcement text. Returns "sent", "failed" or "skipped", or { heldUntil } in
-// quiet hours, or when another sender is in a conversation with this phone on the shared number
-// (same lock as nurture).
 async function sendAnnouncementSms(announcement, lead, tag) {
   if (await alreadySent(lead.id, announcement.id, "SMS")) return "skipped";
   const compliance = await ComplianceService.validateOutboundMessage(lead.id, "SMS", { marketing: true });
@@ -130,7 +122,6 @@ async function sendAnnouncementSms(announcement, lead, tag) {
   return "skipped";
 }
 
-// Sends one announcement email. Returns "sent", "failed" or "skipped", or { heldUntil } over the daily limit.
 async function sendAnnouncementEmail(announcement, lead, tag, replyTo) {
   if (await alreadySent(lead.id, announcement.id, "EMAIL")) return "skipped";
   const compliance = await ComplianceService.validateOutboundMessage(lead.id, "EMAIL");
@@ -195,7 +186,6 @@ export const sendAnnouncement = inngest.createFunction(
       await step.sleepUntil("wait-until-scheduled", new Date(announcement.scheduledAt));
     }
 
-    // Switched off for this builder: leave the announcement unsent (it can be sent again once switched on).
     const featureOn = await step.run("feature-check", () => companyHasFeature(announcement.companyId, "sales.announcements"));
     if (!featureOn) return { status: "skipped", reason: "Announcements are not switched on for this company" };
     const wants = channelsFor(announcement.channel);
@@ -261,7 +251,6 @@ export const sendAnnouncement = inngest.createFunction(
       waiting.push(...chunkResult.held);
     }
 
-    // Held by quiet hours, another sender's conversation, the daily limit or no credits: wait until the last hold ends, then try again.
     for (let round = 0; waiting.length && round < MAX_HOLD_ROUNDS; round++) {
       const until = new Date(Math.max(...waiting.map((h) => Date.parse(h.until))));
       await step.sleepUntil(`wait-for-sms-hold-${round}`, until);

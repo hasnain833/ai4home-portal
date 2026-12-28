@@ -36,7 +36,6 @@ function friendlyStatusMessage(status: number): string {
 
 /** Status used for a request that ran out of time (no HTTP response arrived). */
 export const TIMEOUT_STATUS = 408;
-// ponytail: fixed budgets; pass `timeoutMs` for a call that is known to run long (AI drafting, big imports).
 const READ_TIMEOUT_MS = 45_000;
 const WRITE_TIMEOUT_MS = 120_000;
 
@@ -94,8 +93,6 @@ export async function apiFetch<T = unknown>(input: string, init?: ApiInit): Prom
       typeof serverMessage === "string" && serverMessage.trim()
         ? serverMessage
         : friendlyStatusMessage(res.status);
-    // A 4xx is an expected answer (bad input, taken slot, logged out) that the screen shows itself;
-    // only a server failure is worth an error in the console (and Next's dev overlay).
     if (res.status >= 500) console.error(`[api] ${res.status} ${input}`, body);
     throw new ApiError(message, res.status, body);
   }
@@ -115,10 +112,6 @@ const send =
           : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     });
 
-/**
- * JSON in, JSON out: `await api.post("/api/properties", form)`.
- * Throws ApiError with a message that is safe to show, so a catch can `toast.error(e.message)`.
- */
 export const api = {
   get: <T = unknown>(url: string) => apiFetch<T>(url),
   post: send("POST"),
@@ -127,7 +120,6 @@ export const api = {
   delete: send("DELETE"),
 };
 
-/** The server's own message for a failed request, or `fallback`, for screens that word their errors themselves. */
 export const serverMessageOr = (e: unknown, fallback: string) => {
   const body = e instanceof ApiError ? (e.body as { message?: unknown } | null) : null;
   return typeof body?.message === "string" && body.message ? body.message : fallback;
@@ -136,10 +128,6 @@ export const serverMessageOr = (e: unknown, fallback: string) => {
 /** True when the server refused because the time slot was just taken. */
 export const isSlotTaken = (e: unknown) => e instanceof ApiError && e.status === 409;
 
-/**
- * Multipart upload with progress. fetch can't report upload progress, so this uses XHR,
- * with the same error shape as apiFetch. Abort `signal` to cancel.
- */
 export function uploadWithProgress<T = unknown>(
   url: string,
   body: FormData,

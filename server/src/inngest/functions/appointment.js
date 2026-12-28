@@ -189,8 +189,6 @@ function renderAgentPrompt({
   bookingLink = "https://example.com/book/your-link",
 }, prompts) {
   const slotList = slots.map((s, i) => `${i + 1}. ${s.label}  [iso:${s.iso}]`).join("\n") || "(no slots currently available)";
-  // How to invite overrides any "name two times" wording in the prompt (a live Prompt Lab
-  // version included): SMS and email share the lead's booking link, web chat shows its calendar.
   const linkRule = `When you invite them to book a visit, do NOT name or list specific times. Share their booking link so they can pick any open time themselves: ${bookingLink} — copy the link exactly, once. The slot list below is only for when they name a time themselves: then book it if it is on the list, otherwise send the link.`;
   const channelGuidance =
     channel === "SMS"
@@ -213,7 +211,6 @@ function renderAgentPrompt({
 
   const kbContext = formatKbContext(kbChunks, retrievalMethod, kbEmptyText);
 
-  // The model has no clock: without today's date it can't tell what "tomorrow" or "this Saturday" means.
   const system = `${renderTemplate(systemTemplate, {
     companyName: company?.name || "",
     brandVoiceBlock,
@@ -256,8 +253,6 @@ async function executeTurn({ company, transcript, system, tool, forcePlatformKey
   if (messages.length === 0) messages.push({ role: "user", content: "(the lead replied to our outreach expressing interest)" });
 
   const input = await toolCall({ companyId: company?.id, system, messages, tool, maxTokens: 700, forcePlatformKey });
-  // The model sometimes leaves out `action` on an ordinary answer. A message with no action is a
-  // reply; booking and escalating still need it said explicitly.
   if (input && !input.action && typeof input.message === "string" && input.message.trim()) {
     return { ...input, action: "reply" };
   }
@@ -356,8 +351,6 @@ export const appointmentSchedulingAgent = inngest.createFunction(
             `Semantic search needs the pgvector setup SQL + POST /api/sales/kb/reindex.`,
           );
         }
-        // The builder's homes for sale ride along with every turn, so "which
-        // addresses are available?" is answered from inventory, not guessed.
         return { chunks: await withInventory(lead.companyId, results), method };
       } catch (e) {
         console.error("[Appointment Agent] KB retrieval failed:", e.message);

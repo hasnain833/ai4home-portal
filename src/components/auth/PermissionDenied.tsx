@@ -5,10 +5,6 @@ import { ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
-/**
- * Shown instead of a page the signed-in user can't open: what's needed, who can grant it,
- * and a way back. Never a silent redirect.
- */
 export function PermissionDenied({
   needed,
   grantedBy,
@@ -16,7 +12,6 @@ export function PermissionDenied({
   exitLabel = "Go to my dashboard",
   className,
 }: {
-  /** What the page requires, in plain words: "an admin or staff account", "the Manage campaigns permission". */
   needed: string;
   /** Who can give it: "your company's administrator", "the Super Admin". */
   grantedBy: string;

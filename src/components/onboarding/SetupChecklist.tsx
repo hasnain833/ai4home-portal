@@ -11,7 +11,6 @@ import { api, errorMessage } from "@/lib/api";
 import { TourVideoDialog } from "@/components/onboarding/TourVideo";
 import { SETUP_ITEMS, TOUR_DONE, markDone, showStep, useSetupStatus, type SetupItem, type Workspace } from "@/lib/onboarding";
 
-/** Dashboard card for company admins: setup progress from real data, with a video and Show me per item. */
 export function SetupChecklist({ workspace }: { workspace: Workspace }) {
   const { user, refreshUser } = useAuth();
   const router = useRouter();

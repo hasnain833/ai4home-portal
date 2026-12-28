@@ -28,7 +28,6 @@ const RETRY_BUDGET_MS = 60_000;
 const isRetryable = (status) => status === 408 || status === 409 || status === 429 || status >= 500;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** One Messages API call, retried on timeouts, dropped connections, rate limits and overloads. Null when it fails. */
 async function requestWithRetry(cfg, payload, startedAt) {
   for (let attempt = 0; ; attempt++) {
     let problem;
@@ -59,10 +58,6 @@ async function requestWithRetry(cfg, payload, startedAt) {
   }
 }
 
-/**
- * The reply, or null. An answer cut off at the token limit is asked for once more with twice the
- * room; one still cut off is dropped, so callers never act on half an answer.
- */
 async function requestComplete({ cfg, companyId, payload, source }) {
   const startedAt = Date.now();
   let data = await requestWithRetry(cfg, payload, startedAt);
@@ -86,8 +81,6 @@ async function callAnthropic({ cfg, companyId, system, user, messages, maxTokens
     messages: messages || [{ role: "user", content: user }],
   } });
   if (!data) return null;
-  // The first text block, not simply the first block: a reply can open with a
-  // non-text block, and reading [0] alone returned null for a good answer.
   const text = data?.content?.find((b) => b.type === "text" && b.text)?.text || null;
   if (!text) {
     console.warn(

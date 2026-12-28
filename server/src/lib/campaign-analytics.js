@@ -1,6 +1,3 @@
-// Turns a campaign's tracked MessageUsage rows into the analytics page payload.
-// ponytail: aggregates in memory; move to SQL GROUP BY if a campaign passes ~50k sends.
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function tally(rows) {
@@ -27,11 +24,6 @@ function median(values) {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-/**
- * rows: MessageUsage rows for one campaign.
- * steps: the campaign's steps (DELAY steps are skipped).
- * enrolledAt: { [leadId]: Date } — when each booked lead entered the campaign.
- */
 export function summarizeCampaign({ rows, steps, enrolledAt = {}, days, now = new Date() }) {
   const trend = [];
   const byDay = new Map();

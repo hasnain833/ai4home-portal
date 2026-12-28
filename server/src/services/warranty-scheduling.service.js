@@ -42,8 +42,6 @@ export async function availabilityForStaff(staffId, companyId, db = prisma) {
 }
 
 async function busyFor(staffId, staffEmail, from, to, db = prisma, { withCalendly = true } = {}) {
-  // ponytail: unassigned visits don't block each other, so two homeowners can pick
-  // the same company slot; add a per-company capacity if builders need it.
   if (!staffId) return [];
   const busy = [];
 

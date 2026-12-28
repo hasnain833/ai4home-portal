@@ -3,8 +3,6 @@ import crypto from "crypto";
 const TOLERANCE_SECONDS = 5 * 60;
 
 function toEd25519PublicKey(base64Key) {
-  // Telnyx exposes a bare 32-byte Ed25519 key; wrap it in the SPKI DER prefix
-  // that Node's crypto expects.
   const raw = Buffer.from(base64Key, "base64");
   if (raw.length !== 32) return null;
   const prefix = Buffer.from("302a300506032b6570032100", "hex");

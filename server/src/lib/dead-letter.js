@@ -55,8 +55,6 @@ export async function deadLetterJob({ functionId, event, error }) {
   });
 }
 
-// Failed sales-to-warranty hand-offs. Stored here but shown only to super
-// admins (Admin > Hand-off Issues), never in a builder's Failed Sends.
 export const HANDOFF_CHANNEL = "HANDOFF";
 
 /** Records (or refreshes) the open exception for a lead's failed hand-off. */

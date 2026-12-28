@@ -1,7 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// A campaign text's short link. The API says which booking page it stands for; anything
-// unknown still lands on the booking page, which explains that the link is no longer valid.
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ code: string }> }) {

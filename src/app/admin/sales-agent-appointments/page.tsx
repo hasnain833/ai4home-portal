@@ -438,10 +438,6 @@ type Availability = {
   meetingLink?: string;
 };
 
-/**
- * Team-wide meeting settings: length, gap and the default meeting link apply to every member.
- * The hours here are only used for members who haven't set their own (and when nobody has).
- */
 function AvailabilityCard() {
   const [form, setForm] = useState<Availability | null>(null);
   const [saving, setSaving] = useState(false);
@@ -495,7 +491,6 @@ function AvailabilityCard() {
   );
 }
 
-/** Your own Google or Outlook calendar: meetings assigned to you go into it, and its busy times block open slots. */
 function CalendarCard({ calendars, reload }: { calendars: Calendars | null; reload: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   if (!calendars) return null;

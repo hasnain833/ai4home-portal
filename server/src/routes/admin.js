@@ -84,6 +84,7 @@ import {
   setWarrantyVersionLive,
   revertWarrantyToDefaults,
 } from "../admin/warranty-prompt-lab.controller.js";
+import { getWarrantyGuide, learnWarrantyGuide, reviewWarrantyGuideStep } from "../admin/warranty-guide.controller.js";
 import { getFinance, setFixedCosts } from "../admin/finance.controller.js";
 import { getPlatformRates, setPlatformRates, getCompanyRates, setCompanyRates } from "../controllers/hub-summary.controller.js";
 import multer from "multer";
@@ -290,6 +291,9 @@ router.post("/warranty-prompt-lab/versions/:versionId/set-live", requireAuth, re
 router.post("/warranty-prompt-lab/revert-to-defaults", requireAuth, requireAdmin("prompt-lab"), revertWarrantyToDefaults);
 router.delete("/warranty-prompt-lab/versions/:versionId", requireAuth, requireAdmin("prompt-lab"), deleteWarrantyVersion);
 router.post("/warranty-prompt-lab/preview", requireAuth, requireAdmin("prompt-lab"), previewWarrantyPrompt);
+router.get("/warranty-guide", requireAuth, requireAdmin("prompt-lab"), getWarrantyGuide);
+router.post("/warranty-guide/learn", requireAuth, requireAdmin("prompt-lab"), learnWarrantyGuide);
+router.post("/warranty-guide/:id/review", requireAuth, requireAdmin("prompt-lab"), reviewWarrantyGuideStep);
 router.post("/warranty-prompt-lab/chat", requireAuth, requireAdmin("prompt-lab"), warrantyPromptLabChat);
 
 // Sales Coach prompts (Prompt Lab). The coach itself is on the builder side: routes/sales-coach.js.

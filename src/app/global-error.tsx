@@ -2,7 +2,6 @@
 
 import "./globals.css";
 
-/** Last resort when the root layout itself crashes: it replaces the layout, so no providers or theme here. */
 export default function GlobalError({
   error,
   reset,

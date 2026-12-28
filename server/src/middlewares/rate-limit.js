@@ -3,8 +3,6 @@ import prisma from "../lib/prisma.js";
 const WINDOW_MS_DEFAULT = 60_000;
 
 export function clientKey(req) {
-  // The client can write any value into X-Forwarded-For; only the entry our own proxy
-  // appended last (or Vercel's own header) is trustworthy.
   const vercel = req.headers?.["x-vercel-forwarded-for"];
   if (typeof vercel === "string" && vercel.trim()) return vercel.split(",")[0].trim();
   const forwarded = req.headers?.["x-forwarded-for"];
@@ -14,9 +12,6 @@ export function clientKey(req) {
   return req.ip || req.socket?.remoteAddress || "unknown";
 }
 
-// Counters live in Postgres, not process memory: on Vercel every instance had
-// its own Map, so the limit multiplied by the number of warm instances.
-// One atomic upsert per request; a new window starts once resetAt has passed.
 async function hit(key, windowMs) {
   const [row] = await prisma.$queryRaw`
     INSERT INTO "RateLimit" (key, count, "resetAt")

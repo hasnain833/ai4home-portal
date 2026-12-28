@@ -192,8 +192,6 @@ export const updateHomeowner = async (req, res) => {
     }
   }
 
-  // Every check runs before Supabase is touched: a refused field must not leave the
-  // login updated and our own record not.
   if (password && password.length < 8) {
     return res.status(400).json({ message: "Password must be at least 8 characters" });
   }
@@ -201,16 +199,12 @@ export const updateHomeowner = async (req, res) => {
   if (name) dbUpdateData.name = name;
   if (email) dbUpdateData.email = email;
   if (password) dbUpdateData.password = await bcrypt.hash(password, 10);
-  // Phone lives only in our own table — Supabase auth is not involved, and an
-  // empty string is a deliberate "clear it" rather than "leave it alone".
   if (phone !== undefined) {
     const e164 = toE164(phone);
     if (e164 === undefined) return res.status(400).json({ message: PHONE_ERROR });
     dbUpdateData.phone = e164;
   }
 
-  // Sales workspace access for a homeowner (SRS 4.12). Only a builder admin
-  // may grant it — staff can edit homeowner details but not widen access.
   if (typeof hasSalesAccess === "boolean") {
     if (session.role !== "ADMIN") {
       return res

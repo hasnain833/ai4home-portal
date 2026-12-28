@@ -7,7 +7,6 @@ import { B2B_AUTO_ID, autoEnrollSoon, ensureB2BAutoCampaign, startB2BEnrollments
 const wrap = adminHandler("B2B nurture");
 const stepsOf = (campaign) => (Array.isArray(campaign.steps) ? campaign.steps : []);
 
-/** The 180-day workflow in the same shape as the Sales one, plus sends, opens and clicks per touch. */
 export const getAutoNurture = wrap("Loading the workflow", async (_req, res) => {
   const campaign = await ensureB2BAutoCampaign();
   const steps = stepsOf(campaign);

@@ -1,8 +1,5 @@
 "use client";
 
-// Homeowner home manual. Demo page: the sections are sample content (client: static pages are fine
-// for the demo). Later the content comes from the builder's Knowledge Base. The maintenance schedule,
-// the dashboard and the Warranty Assistant link to sections by their id (/warranty/manual#hvac).
 import { useEffect, useMemo, useState } from "react";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -188,8 +185,6 @@ export default function ManualPage() {
 
   const builder = user?.companyName || "Your builder";
 
-  // Links like /warranty/manual#quarterly arrive before the sections render (the layout waits for the
-  // signed-in user), so the browser's own jump misses. Scroll to and mark the section once it exists.
   const [target, setTarget] = useState("");
   useEffect(() => {
     const id = window.location.hash.slice(1);

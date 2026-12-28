@@ -36,7 +36,6 @@ export function creditOverrides(input) {
     .map((key) => [key, input[key]]));
 }
 
-/** The plan's limits with this company's own limits on top, and its own credits while on Enterprise. */
 export const companyLimits = (company) => ({
   ...getPlan(company.plan).limits, ...cleanLimitOverrides(company.limits),
   ...(company.plan === "enterprise" && creditOverrides(company.limits)),
@@ -49,8 +48,6 @@ export const planLimitResponse = (error) => ({
   message: error.message, code: error.code, limit: error.limit, maximum: error.maximum,
 });
 
-// The same lock protects both KB upload paths, staff invitations and automatic
-// nurture enrolment. Count and insertion must run inside this transaction.
 export function withCompanyPlan(companyId, action) {
   if (!companyId) throw new Error("A company is required for plan limits.");
   return prisma.$transaction(async (tx) => {

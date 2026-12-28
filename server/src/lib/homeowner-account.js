@@ -13,8 +13,6 @@ export function getSupabaseAdmin() {
   return createClient(url, key);
 }
 
-/** The Supabase auth user with this email, or null. Pages through every user: a bare
- *  listUsers() returns only the first 50 across ALL tenants. */
 export async function findSupabaseUserByEmail(supabaseAdmin, email) {
   const target = String(email || "").toLowerCase();
   if (!target) return null;

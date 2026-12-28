@@ -18,8 +18,6 @@ import {
 
 const router = Router();
 
-// `/callback` is public (Salesforce redirects the browser here); every other
-// route is gated by the Sales workspace entitlement.
 const sales = [requireWorkspace("sales"), requireFeature("sales.salesforce")];
 
 router.post("/connect", requireAuth, ...sales, requireRoles(["ADMIN"]), connectSalesforce);

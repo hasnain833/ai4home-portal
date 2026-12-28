@@ -383,8 +383,6 @@ export const setMessagingPricing = async (req, res) => {
     return res.status(400).json({ message: "`pricing` must be an object" });
   }
 
-  // Only known keys are stored, and only as non-negative numbers — a bad rate
-  // silently corrupts every cost figure on the dashboard.
   const next = {};
   for (const key of Object.keys(DEFAULT_PRICING)) {
     const value = Number(incoming[key]);

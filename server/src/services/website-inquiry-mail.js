@@ -33,8 +33,6 @@ export async function deliverWebsiteInquiry(id, { retrySms = false } = {}) {
         else errors.push(`${kind}: ${result.error || "Delivery failed"}`);
       } catch (error) { errors.push(`${kind}: ${error.message || "Delivery failed"}`); }
     }
-    // SMS gets one initial attempt. Provider/destination failures must not
-    // generate repeated texts from the scheduled email retry worker.
     if (["BOOKING", "CONSULTATION"].includes(inquiry.type) && (!inquiry.attempts || retrySms)) {
       for (const kind of ["admin", "visitor"]) {
         const field = kind === "admin" ? "adminSmsSentAt" : "visitorSmsSentAt";

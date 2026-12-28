@@ -154,8 +154,6 @@ export const getAnalytics = async (req, res) => {
       }))
       .sort((a, b) => b.percentage - a.percentage);
 
-    // Auto-resolved: the AI closed it in chat (both chat paths stamp this ticketType).
-    // Escalated: everything else, i.e. it needed the builder's team. The two sum to 100.
     const autoResolved = tickets.filter(t => t.ticketType === AUTO_RESOLVED_TYPE).length;
     const autoResolutionRate = totalTickets > 0 ? Math.round((autoResolved / totalTickets) * 100) : 0;
     const escalatedToTeamRate = totalTickets > 0 ? 100 - autoResolutionRate : 0;
@@ -165,9 +163,6 @@ export const getAnalytics = async (req, res) => {
       { label: "Escalated", value: escalatedToTeamRate }
     ];
 
-    // Dispatch may go to no trade, so assignedStaffId alone misses those claims.
-    // Visits only exist after a dispatch, and a reopen clears both.
-    // ponytail: misses a no-trade dispatch resolved before any visit was booked; add Ticket.dispatchedAt if that matters.
     const wasDispatched = (t) => t.status === "DISPATCHED" || !!t.assignedStaffId || t.appointments.length > 0;
     const dispatched = tickets.filter(wasDispatched);
     const tradeResolved = dispatched.filter(t => t.status === "RESOLVED").length;

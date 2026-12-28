@@ -20,7 +20,6 @@ const SELECT = {
 const DUE_DAYS = [15, 30, 45, 60];
 const centsFor = (saved, interval) => (interval === "year" ? saved.yearCents : saved.monthCents);
 const liveSubscription = (company) => LIVE_STATUSES.has(company.subscriptionStatus) && !!company.stripeSubscriptionId;
-// Only the subscription this tab started is invoice billing; a card plan the company had is left alone.
 const invoicing = (company, saved) => liveSubscription(company) && saved?.invoiceSubscriptionId === company.stripeSubscriptionId;
 const savedFor = async (companyId) => (await prisma.platformSetting.findUnique({ where: { key: settingKey(companyId) } }))?.value ?? {};
 
@@ -72,7 +71,6 @@ export const getEnterprise = async (req, res) => {
   const company = await prisma.company.findUnique({ where: { id: req.params.companyId }, select: SELECT });
   if (!company) return res.status(404).json({ message: "Company not found." });
   const state = await enterpriseState(company);
-  // The company's invoices, newest first; the oldest open one of the live subscription is the one to chase.
   state.invoices = [];
   if (company.stripeCustomerId && stripeConfigured()) {
     try {
@@ -124,7 +122,6 @@ export async function enterpriseOverdue(subscription) {
   }).catch((e) => console.error("[Enterprise] Overdue alert not sent:", e.message));
 }
 
-/** Body: { price: {monthCents, yearCents}, credits: {month, year} in micros (null = plan's), manual: {privateEmail, privateNumber} } */
 export const updateEnterprise = async (req, res) => {
   const { price = {}, credits = {}, manual = {} } = req.body || {};
   const company = await prisma.company.findUnique({ where: { id: req.params.companyId }, select: SELECT });
@@ -238,7 +235,6 @@ export const createEnterpriseRequest = async (req, res) => {
   return res.status(201).json({ ok: true });
 };
 
-// A deal moves new → talking → quoted → won (accepted, first invoice unpaid) → live (paid), or to lost.
 const OPEN_STAGES = ["new", "talking", "quoted"];
 const stageOf = (r) => r.stage ?? (r.handledAt ? "lost" : "new");
 
@@ -281,7 +277,6 @@ export async function sendFollowUpDigest(today = isoDay(new Date())) {
 const DAY_MS = 86_400_000;
 const isoDay = (date) => date.toISOString().slice(0, 10);
 
-/** Body: { stage?: "talking" | "lost", notes?, companyId?, lostReason?, followUpAt?: "YYYY-MM-DD" | null }. Lost cancels an open quote or an unpaid subscription. */
 export const updateDeal = async (req, res) => {
   const deal = await findDeal(req.params.requestId);
   if (!deal) return res.status(404).json({ message: "Request not found." });
@@ -328,7 +323,6 @@ function readPackage(body) {
   const featuresOff = [...new Set(Array.isArray(body?.featuresOff) ? body.featuresOff : [])].filter((k) => allowed.has(k));
   return { hubs, featuresOff };
 }
-// Contract terms: minimum term in months (whole years on yearly billing), renewal, days to pay, extra text for the PDF.
 function readTerms(body, interval) {
   const t = body?.terms ?? {};
   const months = t.months ?? null;
@@ -349,7 +343,6 @@ const LIMIT_NAMES = {
 };
 const limitText = (limits) => Object.entries(limits).map(([k, v]) => `${v === null ? "unlimited" : v.toLocaleString("en-US")} ${LIMIT_NAMES[k]}`).join(", ");
 
-/** Body: { interval, cents, creditsMicros|null, setupFeeCents|null, limits: {key: number|null}, hubs: {warranty, sales}, featuresOff: [keys] }. Makes a Stripe quote for the deal's company and emails its PDF to the requester. */
 export const sendQuote = async (req, res) => {
   const { interval, cents, creditsMicros = null, setupFeeCents = null, limits: limitInput = {} } = req.body || {};
   const limits = cleanLimitOverrides(limitInput);
@@ -438,7 +431,6 @@ export async function enterpriseDealEnded(subscription) {
     : r)));
 }
 
-/** The customer agreed: accept the quote, so Stripe makes the subscription and emails the first invoice. The plan changes when it is paid. */
 export const acceptQuote = async (req, res) => {
   const deal = await findDeal(req.params.requestId);
   if (!deal) return res.status(404).json({ message: "Request not found." });
@@ -458,8 +450,6 @@ export const acceptQuote = async (req, res) => {
   return res.json(await withCompany(await readRequests()));
 };
 
-// The quoted hubs and switched-off features; an older quote without them leaves the company as it is.
-// The setup fee was on the paid first invoice.
 const packageData = (quote) => ({
   ...(quote?.hubs && {
     warrantyEnabled: quote.hubs.warranty, salesEnabled: quote.hubs.sales,
@@ -468,7 +458,6 @@ const packageData = (quote) => ({
   ...(quote?.setupFeeCents && { setupFeeCents: quote.setupFeeCents, setupFeePaidAt: new Date() }),
 });
 
-/** Webhook, first invoice of a deal's subscription paid: the company moves to Enterprise with the quoted price and credits. */
 export async function enterpriseFirstPaid(subscriptionId) {
   const sub = await stripe().subscriptions.retrieve(subscriptionId);
   const { dealId, companyId, interval } = sub.metadata || {};
@@ -506,7 +495,6 @@ export async function enterpriseFirstPaid(subscriptionId) {
   if (deal) await saveDeal(dealId, { stage: "live", paidAt: new Date().toISOString() });
 }
 
-/** A new builder who has not signed up: make a trial company and its admin, and email them a set-password link. */
 export const createDealAccount = async (req, res) => {
   const deal = await findDeal(req.params.requestId);
   if (!deal) return res.status(404).json({ message: "Request not found." });

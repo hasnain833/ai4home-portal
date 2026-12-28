@@ -34,14 +34,11 @@ function buildCampaignMetrics(campaigns, enrollmentGroups, convertedGroups) {
   });
 }
 
-// "My work" on the sales dashboard: the signed-in team member's own leads and appointments.
-// Engaged = the lead replied, so it is the one waiting on a follow-up.
 export const getMyWork = async (req, res) => {
   try {
     const me = req.user.id;
     const companyId = req.user.companyId;
     const now = new Date();
-    // "Today" is the user's day: the browser sends its local midnight. Anything odd falls back to the server's day.
     const sentFrom = new Date(String(req.query.from || ""));
     const startOfToday = Math.abs(sentFrom.getTime() - now.getTime()) <= 36 * 3_600_000
       ? sentFrom
@@ -195,8 +192,6 @@ export const getDashboardStats = async (req, res) => {
 
 const EXPORT_PAGE_SIZE = 1000;
 
-// Yields one page of rows at a time (keyset on id), so an export never holds
-// the whole table in memory.
 async function* pages(findPage) {
   let cursor = null;
   for (;;) {
@@ -210,8 +205,6 @@ async function* pages(findPage) {
   }
 }
 
-// Each exporter returns rows, or an async iterable of row batches for tables
-// that can grow without bound.
 const EXPORTERS = {
   leads: async function* (companyId) {
     const batches = pages((page) =>
@@ -414,8 +407,6 @@ export const exportDashboardCsv = async (req, res) => {
     return res.end();
   } catch (error) {
     console.error("Sales dashboard export error:", error);
-    // Mid-stream failure: the status is already sent, so cut the download
-    // short rather than let a truncated file look complete.
     if (res.headersSent) return res.destroy(error);
     return res.status(500).json({ message: "Internal server error" });
   }

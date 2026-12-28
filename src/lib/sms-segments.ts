@@ -1,8 +1,3 @@
-// Mirrors the server-side segment maths in server/src/lib/usage.js. Kept here
-// so the compose screens can warn before sending rather than after billing.
-
-// The GSM-7 alphabet as code points. Anything outside it forces the whole
-// message to UCS-2, which more than halves how much fits in a segment.
 const GSM7_EXTRA = new Set([
   0x40, 0xa3, 0x24, 0xa5, 0xe8, 0xe9, 0xf9, 0xec, 0xf2, 0xc7, 0x0a, 0xd8, 0xf8,
   0x0d, 0xc5, 0xe5, 0x394, 0x5f, 0x3a6, 0x393, 0x39b, 0x3a9, 0x3a0, 0x3a8,
@@ -13,8 +8,6 @@ const GSM7_EXTRA = new Set([
 // Extension-table characters are sent as ESC + char, so each costs two.
 const GSM7_EXTENSION = new Set([..."^{}\\[~]|€"].map((c) => c.codePointAt(0)!));
 
-// Length in GSM-7 septets, or null when the text needs UCS-2 (the backtick is
-// printable ASCII but not GSM-7).
 function gsm7Length(text: string): number | null {
   let septets = 0;
   for (const ch of text) {

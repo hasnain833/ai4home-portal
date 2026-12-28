@@ -9,10 +9,6 @@ const parser = new Parser();
 const FEED_CONCURRENCY = 5;
 const SUMMARY_CONCURRENCY = 4;
 
-/**
- * Scrapes the platform's news sources once and stores new articles as CANDIDATES
- * for Super Admin review. Builders never see a candidate.
- */
 export async function scrapePlatformNews({ perSourceLimit = 5 } = {}) {
   const sources = await getPlatformDefaultNewsSources();
   const feeds = await mapWithConcurrency(sources, FEED_CONCURRENCY, async (source) => {

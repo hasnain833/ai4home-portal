@@ -32,8 +32,6 @@ export function parseCsvText(text) {
   return rows;
 }
 
-/** Rows keyed by field name. Headers are normalised ("Home Owner_Email" -> "homeowneremail"), then
- *  looked up in `aliases`; unknown columns are dropped. */
 export function parseCsvWithAliases(text, aliases) {
   const [headerRow, ...rows] = parseCsvText(text);
   if (!headerRow || rows.length === 0) return [];

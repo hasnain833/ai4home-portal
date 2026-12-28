@@ -50,8 +50,6 @@ export function createSuperadminSessionToken(
   return `${body}.${signature}`;
 }
 
-// MFA challenge: proves the password was right, grants nothing by itself. The
-// "mfa:" prefix means it can never verify as a session cookie.
 export const CHALLENGE_TTL_SECONDS = 10 * 60;
 const signChallenge = (body) => sign(`mfa:${body}`);
 const codeMac = (jti, code) => sign(`mfa-code:${jti}:${code}`);
@@ -124,10 +122,6 @@ export function verifySuperadminSessionToken(token) {
   }
 }
 
-// ---------- Revocation ----------
-// Each Super Admin has a session version; every cookie carries the version it was
-// issued with. Signing out bumps it, which ends that admin's sessions everywhere.
-// Cookies issued before this existed have no version and count as version 0.
 const versionKey = (id) => `superadmin.session.${id}`;
 const VERSION_CACHE_MS = 30_000;
 // ponytail: per-instance cache, so a revoked cookie can live up to 30s on another instance.

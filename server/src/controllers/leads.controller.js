@@ -131,8 +131,6 @@ export const getLead = async (req, res) => {
   const companyId = req.user.companyId;
 
   const lead = await prisma.lead.findFirst({
-    // companyId in the filter, so an id from another tenant is a 404 rather
-    // than a leak.
     where: { id: req.params.id, companyId },
     include: {
       owner: { select: { id: true, name: true, email: true } },
@@ -190,9 +188,6 @@ export const getLead = async (req, res) => {
     orderBy: { name: "asc" },
   });
 
-  // A STOP sent to another sender on the shared number opts this phone out for every builder
-  // (a SuppressionList row with companyId null, the same match the compliance gate uses).
-  // Flag it only when this builder has no STOP of its own, so the lead page can say why.
   let sharedNumberOptOut = false;
   const digits = lead.phone ? lead.phone.replace(/\D/g, "") : "";
   if (digits) {

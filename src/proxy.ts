@@ -19,7 +19,6 @@ const publicRoutes = [
   "/terms",
   "/privacy",
   "/blog",
-  "/pricing",
 ];
 
 const EXPECTED_AUTH_ERRORS = new Set([
@@ -58,8 +57,6 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
-  // Public pages (widget, booking, blog…) never need the session, so skip the
-  // auth check for them entirely.
   const isPublic = publicRoutes.some(
     (route) => pathname === route || pathname.startsWith(route + "/"),
   );
@@ -89,8 +86,6 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  // getClaims() refreshes the session cookie when needed and verifies the JWT
-  // locally, instead of a network round trip to Supabase on every page load.
   const { data, error } = await supabase.auth.getClaims();
   const user = data?.claims;
 

@@ -168,8 +168,6 @@ function isRedundantDiagnosticField(key: string, value: string, ticket: TicketDe
   if (["description", "details", "summary"].includes(normalizedKey)) {
     return ticket.description?.trim().toLowerCase() === normalizedValue;
   }
-  // How the classifier reached its answer ("model", "heuristic") is internal
-  // plumbing — it tells staff nothing they can act on.
   if (["classifiedby", "classifier", "classificationsource"].includes(normalizedKey)) {
     return true;
   }
@@ -189,8 +187,6 @@ const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z?$/;
 function formatDiagnosticValue(key: string, value: string) {
   // Area of home holds lot size today; the box stays but shows nothing for now.
   if (normalizeDiagnosticKey(key) === "areaofhome") return "";
-  // Stored as a full ISO timestamp (e.g. coverageEndDate); show the date only.
-  // Read in UTC so a midnight-UTC date doesn't show as the day before.
   if (ISO_TIMESTAMP.test(value)) {
     return new Date(value).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" });
   }
@@ -303,8 +299,6 @@ export default function TicketDetail() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [field]: value }),
       });
-      // The server may change more than was asked — reopening drops the
-      // assignee — so take its version, not ours.
       setTicket((prev) => (prev ? { ...prev, ...updated } : prev));
       toast.success(
         field === "status" ? `Moved to ${statusLabels[value as TicketStatus]}.` : "Priority updated.",
@@ -673,8 +667,6 @@ export default function TicketDetail() {
 
               {/* Referenced KB Documents */}
               {ticket.kbReferences && (() => {
-                // buildKbReferences writes objects, not strings. A bare string is
-                // still accepted in case an older ticket stored only the name.
                 let parsedRefs: KbReference[] = [];
                 try {
                   const parsed = JSON.parse(ticket.kbReferences);
@@ -863,8 +855,6 @@ export default function TicketDetail() {
                 </CardContent>
               </Card>
 
-              {/* Assignment — status and priority overrides. Dispatching is the button
-                  in the page header. */}
               <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-xs bg-white/70 dark:bg-slate-900/60 backdrop-blur-md overflow-hidden">
                 <CardHeader className="border-b border-slate-100 dark:border-slate-800/60 bg-slate-50/50 dark:bg-slate-900/40 py-4 px-6 flex flex-row items-center gap-3">
                   <div className="p-2 bg-[#0F3B3D]/10 dark:bg-[#0f3b3d]/30 text-[#0F3B3D] dark:text-[#a0c5c7] rounded-lg">

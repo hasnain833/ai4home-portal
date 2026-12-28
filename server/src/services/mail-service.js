@@ -37,7 +37,7 @@ const INLINE_IMAGES = [
 // Sign-in, account and legal email: sent even when credits are spent or the trial has ended.
 const ACCOUNT_SOURCES = new Set([
   "account-invite", "email-change", "email-change-notice", "password-reset", "signup-verification",
-  "superadmin-mfa", "homeowner-welcome", "opt-out-confirmation", "verification-submitted", "workspace-activated",
+  "superadmin-mfa", "warranty-code", "homeowner-welcome", "opt-out-confirmation", "verification-submitted", "workspace-activated",
 ]);
 
 export class MailService {
@@ -116,9 +116,6 @@ export class MailService {
       const builder = isPlatformEmail({ companyId, source, branding })
         ? null
         : await prisma.company.findUnique({ where: { id: companyId }, select: { name: true, logo: true } }).catch(() => null);
-      // Our logo loads from the public site, so mail apps don't list it as an attachment.
-      // Only without a public HTTPS address (local development) is it embedded in the email.
-      // Builder logos are always public storage URLs.
       let emailHtml = prepareOutgoingEmail(html, { companyId, source, branding, builder });
       // Our own images (logo, CEO photo) load from the public site; without one they ride along inline.
       const embedded = [];

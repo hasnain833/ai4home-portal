@@ -1,4 +1,3 @@
-// AI4Home's own Salesforce org, connected by the Super Admin. Builders' orgs live in SalesforceConnection.
 import prisma from "./prisma.js";
 import { encrypt, decryptSafe } from "./crypto.js";
 import { SalesforceClient, withRenewalLock } from "../services/salesforce-service.js";
@@ -48,7 +47,6 @@ export const savePlatformSalesforceSyncState = (value) => write(SYNC_KEY, value)
 
 export class PlatformSalesforceError extends Error {}
 
-/** A ready client for AI4Home's org, refreshing the token when it's due. Throws when it needs reconnecting. */
 export async function platformSalesforceClient() {
   let conn = await platformSalesforceConnection();
   if (!conn) throw new PlatformSalesforceError("Salesforce isn't connected.");

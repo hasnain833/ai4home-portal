@@ -3,8 +3,6 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-// SRS 8.1: what Telnyx needs to register a builder's brand and campaign.
-// Filled in by the builder (Settings → Email & SMS) or by the Super Admin on its behalf.
 export type SmsRegistration = {
   legalName: string;
   ein: string;

@@ -80,10 +80,6 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-/**
- * Who is signed in, or null when nobody is. A 401 here is the normal logged-out answer, so this
- * stays a raw fetch rather than apiFetch, which would log it as an error. A dropped connection still throws.
- */
 async function fetchMe(required = false): Promise<User | null> {
   const response = await fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" });
   if (response.ok) return response.json();
@@ -124,8 +120,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           let check = await originalFetch("/api/auth/me");
           if (check.ok) return true;
           if (check.status !== 401) return false;
-          // Supabase can refresh an ordinary session; the separate Super Admin
-          // cookie is renewed by the API and must not adopt another user's JWT.
           if (!userRef.current?.isSuperAdmin) {
             const { data, error } = await supabaseRef.current.auth.refreshSession();
             if (!error && data.session) {
@@ -163,7 +157,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // The page stays mounted under the prompt, so nothing typed is lost unless the user picks "Sign in here".
   useEffect(() => {
     sessionExpiredRef.current = sessionExpired;
   }, [sessionExpired]);
@@ -334,8 +327,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const body = await response.json().catch(() => ({}));
         if (body?.code === "MFA_SEND_FAILED") throw new Error(body.message);
       } else if (response.status !== 401) {
-        // This endpoint is only a superadmin probe. A database/configuration
-        // failure here must not prevent ordinary users from using Supabase auth.
         console.warn(
           `[auth] Superadmin check returned ${response.status}; continuing with normal sign-in.`,
         );
@@ -354,8 +345,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw error;
       }
 
-      // A valid Supabase password is not enough: the API must accept the browser
-      // session and resolve the company profile before any portal navigation.
       const userData = await fetchMe(true);
       ++authRequestVersionRef.current;
       userRef.current = userData;

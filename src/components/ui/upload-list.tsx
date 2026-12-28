@@ -12,10 +12,6 @@ export function formatBytes(n: number) {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`
 }
 
-/**
- * Per-file progress for a batch upload. While it runs: exact progress and a cancel for each file.
- * Once it's over: what uploaded and what didn't, listed separately with the reason.
- */
 function UploadList({
   items,
   onCancel,

@@ -1,10 +1,3 @@
-// One-time Stripe setup for the company plans. Safe to re-run: existing prices are kept.
-//   node --env-file=server/.env server/scripts/stripe-setup.js           (test keys only)
-//   node --env-file=server/.env server/scripts/stripe-setup.js --live    (production, on purpose)
-// Creates one Product per plan with monthly and yearly Prices whose lookup keys
-// ("pro_monthly", "pro_yearly"…) the webhook maps to Company.plan, then a customer
-// portal configuration that lets builders switch between Basic, Pro and Premium (updated in place when
-// STRIPE_PORTAL_CONFIGURATION_ID is set), and subscribes the billing webhook to the events we handle.
 import Stripe from "stripe";
 import { PLANS, PLAN_PRICES, SELF_SERVE_PLANS, INTERVALS, priceLookupKey } from "../src/lib/plans.js";
 
@@ -28,8 +21,6 @@ for (const [plan, monthlyCents] of Object.entries(PLAN_PRICES)) {
     const lookup = priceLookupKey(plan, interval);
     const amount = interval === "year" ? monthlyCents * 10 : monthlyCents;
     let price = existing.find((p) => p.lookup_key === lookup);
-    // A changed list price gets a new Stripe Price; the lookup key moves to it, so Checkout
-    // charges the new amount. Existing subscribers stay on their old price.
     if (price && price.unit_amount !== amount) {
       console.log(`${lookup}: ${price.unit_amount} -> ${amount} cents, creating a new price`);
       price = null;

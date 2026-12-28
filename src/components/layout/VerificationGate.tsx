@@ -23,8 +23,6 @@ const ENDPOINT: Record<DocKind, string> = {
   verification: "/api/company/verification",
 };
 
-// Bump together with the PDF in public/legal/ and AGREEMENT_VERSION in
-// company.controller.js, which stamps the version onto the company.
 const AGREEMENT_VERSION = "1.0";
 const AGREEMENT_PATH = "/legal/platform-services-agreement-v1.pdf";
 
@@ -43,8 +41,6 @@ function DocumentSlot({
   title: string;
   description: string;
   uploadedUrl: string | null;
-  /** Resolves once the refreshed session is in context, so the slot can hold
-   *  its spinner until the new state is actually visible. */
   onUploaded: () => Promise<unknown>;
   disabled: boolean;
 }) {
@@ -184,8 +180,6 @@ function DocumentSlot({
 export default function VerificationGate() {
   const { user, refreshUser } = useAuth();
 
-  // The session is the single source of truth: each upload refreshes it, so
-  // there is nothing to mirror into local state and nothing to resynchronise.
   const status = user?.verificationStatus || "PENDING";
   const agreementUrl = user?.agreementDocUrl || null;
   const verificationUrl = user?.verificationDocUrl || null;

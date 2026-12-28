@@ -1,6 +1,3 @@
-// Builder-side features the Super Admin can switch on or off per company.
-// Plan entitlements are the defaults; Company.features stores explicit overrides.
-// Turning a feature off hides it and pauses its jobs; its data is kept.
 import prisma from "./prisma.js";
 import { getPlan } from "./plans.js";
 
@@ -84,10 +81,6 @@ export function requireFeature(key) {
   };
 }
 
-/**
- * Express guard for public pages that name their company (widget, lead form, public blog):
- * a company with `key` switched off gets "not available". No company id = let the route decide.
- */
 export function requireCompanyFeature(key, pickCompanyId = (req) => req.params.companyId) {
   return async (req, res, next) => {
     try {

@@ -1,6 +1,3 @@
-// Super Admin → Content: blog articles and calendar ideas for every builder, reviewed like News.
-// Builders only see PUBLISHED items and use them word for word (GET /api/sales/blog/library,
-// GET /api/sales/calendar/library).
 import prisma from "../lib/prisma.js";
 import { adminHandler } from "../middlewares/auth.js";
 import { writeAuditLog } from "../lib/audit.js";
@@ -18,7 +15,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const clip = (v, n) => String(v ?? "").trim().slice(0, n);
 const wrap = adminHandler("Admin Content");
 
-/** {{companyName}} is the only merge field: anything else would reach a builder's site as raw braces. */
 function badPlaceholder(...texts) {
   const found = texts.join(" ").match(/\{\{\s*(\w+)\s*\}\}/g) || [];
   return found.find((f) => !/^\{\{\s*companyName\s*\}\}$/.test(f)) || null;

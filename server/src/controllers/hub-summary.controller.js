@@ -122,7 +122,6 @@ export const getWarrantySummary = async (req, res) => {
     monthStart.setMonth(monthStart.getMonth() - 11);
     const from = since < monthStart ? since : monthStart;
 
-    // ponytail: a year of tickets scanned in memory; move to SQL counts if a builder passes ~50k a year.
     const [company, tickets, messages, communities, rates] = await Promise.all([
       prisma.company.findUnique({ where: { id: companyId }, select: { quietHoursTimezone: true } }),
       prisma.ticket.findMany({

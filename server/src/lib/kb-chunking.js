@@ -5,23 +5,56 @@ const OVERLAP = 150;
 const MIN_ROW_CELLS = 2;
 const HEADER_SCAN_ROWS = 10;
 
+// "4.2 Garage slab", "Section 3: Roof", "ARTICLE IV" or "## Roof", alone on its line.
+const HEADING = /^(?:#{1,4} \S.{0,90}|\*\*[^*]{3,90}\*\*|(?:section|article|chapter|part) [\dIVXLC]+\b.{0,90}|\d{1,2}(?:\.\d{1,2}){0,3}[.):]? [A-Z].{1,80})$/i;
+const MIN_SECTIONS = 3;
+const MIN_SECTION_CHARS = 60;
+
+const isHeading = (line) => HEADING.test(line) && !/[.;,?!]$/.test(line) && /[A-Z]/.test(line);
+
+/** One entry per headed section, or null when the text has no real headings. */
+function splitSections(clean) {
+  const sections = [{ title: "", body: "" }];
+  for (const line of clean.split("\n").map((l) => l.trim())) {
+    const last = sections.at(-1);
+    if (!isHeading(line)) last.body += `${line}\n`;
+    // A heading straight under another ("5. Exterior", "5.1 Roof") keeps both.
+    else if (last.title && !last.body.trim()) last.title += `\n${line}`;
+    else sections.push({ title: line, body: "" });
+  }
+  const headed = sections.filter((s) => s.title && s.body.trim().length >= MIN_SECTION_CHARS);
+  // Mostly one-liners: a numbered list, not sections.
+  return headed.length >= MIN_SECTIONS && headed.length * 2 >= sections.length ? sections : null;
+}
+
 export function chunkText(text) {
   const clean = (text || "").replace(/\r\n/g, "\n").replace(/[ \t]+/g, " ").trim();
   if (!clean) return [];
+
+  const sections = splitSections(clean);
+  if (!sections) return chunkParagraphs(clean);
+  return sections.flatMap(({ title, body }) => {
+    const whole = [title, body.trim()].filter(Boolean).join("\n");
+    if (whole.length <= MAX_CHARS) return whole.length > 20 ? [whole] : [];
+    return chunkParagraphs(body.trim(), MAX_CHARS - title.length - 1).map((c) => (title ? `${title}\n${c}` : c));
+  });
+}
+
+function chunkParagraphs(clean, max = MAX_CHARS) {
   const paras = clean.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 
   const chunks = [];
   let buf = "";
   for (const para of paras) {
-    if ((buf + "\n\n" + para).length > MAX_CHARS && buf) {
+    if ((buf + "\n\n" + para).length > max && buf) {
       chunks.push(buf.trim());
       buf = buf.slice(Math.max(0, buf.length - OVERLAP));
     }
     buf = buf ? `${buf}\n\n${para}` : para;
 
-    while (buf.length > MAX_CHARS) {
-      chunks.push(buf.slice(0, MAX_CHARS).trim());
-      buf = buf.slice(MAX_CHARS - OVERLAP);
+    while (buf.length > max) {
+      chunks.push(buf.slice(0, max).trim());
+      buf = buf.slice(max - OVERLAP);
     }
   }
   if (buf.trim()) chunks.push(buf.trim());
@@ -85,8 +118,6 @@ function chunkRows(rows, { label = null } = {}) {
     if (pairs.length - (prefix ? 1 : 0) < minCells) continue;
 
     const body = pairs.join("\n");
-    // Warranty card and Bravo question rows are read whole by exact match (warranty-cards.js):
-    // a split row would lose fields, so they are never split, however long.
     const record = headers.includes("topic_id") || headers.includes("Service Type / Problem Code");
     if (record || body.length <= ROW_MAX_CHARS) {
       chunks.push(body);

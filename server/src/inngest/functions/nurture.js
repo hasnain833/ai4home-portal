@@ -40,12 +40,8 @@ const calculateDelayTime = (value, unit) => {
 
 const ALREADY_HANDLED = { status: "stopped", reason: "Another run already handled this step" };
 
-// Out of credits or trial ended: the enrollment stays ACTIVE on this step, and the stalled-run
-// sweep starts it again once the company can spend.
 const HELD_NO_CREDITS = { status: "held", reason: "Company credits exhausted or trial ended" };
 
-// Only ever moves forward. False means another run for this enrollment is past
-// this step, so sending it here would be a duplicate.
 async function advancePast(enrollmentId, position) {
   const { count } = await prisma.campaignEnrollment.updateMany({
     where: { id: enrollmentId, status: "ACTIVE", currentStepPosition: { lte: position } },
@@ -54,17 +50,12 @@ async function advancePast(enrollmentId, position) {
   return count === 1;
 }
 
-// A run asleep until a send window is not stalled; a future nextRunAt tells the
-// resume sweep to leave it alone.
 const markWaitingUntil = (enrollmentId, when) =>
   prisma.campaignEnrollment.update({
     where: { id: enrollmentId },
     data: { nextRunAt: new Date(when) },
   });
 
-// A sleeping run can outlive its enrollment: the lead exits and is enrolled again on the same row, or
-// the campaign is paused and resumed. Every wait is recorded in nextRunAt, so a run that finds another
-// position, or a wait that has not ended, has been replaced and must stop.
 const EARLY_WAKE_MS = 60 * 1000;
 const ownsStep = (row, position) =>
   row?.status === "ACTIVE" &&
@@ -145,15 +136,11 @@ export const runNurtureCampaign = inngest.createFunction(
 
     let currentPosition = enrollment.currentStepPosition || 1;
 
-    // A campaign resumed in the middle of a wait finishes the wait instead of sending the next step now.
     if (enrollment.nextRunAt && new Date(enrollment.nextRunAt).getTime() > Date.now()) {
       await step.sleepUntil("finish-current-wait", enrollment.nextRunAt);
     }
 
     while (true) {
-      // Read again for every step: a run can last 180 days, and the lead's contact details or the
-      // steps can change in that time. Editing a live FINISH_OLD campaign creates a new campaign, so
-      // its own steps never change here.
       const live = await step.run(`load-step-${currentPosition}`, async () => {
         const row = await prisma.campaignEnrollment.findUnique({ where: { id: enrollmentId }, select: ENROLLMENT_SELECT });
         if (!ownsStep(row, currentPosition)) return null;
@@ -205,8 +192,6 @@ export const runNurtureCampaign = inngest.createFunction(
         continue;
       }
 
-      // Campaigns switched off for this builder: hold the step (nothing sent, nothing skipped) and check daily.
-      // ponytail: one check a day; a run held for years would hit Inngest's step limit — fine for an on/off switch.
       for (let hold = 0; ; hold++) {
         const on = await step.run(`feature-check-${currentStep.position}-${hold}`, () =>
           companyHasFeature(lead.companyId, live.kind === "AUTO_180" ? "sales.nurture" : "sales.campaigns"),
@@ -234,8 +219,6 @@ export const runNurtureCampaign = inngest.createFunction(
         }
       }
 
-      // Shared number: while another builder or B2B is texting this phone, wait so the reply has
-      // one owner. Before the quiet-hours check, so a hold that ends at night still waits for morning.
       if (currentStep.type === "SMS" && lead.phone) {
         for (let round = 0; ; round++) {
           const heldUntil = await step.run(`sms-hold-${currentStep.position}-${round}`, async () => {
@@ -277,17 +260,10 @@ export const runNurtureCampaign = inngest.createFunction(
         continue;
       }
 
-      // The run can sleep for days between steps; a reply, a booking or a paused
-      // campaign in the meantime must stop it before anything else goes out.
       const latest = await step.run(`final-check-${currentStep.position}`, async () => {
         const row = await prisma.campaignEnrollment.findUnique({ where: { id: enrollment.id }, select: ENROLLMENT_SELECT });
-        // A suspended company pauses like a paused campaign: the enrollment stays
-        // ACTIVE and the stalled-run sweep resumes it after reactivation.
         if (!ownsStep(row, currentPosition) || row.campaign.status !== "Active" || row.campaign.company?.suspendedAt) return null;
         if (!canSpend(row.campaign.company)) return { noCredits: true };
-        // The step may have been edited while this run waited for a send window or quiet hours. New
-        // wording is used. A step that was removed, switched off or changed type needs its checks
-        // again, so stop here and let the stalled-run sweep start it fresh.
         const fresh = nextStepFrom(row.campaign.steps, currentPosition);
         if (fresh?.position !== currentStep.position || fresh.type !== currentStep.type || fresh.enabled === false) return null;
         return { step: fresh, lead: row.lead, campaign: { id: row.campaign.id, name: row.campaign.name } };
@@ -301,8 +277,6 @@ export const runNurtureCampaign = inngest.createFunction(
         return { status: "stopped", reason: "Enrollment no longer active, campaign paused or step changed" };
       }
 
-      // Its own step, so a retry of the send below keeps this run's claim. A run
-      // lost after claiming skips the message, which beats sending it twice.
       const claimed = await step.run(`claim-step-${currentStep.position}`, async () =>
         advancePast(enrollment.id, currentStep.position),
       );
@@ -310,8 +284,6 @@ export const runNurtureCampaign = inngest.createFunction(
 
       const sendResult = await step.run(`send-step-${currentStep.position}`, async () => {
         const { step: currentStep, lead, campaign } = latest;
-        // Credentials are read here, not once per run: they stay out of the job
-        // engine's persisted step state, and a mid-campaign rotation is picked up.
         const { replyTo } = await getSenderIdentity(lead.companyId);
 
         if (lead.status === LEAD_STATUS.NEW) {
@@ -362,13 +334,9 @@ export const runNurtureCampaign = inngest.createFunction(
             replyTo,
             companyId: lead.companyId,
             source: "nurture",
-            // Brevo echoes X-Mailin-custom back on every webhook event; it is
-            // how an open or click finds this send's usage row.
             headers: { "X-Mailin-Tag": currentStep.id, "X-Mailin-custom": trackId },
             track: { leadId: lead.id, campaignId: campaign.id, stepId: currentStep.id, providerMessageId: trackId },
           });
-          // Only a real failure is worth parking — a workspace with no SMTP
-          // config has nothing to replay, so it is skipped with a reason.
           if (mailShouldPark(emailResult)) {
             await deadLetter({
               companyId: lead.companyId,
@@ -435,8 +403,6 @@ export const runNurtureCampaign = inngest.createFunction(
         return { channel: currentStep.type, attempted: false };
       });
 
-      // Nothing went out (no credits or daily limit), so put the step back.
-      // Over the daily limit, the sweep leaves it alone until just after midnight UTC.
       if (sendResult.outcome === "credits_exhausted" || sendResult.outcome === "daily_limit") {
         await step.run(`unclaim-step-${currentStep.position}`, async () =>
           prisma.campaignEnrollment.updateMany({
@@ -561,8 +527,6 @@ export const handleCampaignExit = inngest.createFunction(
   async ({ event, step }) => {
     const { leadId, reason, newStatus } = event.data;
 
-    // Last-touch attribution for analytics: the reply or booking is credited to
-    // the newest campaign message the lead received, whether or not they exit.
     const creditField = reason === "REPLY" ? "repliedAt" : reason === "APPOINTMENT" ? "bookedAt" : null;
     if (creditField) {
       await step.run("credit-last-touch", async () => {

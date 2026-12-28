@@ -28,7 +28,6 @@ export function addGrant(tx, companyId, kind, micros, reference = null, expiresA
   return tx.creditGrant.create({ data: { companyId, kind, amountMicros: micros, remainingMicros: micros, expiresAt, reference } });
 }
 
-// Monthly and trial credits first, then bought ones; soonest expiry first. Caller holds the company lock.
 async function takeFromGrants(tx, companyId, micros, firstReference = null) {
   const grants = (await tx.creditGrant.findMany({ where: { companyId, remainingMicros: { gt: 0 } } }))
     .sort((a, b) => (b.reference === firstReference) - (a.reference === firstReference)
@@ -155,7 +154,6 @@ export async function reverseCredit(grantReference, reference, share, priorPrefi
   });
 }
 
-/** Daily: email company admins about credits that expire 7 days from now (a 24-hour window, so each grant warns once). */
 export async function warnExpiringCredits(now = new Date()) {
   const from = new Date(+now + 6 * 86_400_000);
   const grants = await prisma.creditGrant.findMany({

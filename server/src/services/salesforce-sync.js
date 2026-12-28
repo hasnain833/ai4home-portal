@@ -99,8 +99,6 @@ export async function runIncrementalSync(companyId) {
       }
       const externalId = leadData.externalId;
       delete leadData.externalId;
-      // Consent only comes from the homeowner: a sync may turn opt-in off, never back on
-      // (an opt-out recorded here, such as a STOP reply, must not be undone by the CRM).
       const keepOptOut = (lead) => {
         const data = { ...leadData };
         if (data.emailOptIn === true && lead.emailOptIn === false) delete data.emailOptIn;

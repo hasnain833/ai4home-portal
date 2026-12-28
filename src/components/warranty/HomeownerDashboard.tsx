@@ -54,8 +54,6 @@ const titleCase = (value: string) => value.charAt(0) + value.slice(1).toLowerCas
 const formatDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : null;
 
-// Regular home care, due at the end of each month, quarter and half-year. Each links to its section
-// of the home manual.
 function upcomingMaintenance(today: Date) {
   const endOfMonth = (year: number, month: number) => new Date(year, month + 1, 0);
   const y = today.getFullYear();

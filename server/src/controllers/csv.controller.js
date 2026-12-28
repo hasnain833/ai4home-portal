@@ -194,8 +194,6 @@ export const handleCsvUpload = async (req, res) => {
     },
   });
 
-  // Fire a small background event. The large CSV payload stays in the database
-  // so Inngest payload limits and request retries do not duplicate thousands of rows.
   await inngest.send({
     name: "csv/import.started",
     data: {

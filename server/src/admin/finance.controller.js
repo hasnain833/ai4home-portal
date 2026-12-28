@@ -12,7 +12,6 @@ function monthRange(month) {
   return [new Date(Date.UTC(y, m - 1, 1)), new Date(Date.UTC(y, m, 1))];
 }
 
-// Stripe money earned in the month, in cents, by customer: yearly invoices count 1/12 a month, refunds and disputes come off.
 async function stripeRevenue(start, end) {
   const byCustomer = new Map();
   const add = (customer, cents) => customer && byCustomer.set(customer, (byCustomer.get(customer) || 0) + cents);
@@ -136,7 +135,6 @@ export const getFinance = async (req, res) => {
 const ALERT_SHARES = [0.25, 0.3];
 const escape = (s) => String(s).replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
-// Daily: email the Super Admin once a month per company passing 25% / 30% cost share, and once if margin falls under 60%.
 export async function checkFinanceAlerts(now = new Date()) {
   const to = process.env.SUPERADMIN_EMAIL;
   if (!to) return { skipped: "SUPERADMIN_EMAIL is not set" };

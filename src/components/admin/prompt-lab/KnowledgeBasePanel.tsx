@@ -164,8 +164,6 @@ export default function KnowledgeBasePanel({
     const body = new FormData();
     body.append("file", file);
     body.append("agent", agent);
-    // Uploading while a community is selected files the document against that
-    // community as a sandbox document, rather than into the platform tier.
     body.append("communityId", communityId);
     return api.post("/api/admin/prompt-lab/kb/upload", body);
   };
@@ -507,14 +505,6 @@ export default function KnowledgeBasePanel({
               onDelete={remove}
               onReindex={reindex}
             />
-            {/*
-              The tenant's own documents for the community under test. Read-only
-              on purpose: the lab owns the platform tier, and a super-admin
-              deleting a builder's document from a testing screen would be a
-              surprise nobody asked for. They are listed because a probe that
-              returns nothing is otherwise ambiguous — empty community, or bad
-              question?
-            */}
             {supportsCommunities && communityId !== PLATFORM && (
               <DocGroup
                 title={`${communityName || "Community"} documents`}
