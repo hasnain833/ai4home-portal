@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill, dangerText, plainButton, primaryButton } from "@/components/admin/companies/company-info";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api, errorMessage } from "@/lib/api";
 
@@ -78,8 +78,8 @@ export default function NewsSourcesDialog() {
 
   return (
     <>
-      <Button variant="outline" className="gap-1.5" onClick={openDialog}>
-        <Rss className="h-4 w-4" /> Sources
+      <Button variant="outline" className={plainButton} onClick={openDialog}>
+        <Rss className="h-4 w-4" /> News sources
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         {/* minmax(0,1fr): a long feed URL truncates instead of widening the dialog past its edge. */}
@@ -87,7 +87,7 @@ export default function NewsSourcesDialog() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               News sources
-              {!loading && !error && !isCustomized && <Badge variant="outline" className="font-sans text-[10px] font-medium text-muted-foreground">Built-in list</Badge>}
+              {!loading && !error && !isCustomized && <StatusPill tone="grey">Built-in list</StatusPill>}
             </DialogTitle>
             <DialogDescription>The RSS feeds the daily scrape reads. New articles wait under To review; builders only see what you publish.</DialogDescription>
           </DialogHeader>
@@ -95,19 +95,19 @@ export default function NewsSourcesDialog() {
           {loading ? (
             <Loader2 className="mx-auto my-8 h-5 w-5 animate-spin text-muted-foreground" />
           ) : error ? (
-            <p className="rounded-lg border border-dashed border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-400">{error}</p>
+            <p className="rounded-[14px] bg-[#fdf1dc] px-3.5 py-3 text-[13.5px] text-[#7a4505] dark:bg-amber-950/40 dark:text-amber-200">{error}</p>
           ) : (
             <div className="space-y-4">
               <div className="max-h-72 space-y-2 overflow-y-auto">
                 {sources.length === 0 ? (
-                  <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+                  <p className="rounded-[14px] border p-3 text-[13px] text-muted-foreground">
                     No sources. Saving an empty list falls back to the built-in feed.
                   </p>
                 ) : (
                   sources.map((s) => (
-                    <div key={s.url} className="flex items-center gap-3 rounded-lg border p-2.5 pl-3">
+                    <div key={s.url} className="flex items-center gap-3 rounded-[14px] border p-3">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold">{s.label}</p>
+                        <p className="truncate text-sm font-semibold">{s.label}</p>
                         <p className="truncate font-mono text-[11px] text-muted-foreground">{s.url}</p>
                       </div>
                       <label className="flex shrink-0 cursor-pointer items-center gap-1.5">
@@ -115,14 +115,14 @@ export default function NewsSourcesDialog() {
                           type="checkbox"
                           checked={s.enabled}
                           onChange={() => setSources((prev) => prev.map((x) => (x.url === s.url ? { ...x, enabled: !x.enabled } : x)))}
-                          className="h-4 w-4 accent-[#b48c3c]"
+                          className="h-4 w-4 accent-[#00729e]"
                         />
-                        <span className="w-7 text-[11px] font-medium text-muted-foreground">{s.enabled ? "On" : "Off"}</span>
+                        <span className="w-7 text-xs font-medium text-muted-foreground">{s.enabled ? "On" : "Off"}</span>
                       </label>
                       <Button
-                        variant="ghost"
+                        variant="outline"
                         size="icon"
-                        className="h-7 w-7 shrink-0 text-red-500 hover:bg-red-500/10"
+                        className={`h-8 w-8 shrink-0 rounded-[10px] bg-card ${dangerText}`}
                         onClick={() => setSources((prev) => prev.filter((x) => x.url !== s.url))}
                         aria-label={`Remove ${s.label}`}
                       >
@@ -135,11 +135,11 @@ export default function NewsSourcesDialog() {
 
               <div className="grid items-end gap-2 sm:grid-cols-[1fr_1.6fr_auto]">
                 <div className="space-y-1.5">
-                  <Label htmlFor="source-label" className="text-[11px] text-muted-foreground">Label (optional)</Label>
-                  <Input id="source-label" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="e.g. National Housing" className="h-9 text-xs" maxLength={80} />
+                  <Label htmlFor="source-label" className="text-xs font-semibold">Label (optional)</Label>
+                  <Input id="source-label" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="e.g. National Housing" className="h-10 rounded-xl" maxLength={80} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="source-url" className="text-[11px] text-muted-foreground">Feed URL (RSS/Atom)</Label>
+                  <Label htmlFor="source-url" className="text-xs font-semibold">Feed URL (RSS/Atom)</Label>
                   <Input
                     id="source-url"
                     value={newUrl}
@@ -151,10 +151,10 @@ export default function NewsSourcesDialog() {
                       }
                     }}
                     placeholder="https://example.com/feed.xml"
-                    className="h-9 font-mono text-xs"
+                    className="h-10 rounded-xl font-mono text-xs"
                   />
                 </div>
-                <Button onClick={addSource} variant="outline" className="h-9 gap-1.5 text-xs">
+                <Button onClick={addSource} variant="outline" className={plainButton}>
                   <Plus className="h-3.5 w-3.5" /> Add
                 </Button>
               </div>
@@ -162,8 +162,8 @@ export default function NewsSourcesDialog() {
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={save} disabled={saving || loading || !!error} className="gap-1.5 bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90">
+            <Button variant="outline" className={plainButton} onClick={() => setOpen(false)}>Cancel</Button>
+            <Button onClick={save} disabled={saving || loading || !!error} className={primaryButton}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save sources
             </Button>
           </DialogFooter>

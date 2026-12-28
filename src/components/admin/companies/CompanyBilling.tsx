@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Loader2 } from "lucide-react";
+import { Activity, Coins, List, Loader2, SlidersHorizontal, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, errorMessage } from "@/lib/api";
-import { Panel, day, money } from "./company-info";
+import { Kpi, Panel, day, fieldSelect, money, pillButton, plainButton, primaryButton } from "./company-info";
 import { formatCredits } from "@/lib/utils";
 
 export type LimitKey = "teamSeats" | "kbDocuments" | "nurturedLeads" | "communities" | "homes" | "activeLeads" | "campaigns" | "csvImportRows" | "emailsPerDay" | "smsSegmentsPerDay" | "aiCallsPerDay";
@@ -59,25 +59,13 @@ export const LIMITS: { key: LimitKey; label: string; short: string }[] = [
   { key: "aiCallsPerDay", label: "AI replies per day", short: "AI replies a day" },
 ];
 const signed = (micros: number) => `${micros > 0 ? "+" : ""}${formatCredits(micros)}`;
-const SELECT = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring";
-const PRIMARY = "bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90";
-
-function Stat({ label, value, hint, tone }: { label: string; value: string; hint: string; tone?: string }) {
-  return (
-    <div>
-      <p className="text-[13px] text-muted-foreground">{label}</p>
-      <p className={`mt-1 text-2xl font-semibold tabular-nums ${tone || ""}`}>{value}</p>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">{hint}</p>
-    </div>
-  );
-}
 
 function Row({ title, hint, warn, action }: { title: string; hint: string; warn?: boolean; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border py-4 first:border-t-0">
-      <div className="min-w-0 flex-1 basis-64">
-        <p className="text-[15px] font-medium">{title}</p>
-        <p className={`mt-0.5 wrap-break-word text-[13px] ${warn ? "text-rose-700 dark:text-rose-400" : "text-muted-foreground"}`}>{hint}</p>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border py-3.5 first:border-t-0 first:pt-0 last:pb-0">
+      <div className="min-w-0 flex-1 basis-48">
+        <p className="text-sm font-semibold">{title}</p>
+        <p className={`mt-0.5 wrap-break-word text-[12.5px] ${warn ? "text-[#b42318] dark:text-rose-300" : "text-muted-foreground"}`}>{hint}</p>
       </div>
       {action}
     </div>
@@ -103,13 +91,13 @@ export function CompanyBilling({ companyId, canManage, onChanged }: { companyId:
     load();
   }, [load]);
 
-  if (!state) return <div className="space-y-5"><Skeleton className="h-32 rounded-[14px]" /><Skeleton className="h-80 rounded-[14px]" /></div>;
+  if (!state) return <div className="space-y-[22px]"><Skeleton className="h-28 rounded-[20px]" /><Skeleton className="h-80 rounded-[20px]" /></div>;
 
   const month = new Date().toLocaleDateString("en-US", { month: "long" });
   const last = state.ledger[0];
   const edit = (what: Editing, label: string, primary = false) =>
     canManage && (
-      <Button variant={primary ? "default" : "outline"} className={`h-10 px-4 ${primary ? PRIMARY : ""}`} onClick={() => setEditing(what)}>
+      <Button variant={primary ? "default" : "outline"} className={primary ? primaryButton : pillButton} onClick={() => setEditing(what)}>
         {label}
       </Button>
     );
@@ -157,23 +145,22 @@ export function CompanyBilling({ companyId, canManage, onChanged }: { companyId:
   const ownLimits = Object.keys(state.limitOverrides).length > 0;
 
   return (
-    <div className="space-y-5">
-      <Panel>
-        <div className="grid gap-6 sm:grid-cols-3">
-          <Stat label="Credits left" value={formatCredits(state.balanceMicros)} hint={`of ${formatCredits(state.budgetMicros)}`} tone={state.balanceMicros <= 0 ? "text-rose-700 dark:text-rose-400" : ""} />
-          <Stat label={`Used in ${month}`} value={formatCredits(state.month.chargedMicros)} hint="email, texts and AI" />
-          <Stat label={`Our cost in ${month}`} value={money(state.month.costMicros)} hint="real cost of AI, email and texts; profit is on Finance" />
-        </div>
-      </Panel>
+    <div className="space-y-[22px]">
+      <div className="grid gap-4 lg:grid-cols-3 lg:gap-[22px]">
+        <Kpi icon={Coins} label="Credits left" value={formatCredits(state.balanceMicros)} hint={`of ${formatCredits(state.budgetMicros)}`} tone={state.balanceMicros <= 0 ? "red" : "info"} valueClass={state.balanceMicros <= 0 ? "text-[#b42318] dark:text-rose-300" : ""} />
+        <Kpi icon={Activity} label={`Used in ${month}`} value={formatCredits(state.month.chargedMicros)} hint="email, texts and AI" />
+        <Kpi icon={Wallet} label={`Our cost in ${month}`} value={money(state.month.costMicros)} hint="real cost of AI, email and texts; profit is on Finance" />
+      </div>
 
-      <section className="rounded-[14px] border border-border bg-card px-6 py-2">
+      <div className={`grid items-start gap-[22px] ${state.ledger.length > 0 ? "xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
+      <Panel icon={SlidersHorizontal} title="Plan and credits">
         {state.emailPause && (
           <Row
             title="Marketing email paused by the spam guard"
             hint={`${state.emailPause.reason}, on ${day(state.emailPause.at)}. Nurture, announcement and automation emails are held.`}
             warn
             action={canManage && (
-              <Button variant="outline" className="h-10 px-4" onClick={async () => {
+              <Button variant="outline" className={pillButton} onClick={async () => {
                 try { setState(await api.delete<BillingState>(`${url}/email-pause`)); toast.success("Email resumed."); } catch (e) { toast.error(errorMessage(e)); }
               }}>Resume email</Button>
             )}
@@ -188,23 +175,24 @@ export function CompanyBilling({ companyId, canManage, onChanged }: { companyId:
           action={!state.setupFee.paidAt && edit("fee", state.setupFee.cents ? "Change fee" : "Set fee")}
         />
         <Row title={ownLimits ? "Limits, set for this company" : "Limits, from the plan"} hint={limitHint} action={edit("limits", ownLimits ? "Change limits" : "Set own limits")} />
-      </section>
+      </Panel>
 
       {state.ledger.length > 0 && (
-        <Panel title="Credit changes" hint="Added, bought, renewed and refunded. Daily usage is not listed.">
+        <Panel icon={List} title="Credit changes" hint="Added, bought, renewed and refunded. Daily usage is not listed.">
           <ul className="divide-y divide-border">
             {state.ledger.map((e) => (
-              <li key={e.id} className="flex items-start justify-between gap-4 py-3 text-sm first:pt-0 last:pb-0">
+              <li key={e.id} className="flex items-start justify-between gap-4 py-3.5 text-sm first:pt-0 last:pb-0">
                 <div className="min-w-0">
-                  <p>{LEDGER_LABEL[e.kind] || e.kind.replaceAll("_", " ")}</p>
-                  <p className="mt-0.5 wrap-break-word text-[13px] text-muted-foreground">{[day(e.createdAt), e.reason, e.by].filter(Boolean).join(" · ")}</p>
+                  <p className="font-semibold tabular-nums">{signed(e.amountMicros)}</p>
+                  <p className="mt-0.5 wrap-break-word text-[12.5px] text-muted-foreground">{[LEDGER_LABEL[e.kind] || e.kind.replaceAll("_", " "), day(e.createdAt), e.reason].filter(Boolean).join(" · ")}</p>
                 </div>
-                <span className="shrink-0 font-medium tabular-nums">{signed(e.amountMicros)}</span>
+                {e.by && <span className="max-w-[45%] text-right wrap-break-word text-[13px] text-muted-foreground">{e.by}</span>}
               </li>
             ))}
           </ul>
         </Panel>
       )}
+      </div>
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="sm:max-w-md">
@@ -311,7 +299,7 @@ function EditForm({ what, state, url, onCancel, onSaved }: {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="credit-direction">Change</Label>
-              <select id="credit-direction" className={SELECT} value={direction} onChange={(e) => setDirection(e.target.value as "add" | "remove")}>
+              <select id="credit-direction" className={fieldSelect} value={direction} onChange={(e) => setDirection(e.target.value as "add" | "remove")}>
                 <option value="add">Add</option>
                 <option value="remove">Remove</option>
               </select>
@@ -335,7 +323,7 @@ function EditForm({ what, state, url, onCancel, onSaved }: {
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="plan-select">Plan</Label>
-            <select id="plan-select" className={SELECT} value={plan} onChange={(e) => setPlan(e.target.value)}>
+            <select id="plan-select" className={fieldSelect} value={plan} onChange={(e) => setPlan(e.target.value)}>
               {state.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
@@ -388,8 +376,8 @@ function EditForm({ what, state, url, onCancel, onSaved }: {
       )}
 
       <DialogFooter>
-        <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>Cancel</Button>
-        <Button type="submit" className={`gap-2 ${PRIMARY}`} disabled={saving || !request.ready}>
+        <Button type="button" variant="outline" className={plainButton} disabled={saving} onClick={onCancel}>Cancel</Button>
+        <Button type="submit" className={primaryButton} disabled={saving || !request.ready}>
           {saving && <Loader2 className="h-4 w-4 animate-spin" />} {request.label}
         </Button>
       </DialogFooter>

@@ -1,7 +1,8 @@
 "use client";
 
-import { ChevronDown, Radio, Undo2 } from "lucide-react";
+import { ChevronDown, Rocket, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { primaryButton, StatusPill } from "@/components/admin/companies/company-info";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,8 +17,26 @@ type Live = {
   setLiveAt?: string | null;
 } | null;
 
-/** Header pill for versioned agents: what's live, plus revert / choose a version. */
-export default function LiveStatus({
+/** What the agent is running now, and where the editor's draft stands. */
+export function LiveNote({ live, edited, editedLabel = "Edited", unsaved }: { live: Live; edited: boolean; editedLabel?: string; unsaved: boolean }) {
+  const isLive = live?.source === "live-version";
+  const detail = isLive
+    ? `${live?.label || "an unlabelled version"}${live?.setLiveByName ? `, set live by ${live.setLiveByName}` : ""}${
+        live?.setLiveAt ? ` on ${new Date(live.setLiveAt).toLocaleDateString()}` : ""
+      }.`
+    : "the prompt that ships in code. No lab version has been set live.";
+
+  return (
+    <>
+      <span className="min-w-0 wrap-break-word"><b>Live now:</b> {detail}</span>
+      <StatusPill tone={edited ? "amber" : "grey"}>{edited ? editedLabel : "Matches shipped prompt"}</StatusPill>
+      {unsaved && <StatusPill tone="amber">Your draft has unsaved changes</StatusPill>}
+    </>
+  );
+}
+
+/** Header button for versioned agents: choose a version to set live, or revert to code. */
+export function SetLiveMenu({
   live,
   busy,
   onRevert,
@@ -29,41 +48,22 @@ export default function LiveStatus({
   onChooseVersion: () => void;
 }) {
   const isLive = live?.source === "live-version";
-  const detail = isLive
-    ? `Running ${live?.label || "an unlabelled version"}${live?.setLiveByName ? `, set live by ${live.setLiveByName}` : ""}${
-        live?.setLiveAt ? ` on ${new Date(live.setLiveAt).toLocaleDateString()}` : ""
-      }`
-    : "Running the prompt that ships in code. No lab version has been set live.";
 
   return (
-    <>
-      <span
-        title={detail}
-        className={`flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${
-          isLive
-            ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
-            : "bg-muted text-muted-foreground"
-        }`}
-      >
-        <Radio className="h-3.5 w-3.5" />
-        <span className="sr-only">{detail}</span>
-        <span aria-hidden>Live · {isLive ? live?.label || "unlabelled" : "shipped prompt"}</span>
-      </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" disabled={busy}>
-            Set live <ChevronDown className="h-3.5 w-3.5" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={onChooseVersion}>Choose a version to set live</DropdownMenuItem>
-          {isLive && (
-            <DropdownMenuItem onSelect={onRevert}>
-              <Undo2 className="h-3.5 w-3.5" /> Revert to code
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button className={primaryButton} disabled={busy}>
+          <Rocket className="h-4 w-4" /> Set live <ChevronDown className="h-3.5 w-3.5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto">
+        <DropdownMenuItem onSelect={onChooseVersion}>Choose a version to set live</DropdownMenuItem>
+        {isLive && (
+          <DropdownMenuItem onSelect={onRevert}>
+            <Undo2 className="h-3.5 w-3.5" /> Revert to code
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Ban, Building, ChartColumn, ClipboardCheck, CreditCard, Gauge, History, Loader2, MessageSquare, ToggleRight, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { toast } from "sonner";
 import { ChangeHistory } from "@/components/admin/ChangeHistory";
@@ -14,12 +14,16 @@ import { CompanyEnterprise } from "@/components/admin/companies/CompanyEnterpris
 import { CompanyFeatures } from "@/components/admin/companies/CompanyFeatures";
 import { CompanySetup } from "@/components/admin/companies/CompanySetup";
 import { CompanyTexting } from "@/components/admin/companies/CompanyTexting";
-import { Initials, Status, day, paysThroughStripe, type CompanyRecord } from "@/components/admin/companies/company-info";
+import { Initials, StatusPill, adminCard, dangerText, day, paysThroughStripe, plainButton, type CompanyRecord } from "@/components/admin/companies/company-info";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { canAdmin } from "@/lib/admin-permissions";
 import { api, errorMessage } from "@/lib/api";
+
+const TAB_ICON: Record<string, LucideIcon> = {
+  billing: CreditCard, features: ToggleRight, setup: ClipboardCheck, texting: MessageSquare, enterprise: Building, finance: ChartColumn, rates: Gauge, history: History,
+};
 
 export default function AdminCompanyPage() {
   const { companyId } = useParams<{ companyId: string }>();
@@ -49,14 +53,14 @@ export default function AdminCompanyPage() {
   }, [load]);
 
   const back = (
-    <Link href="/admin/companies" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+    <Link href="/admin/companies" className="inline-flex items-center gap-2 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8]">
       <ArrowLeft className="h-4 w-4" /> Companies
     </Link>
   );
 
   if (!company) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-[22px]">
         {back}
         {error ? (
           <div className="space-y-3 text-sm">
@@ -111,42 +115,48 @@ export default function AdminCompanyPage() {
       ? [
           { id: "finance", label: "Finance", content: <FinanceView endpoint={`${url}/finance`} company /> },
           { id: "rates", label: "Dashboard rates", content: <HubRatesForm endpoint={`${url}/hub-rates`} company /> },
-          { id: "history", label: "History", content: <div className="overflow-hidden rounded-[14px] border border-border bg-card"><ChangeHistory companyId={company.id} /></div> },
+          { id: "history", label: "History", content: <div className={`${adminCard} overflow-hidden`}><ChangeHistory companyId={company.id} /></div> },
         ]
       : []),
   ];
   const tab = tabs.find((t) => t.id === wanted)?.id ?? "billing";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-[22px]">
       {back}
-      <div className="flex flex-wrap items-center gap-4">
+      <section className={`${adminCard} flex flex-wrap items-center gap-4 p-4 sm:p-[22px]`}>
         <Initials name={company.name} large />
-        <div className="min-w-0 flex-1 basis-64">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <h1 className="text-[22px] font-semibold leading-8">{company.name}</h1>
-            {company.suspendedAt && <Status tone="red">Suspended</Status>}
-          </div>
-          <p className="wrap-break-word text-sm text-muted-foreground">{[company.email, `Joined ${day(company.createdAt)}`].filter(Boolean).join(" · ")}</p>
+        <div className="min-w-0 flex-1 basis-[180px]">
+          <h1 className="text-[22px] leading-tight font-bold wrap-break-word sm:text-[28px]">{company.name}</h1>
+          <p className="mt-1 wrap-break-word text-sm text-muted-foreground">{[company.email, `Joined ${day(company.createdAt)}`].filter(Boolean).join(" · ")}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusPill tone="grey"><span className="capitalize">{company.plan}</span></StatusPill>
+          {company.verificationStatus === "VERIFIED" && <StatusPill tone="green">Verified</StatusPill>}
+          {company.verificationStatus === "SUBMITTED" && <StatusPill tone="amber">Documents to review</StatusPill>}
+          {company.suspendedAt ? <StatusPill tone="red">Suspended</StatusPill> : company.goLiveAt && <StatusPill tone="green">Live</StatusPill>}
         </div>
         {canManage && (
-          <Button variant="outline" className="h-10 gap-2 px-4" disabled={suspending} onClick={() => setSuspended(!company.suspendedAt)}>
-            {suspending && <Loader2 className="h-4 w-4 animate-spin" />} {company.suspendedAt ? "Reactivate" : "Suspend"}
+          <Button variant="outline" className={`${plainButton} ${company.suspendedAt ? "" : dangerText}`} disabled={suspending} onClick={() => setSuspended(!company.suspendedAt)}>
+            {suspending ? <Loader2 className="h-4 w-4 animate-spin" /> : !company.suspendedAt && <Ban className="h-4 w-4" aria-hidden="true" />} {company.suspendedAt ? "Reactivate" : "Suspend"}
           </Button>
         )}
-      </div>
+      </section>
 
       <Tabs.Root value={tab} onValueChange={(next) => router.replace(`/admin/companies/${company.id}?tab=${next}`, { scroll: false })}>
-        <Tabs.List aria-label="Company sections" className="no-scrollbar mb-6 flex gap-1 overflow-x-auto border-b border-border">
-          {tabs.map((t) => (
+        <Tabs.List aria-label="Company sections" className="no-scrollbar mb-[22px] flex gap-1 overflow-x-auto border-b border-border">
+          {tabs.map((t) => {
+            const Icon = TAB_ICON[t.id];
+            return (
             <Tabs.Trigger
               key={t.id}
               value={t.id}
-              className="h-12 shrink-0 border-b-2 border-transparent px-3.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=active]:border-[#b48c3c] data-[state=active]:font-semibold data-[state=active]:text-foreground"
+              className="inline-flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#00b4d8] data-[state=active]:border-[#00b4d8] data-[state=active]:font-bold data-[state=active]:text-[#00729e] dark:data-[state=active]:text-[#90e0ef]"
             >
-              {t.label}
+              <Icon className="h-[18px] w-[18px]" aria-hidden="true" /> {t.label}
             </Tabs.Trigger>
-          ))}
+            );
+          })}
         </Tabs.List>
         {tabs.map((t) => <Tabs.Content key={t.id} value={t.id}>{t.content}</Tabs.Content>)}
       </Tabs.Root>

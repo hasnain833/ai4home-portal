@@ -1,15 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Check, Cloud, Loader2, RefreshCw, ShieldCheck, Unplug, X } from "lucide-react";
+import { ArrowLeftRight, Check, Clock, Cloud, History, Link2, ListPlus, Loader2, Minus, Pause, Play, Plug, RefreshCw, ShieldCheck, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Kpi, Panel, StatusPill, dangerText, pillButton, plainButton, primaryButton, tableHead, type Tone } from "@/components/admin/companies/company-info";
 import { apiFetch, errorMessage } from "@/lib/api";
 import { B2B_LEAD_STATUSES, sendJson, titleCase } from "@/lib/b2b-store";
 
@@ -43,14 +41,16 @@ interface Access {
 }
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-const RUN_STYLE: Record<string, string> = {
-  SUCCESS: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-  WARNING: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  ERROR: "bg-red-500/15 text-red-600 dark:text-red-400",
-};
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { timeStyle: "short" });
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const RUN_TONE: Record<string, Tone> = { SUCCESS: "green", WARNING: "amber", ERROR: "red" };
+const KPI_TONE = { green: "green", amber: "amber", red: "red", grey: "info" } as const;
+const badNote = "rounded-[14px] bg-[#fdecea] px-3.5 py-3 text-[13.5px] leading-normal text-[#8d1c13] dark:bg-rose-950/40 dark:text-rose-200";
+const infoNote = "rounded-[14px] bg-[#00b4d8]/10 px-3.5 py-3 text-[13.5px] leading-normal text-[#0b4f6b] dark:text-[#90e0ef]";
+const twoColumns = "grid gap-[22px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]";
 
 const Tick = ({ ok }: { ok: boolean }) =>
-  ok ? <Check className="h-4 w-4 text-emerald-500" aria-label="Yes" /> : <X className="h-4 w-4 text-muted-foreground" aria-label="No" />;
+  ok ? <Check className="h-4 w-4 text-[#0f8a5f] dark:text-emerald-300" role="img" aria-label="Yes" /> : <Minus className="h-4 w-4 text-muted-foreground" role="img" aria-label="No" />;
 
 /** Super Admin → Salesforce: AI4Home's own org, synced both ways with Business Leads. */
 export default function SalesforcePage() {
@@ -167,283 +167,311 @@ export default function SalesforcePage() {
   const enabled = data.settings.enabled;
   const mappingSaved = JSON.stringify(statusMap) === JSON.stringify(data.settings.statusMap || {});
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold">
-          <Cloud className="h-6 w-6" /> Salesforce
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          AI4Home&apos;s own Salesforce org, kept in sync with Business Leads: details, status, opt-outs, booking link, meetings with their link and time, and the whole conversation. A lead deleted on either side is deleted on the other, and deleting a demo&apos;s Event in Salesforce cancels the meeting (Calendly tells the lead).
-        </p>
-      </div>
+  const waiting = data.pending.leads + data.pending.meetings + data.pending.messages + data.pending.deletions;
+  const waitingFor = (
+    [
+      [data.pending.leads, "lead"],
+      [data.pending.meetings, "meeting"],
+      [data.pending.messages, "message"],
+      [data.pending.deletions, "delete"],
+    ] as const
+  )
+    .filter(([n]) => n > 0)
+    .map(([n, word]) => `${n} ${word}${n === 1 ? "" : "s"}`)
+    .join(", ");
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Connection</CardTitle>
-          <CardDescription>Sign in with a Salesforce user that can read and edit Leads, Events and Tasks. A dedicated integration user is safest.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!data.available && <p className="text-sm text-destructive">Salesforce isn&apos;t set up on this server (SALESFORCE_CLIENT_ID / SALESFORCE_CLIENT_SECRET).</p>}
-          {conn ? (
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1 text-sm">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{conn.identity?.org || conn.instanceUrl}</span>
-                  <Badge variant="outline">{conn.environment === "production" ? "Production" : "Sandbox"}</Badge>
-                  {conn.error ? <Badge variant="destructive">Needs reconnecting</Badge> : <Badge className={RUN_STYLE.SUCCESS}>Connected</Badge>}
-                </div>
-                <p className="text-muted-foreground">
-                  As {conn.identity?.user || "unknown user"}
-                  {conn.identity?.username ? ` (${conn.identity.username})` : ""} · {conn.instanceUrl}
-                </p>
-                <p className="text-muted-foreground">
+  const connectionPanel = (
+    <Panel icon={Plug} title="Connection" hint="Sign in with a Salesforce user that can read and edit Leads, Events and Tasks. A dedicated integration user is safest.">
+      {!data.available && <p className={`mb-4 ${badNote}`}>Salesforce isn&apos;t set up on this server (SALESFORCE_CLIENT_ID / SALESFORCE_CLIENT_SECRET).</p>}
+      {conn ? (
+        <>
+          {conn.error && <p className={`mb-1 wrap-break-word ${badNote}`}>{conn.error}</p>}
+          <div className="divide-y divide-border">
+            <div className="flex items-center gap-3.5 py-3.5">
+              <div className="min-w-0 flex-1">
+                <p className="wrap-break-word text-sm font-semibold">{conn.identity?.org || conn.instanceUrl}</p>
+                <p className="mt-0.5 wrap-break-word text-[12.5px] text-muted-foreground">{conn.instanceUrl}</p>
+                <p className="mt-0.5 wrap-break-word text-[12.5px] text-muted-foreground">
                   Connected {when(conn.connectedAt)}
                   {conn.connectedBy ? ` by ${conn.connectedBy}` : ""}
                 </p>
-                {conn.error && <p className="text-destructive">{conn.error}</p>}
               </div>
-              <Button variant="outline" onClick={disconnect} disabled={!!busy}>
-                {busy === "disconnect" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Unplug className="mr-2 h-4 w-4" />}
+              <StatusPill tone="grey">{conn.environment === "production" ? "Production" : "Sandbox"}</StatusPill>
+            </div>
+            <div className="flex items-center gap-3.5 pt-3.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">Signed in as</p>
+                <p className="mt-0.5 wrap-break-word text-[12.5px] text-muted-foreground">
+                  {conn.identity?.user || "unknown user"}
+                  {conn.identity?.username ? ` (${conn.identity.username})` : ""}
+                </p>
+              </div>
+              <Button variant="outline" className={`${pillButton} ${dangerText}`} onClick={disconnect} disabled={!!busy}>
+                {busy === "disconnect" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Disconnect
               </Button>
             </div>
-          ) : (
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="space-y-1.5">
-                <Label>Org type</Label>
-                <Select value={environment} onValueChange={setEnvironment}>
-                  <SelectTrigger className="w-44">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="production">Production</SelectItem>
-                    <SelectItem value="sandbox">Sandbox</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button onClick={connect} disabled={!data.available || !!busy}>
-                {busy === "connect" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Connect Salesforce
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {conn && !conn.error && (
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
-            <div className="space-y-1.5">
-              <CardTitle className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5" /> What we can read and write
-              </CardTitle>
-              <CardDescription>Straight from Salesforce, for the connected user.</CardDescription>
-            </div>
-            <Button variant="outline" size="sm" onClick={() => checkAccess(data.settings.statusMap || {})} disabled={checking}>
-              {checking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-              Check again
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {!access ? (
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            ) : (
-              <>
-                {!access.ready && (
-                  <p className="text-sm text-destructive">This user is missing rights the sync needs (marked below). Give them in Salesforce, then check again.</p>
-                )}
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Object</TableHead>
-                        <TableHead>Read</TableHead>
-                        <TableHead>Create</TableHead>
-                        <TableHead>Edit</TableHead>
-                        <TableHead>Delete</TableHead>
-                        <TableHead>Used by the sync</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {access.objects.map((o) => (
-                        <TableRow key={o.name}>
-                          <TableCell className="font-medium">{o.label}</TableCell>
-                          <TableCell><Tick ok={o.read} /></TableCell>
-                          <TableCell><Tick ok={o.create} /></TableCell>
-                          <TableCell><Tick ok={o.edit} /></TableCell>
-                          <TableCell><Tick ok={o.delete} /></TableCell>
-                          <TableCell className="text-sm">
-                            {!o.neededBySync ? (
-                              <span className="text-muted-foreground">No</span>
-                            ) : o.missing.length ? (
-                              <span className="text-destructive">Needs {o.missing.join(", ")}</span>
-                            ) : (
-                              <span className="text-emerald-600 dark:text-emerald-400">Ready</span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-                {access.apiCalls && (
-                  <p className="text-sm text-muted-foreground">
-                    API calls left today: {access.apiCalls.remaining.toLocaleString()} of {access.apiCalls.max.toLocaleString()}
-                  </p>
-                )}
-
-                <div className="space-y-2">
-                  <h3 className="text-sm font-medium">Optional AI4Home fields on Lead</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Add any of these in Salesforce Setup → Object Manager → Lead → Fields, with exactly this API name, and the sync fills them. Without them, the booking link and portal link still go on every meeting.
-                  </p>
-                  <div className="overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>API name</TableHead>
-                          <TableHead>Type</TableHead>
-                          <TableHead>Holds</TableHead>
-                          <TableHead>In your org</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {access.customFields.map((f) => (
-                          <TableRow key={f.name}>
-                            <TableCell className="font-mono text-xs">{f.name}</TableCell>
-                            <TableCell className="text-sm">{f.type}</TableCell>
-                            <TableCell className="text-sm text-muted-foreground">{f.note}</TableCell>
-                            <TableCell>{f.present ? <Badge className={RUN_STYLE.SUCCESS}>Found</Badge> : <Badge variant="outline">Not added</Badge>}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <h3 className="text-sm font-medium">Each rep&apos;s booking link on their Salesforce user</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Add a URL field with the API name <span className="font-mono">{access.userLinkField.name}</span> in Salesforce Setup → Object Manager → User → Fields. This
-                    connection then fills it with each team member&apos;s own booking page, matched by email. In any Salesforce email template, use{" "}
-                    <span className="font-mono">{access.userLinkField.mergeField}</span> and each rep sends their own link.
-                  </p>
-                  <p className="text-sm">
-                    {access.userLinkField.present ? <Badge className={RUN_STYLE.SUCCESS}>Found</Badge> : <Badge variant="outline">Not added</Badge>}
-                  </p>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-full space-y-1.5 sm:w-52">
+            <Label className="text-xs font-semibold">Org type</Label>
+            <Select value={environment} onValueChange={setEnvironment}>
+              <SelectTrigger className="h-10! w-full rounded-xl bg-card" aria-label="Org type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="production">Production</SelectItem>
+                <SelectItem value="sandbox">Sandbox</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button className={`${primaryButton} w-full sm:w-auto`} onClick={connect} disabled={!data.available || !!busy}>
+            {busy === "connect" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Cloud className="h-4 w-4" />}
+            Connect Salesforce
+          </Button>
+        </div>
       )}
+      <p className="mt-4 border-t pt-3.5 text-[12.5px] leading-relaxed text-muted-foreground">
+        Kept in sync: details, status, opt-outs, booking link, meetings with their link and time, and the whole conversation. A lead deleted on either side is deleted on the other, and deleting a demo&apos;s Event in Salesforce cancels the meeting (Calendly tells the lead).
+      </p>
+    </Panel>
+  );
 
-      {conn && !conn.error && access && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Lead status mapping</CardTitle>
-            <CardDescription>
-              Which Salesforce Lead Status each portal status becomes, and back. A status left on &quot;Don&apos;t sync&quot; never changes the other side.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {B2B_LEAD_STATUSES.map((status) => (
-                <div key={status} className="flex items-center justify-between gap-3">
-                  <Label className="w-28">{titleCase(status)}</Label>
-                  <Select value={statusMap[status] || NONE} onValueChange={(v) => setStatusMap((m) => ({ ...m, [status]: v === NONE ? null : v }))}>
-                    <SelectTrigger className="flex-1">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NONE}>Don&apos;t sync</SelectItem>
-                      {access.leadStatuses.map((s) => (
-                        <SelectItem key={s.value} value={s.value}>
-                          {s.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ))}
-            </div>
-            <Button onClick={saveMapping} disabled={!!busy || mappingSaved}>
-              {busy === "map" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {mappingSaved ? "Mapping saved" : "Save mapping"}
+  return (
+    <div className="space-y-[22px]">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[26px] leading-tight font-bold tracking-tight sm:text-[32px]">Salesforce</h1>
+          <p className="mt-1 text-[15px] text-muted-foreground">AI4Home&apos;s own Salesforce, kept in step with Business Leads.</p>
+        </div>
+        {conn && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant={enabled ? "outline" : "default"}
+              className={enabled ? plainButton : primaryButton}
+              onClick={() => setEnabled(!enabled)}
+              disabled={!!busy || (!enabled && (!access?.ready || !mappingSaved || !!conn.error))}
+            >
+              {busy === "enable" ? <Loader2 className="h-4 w-4 animate-spin" /> : enabled ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              {enabled ? "Pause sync" : "Start sync"}
             </Button>
-          </CardContent>
-        </Card>
+            {enabled && (
+              <Button className={primaryButton} onClick={() => act("sync", () => sendJson(`${API}/sync`, "POST"), "Sync started.")} disabled={!!busy}>
+                {busy === "sync" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                Sync now
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {conn && !enabled && (!access?.ready || !mappingSaved) && (
+        <p className={infoNote}>Check the access and save the status mapping below before starting.</p>
       )}
 
       {conn && (
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
-            <div className="space-y-1.5">
-              <CardTitle className="flex items-center gap-2">
-                Sync {enabled ? <Badge className={RUN_STYLE.SUCCESS}>On</Badge> : <Badge variant="outline">Off</Badge>}
-              </CardTitle>
-              <CardDescription>Runs every 5 minutes. Salesforce changes come in first, then portal changes go up.</CardDescription>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {enabled && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi
+            icon={Cloud}
+            label="Connection"
+            value={conn.error ? "Reconnect" : "Connected"}
+            hint={conn.error ? "Needs reconnecting" : conn.environment === "production" ? "Production" : "Sandbox"}
+            tone={conn.error ? "red" : "green"}
+            valueClass="text-[22px]!"
+          />
+          <Kpi icon={RefreshCw} label="Sync" value={enabled ? "On" : "Off"} hint={enabled ? "every 5 minutes" : "nothing is sent"} tone={enabled ? "green" : "info"} />
+          <Kpi
+            icon={Clock}
+            label="Last run"
+            value={data.lastRun ? clock(data.lastRun.at) : "Never"}
+            hint={data.lastRun ? `${shortDay(data.lastRun.at)} · ${titleCase(data.lastRun.status)}` : "no runs yet"}
+            tone={data.lastRun && data.lastRun.status !== "SUCCESS" ? KPI_TONE[RUN_TONE[data.lastRun.status] || "grey"] : "info"}
+          />
+          <Kpi icon={Upload} label="Waiting to send" value={waiting.toLocaleString()} hint={waitingFor || "nothing waiting"} />
+        </div>
+      )}
+
+      {!conn && connectionPanel}
+
+      {conn && (
+        <div className={twoColumns}>
+          {!conn.error && (
+            <Panel
+              icon={ShieldCheck}
+              title="What we can read and write"
+              hint="Straight from Salesforce, for the connected user."
+              aside={
+                <Button variant="outline" className={pillButton} onClick={() => checkAccess(data.settings.statusMap || {})} disabled={checking}>
+                  {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Check again
+                </Button>
+              }
+            >
+              {!access ? (
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              ) : (
                 <>
-                  <Button variant="outline" size="sm" onClick={() => act("sync", () => sendJson(`${API}/sync`, "POST"), "Sync started.")} disabled={!!busy}>
-                    {busy === "sync" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-                    Sync now
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={resync} disabled={!!busy}>
-                    Resync everything
-                  </Button>
+                  {!access.ready && (
+                    <p className={`mb-4 ${badNote}`}>This user is missing rights the sync needs (marked below). Give them in Salesforce, then check again.</p>
+                  )}
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className={tableHead}>
+                        <tr>
+                          {["Object", "Read", "Create", "Edit", "Delete", "Sync"].map((h) => (
+                            <th key={h} scope="col" className="px-1 pb-2.5 font-semibold first:pl-0 last:pr-0 max-lg:tracking-normal lg:px-3">{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {access.objects.map((o) => (
+                          <tr key={o.name} className="border-t">
+                            <td className="py-[13px] pr-1 font-semibold lg:pr-3">{o.label}</td>
+                            <td className="px-1 py-[13px] last:pr-0 lg:px-3"><Tick ok={o.read} /></td>
+                            <td className="px-1 py-[13px] last:pr-0 lg:px-3"><Tick ok={o.create} /></td>
+                            <td className="px-1 py-[13px] last:pr-0 lg:px-3"><Tick ok={o.edit} /></td>
+                            <td className="px-1 py-[13px] last:pr-0 lg:px-3"><Tick ok={o.delete} /></td>
+                            <td className="px-1 py-[13px] last:pr-0 lg:px-3">
+                              {!o.neededBySync ? (
+                                <span className="text-[12.5px] text-muted-foreground">Not used</span>
+                              ) : o.missing.length ? (
+                                <StatusPill tone="red">Needs {o.missing.join(", ")}</StatusPill>
+                              ) : (
+                                <StatusPill tone="green">Ready</StatusPill>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {access.apiCalls && (
+                    <p className="mt-3 text-[13px] text-muted-foreground">
+                      API calls left today: {access.apiCalls.remaining.toLocaleString()} of {access.apiCalls.max.toLocaleString()}
+                    </p>
+                  )}
                 </>
               )}
-              <Button
-                size="sm"
-                variant={enabled ? "outline" : "default"}
-                onClick={() => setEnabled(!enabled)}
-                disabled={!!busy || (!enabled && (!access?.ready || !mappingSaved || !!conn.error))}
-              >
-                {busy === "enable" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {enabled ? "Pause sync" : "Start sync"}
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            {!enabled && (!access?.ready || !mappingSaved) && (
-              <p className="text-muted-foreground">Check the access above and save the status mapping before starting.</p>
-            )}
-            <p>
-              Waiting to go to Salesforce: {data.pending.leads} leads, {data.pending.meetings} meetings, {data.pending.messages} messages, {data.pending.deletions} deletes.
-            </p>
-            {data.lastRun && (
-              <div className="space-y-2">
-                <p>
-                  Last run {when(data.lastRun.at)} <Badge className={RUN_STYLE[data.lastRun.status]}>{titleCase(data.lastRun.status)}</Badge>
-                </p>
-                <p className="text-muted-foreground">{data.lastRun.message}</p>
-                {data.lastRun.errors.length > 0 && (
-                  <ul className="list-disc space-y-1 pl-5 text-destructive">
-                    {data.lastRun.errors.map((e, i) => (
-                      <li key={i}>{e}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            {data.logs.length > 0 && (
-              <div className="space-y-1">
-                <h3 className="font-medium">History</h3>
-                {data.logs.map((l) => (
-                  <div key={l.id} className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                    <span className="w-40 shrink-0">{when(l.createdAt)}</span>
-                    <Badge className={RUN_STYLE[l.status]}>{titleCase(l.status)}</Badge>
-                    <span>{l.message}</span>
+            </Panel>
+          )}
+
+          {connectionPanel}
+
+          {!conn.error && access && (
+            <Panel
+              icon={ArrowLeftRight}
+              title="Lead status mapping"
+              hint={<>Which Salesforce Lead Status each portal status becomes, and back. A status left on &quot;Don&apos;t sync&quot; never changes the other side.</>}
+              aside={
+                <Button className={primaryButton} onClick={saveMapping} disabled={!!busy || mappingSaved}>
+                  {busy === "map" && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {mappingSaved ? "Mapping saved" : "Save mapping"}
+                </Button>
+              }
+            >
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {B2B_LEAD_STATUSES.map((status) => (
+                  <div key={status} className="min-w-0 space-y-1.5">
+                    <Label className="text-xs font-semibold">{titleCase(status)}</Label>
+                    <Select value={statusMap[status] || NONE} onValueChange={(v) => setStatusMap((m) => ({ ...m, [status]: v === NONE ? null : v }))}>
+                      <SelectTrigger className="h-10! w-full rounded-xl bg-card px-2.5 text-[13px] *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate" aria-label={`Salesforce status for ${titleCase(status)}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NONE}>Don&apos;t sync</SelectItem>
+                        {access.leadStatuses.map((s) => (
+                          <SelectItem key={s.value} value={s.value}>
+                            {s.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 ))}
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </Panel>
+          )}
+
+          <div className={`grid min-w-0 ${!conn.error && !access ? "xl:col-span-2" : ""}`}>
+            <Panel
+              icon={History}
+              title="Sync history"
+              hint="Salesforce changes come in first, then portal changes go up."
+              aside={
+                enabled && (
+                  <Button variant="outline" className={pillButton} onClick={resync} disabled={!!busy}>
+                    {busy === "resync" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    Resync everything
+                  </Button>
+                )
+              }
+            >
+              {data.lastRun && (
+                <div className={`mb-2 wrap-break-word ${data.lastRun.errors.length > 0 ? badNote : infoNote}`}>
+                  <p><span className="font-semibold">Last run:</span> {data.lastRun.message}</p>
+                  {data.lastRun.errors.length > 0 && (
+                    <ul className="mt-1.5 list-disc space-y-1 pl-5">
+                      {data.lastRun.errors.map((e, i) => (
+                        <li key={i}>{e}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+              {data.logs.length > 0 ? (
+                <div className="max-h-[250px] divide-y divide-border overflow-y-auto pr-2 dark:[color-scheme:dark]">
+                  {data.logs.map((l) => (
+                    <div key={l.id} className="flex items-center gap-3.5 py-3.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold">{when(l.createdAt)}</p>
+                        {l.message && <p className="mt-0.5 wrap-break-word text-[12.5px] text-muted-foreground">{l.message}</p>}
+                      </div>
+                      <StatusPill tone={RUN_TONE[l.status] || "grey"}>{titleCase(l.status)}</StatusPill>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="py-2 text-[13px] text-muted-foreground">No sync runs yet.</p>
+              )}
+            </Panel>
+          </div>
+
+          {!conn.error && access && (
+            <>
+              <Panel
+                icon={ListPlus}
+                title="Optional AI4Home fields on Lead"
+                hint="Add any of these in Salesforce Setup → Object Manager → Lead → Fields, with exactly this API name, and the sync fills them. Without them, the booking link and portal link still go on every meeting."
+              >
+                <div className="divide-y divide-border">
+                  {access.customFields.map((f) => (
+                    <div key={f.name} className="flex items-center gap-3.5 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-mono text-[12.5px] font-semibold break-all">{f.name}</p>
+                        <p className="mt-0.5 wrap-break-word text-[12.5px] text-muted-foreground">{f.type} · {f.note}</p>
+                      </div>
+                      <span className="shrink-0">{f.present ? <StatusPill tone="green">Found</StatusPill> : <StatusPill tone="grey">Not added</StatusPill>}</span>
+                    </div>
+                  ))}
+                </div>
+              </Panel>
+
+              <Panel
+                icon={Link2}
+                title="Each rep&apos;s booking link on their Salesforce user"
+                aside={access.userLinkField.present ? <StatusPill tone="green">Found</StatusPill> : <StatusPill tone="grey">Not added</StatusPill>}
+              >
+                <p className="text-[13px] leading-relaxed text-muted-foreground">
+                  Add a URL field with the API name <span className="font-mono break-all text-foreground">{access.userLinkField.name}</span> in Salesforce Setup → Object Manager → User → Fields. This
+                  connection then fills it with each team member&apos;s own booking page, matched by email. In any Salesforce email template, use{" "}
+                  <span className="font-mono break-all text-foreground">{access.userLinkField.mergeField}</span> and each rep sends their own link.
+                </p>
+              </Panel>
+            </>
+          )}
+        </div>
       )}
     </div>
   );

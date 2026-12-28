@@ -1,15 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Loader2, Mail, Pencil, Trash2, UserPlus } from "lucide-react";
+import { Loader2, Mail, Pencil, Send, Trash2, UserPlus, Users } from "lucide-react";
+import { dangerText, Panel, pillButton, plainButton, primaryButton, StatusPill } from "@/components/admin/companies/company-info";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
@@ -99,30 +98,29 @@ export default function StaffPage() {
     );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-[22px]">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold md:text-3xl">Staff</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="text-[26px] leading-tight font-bold tracking-tight sm:text-[32px]">Staff</h1>
+          <p className="mt-1 text-[15px] text-muted-foreground">
             Give AI4HB team members access to parts of this portal. Only you can add, change or remove staff.
           </p>
         </div>
         <Button
-          className="gap-2 bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90"
+          className={primaryButton}
           onClick={() => setDraft({ id: null, name: "", email: "", permissions: [] })}
         >
           <UserPlus className="h-4 w-4" /> Invite staff
         </Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Team</CardTitle>
-          <CardDescription>
-            Staff sign in on the normal sign-in page and see only the areas ticked for them.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="divide-y divide-border/60 p-0">
+      <Panel
+        icon={Users}
+        title="Team"
+        hint="Staff sign in on the normal sign-in page and see only the areas ticked for them."
+        aside={staff.length > 0 && <StatusPill tone="grey">{staff.length} member{staff.length === 1 ? "" : "s"}</StatusPill>}
+      >
+        <div className="divide-y divide-border">
           {loading ? (
             <div className="flex justify-center py-10">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -135,45 +133,46 @@ export default function StaffPage() {
               title="No staff yet"
               description="Invite teammates and tick the areas of Super Admin each one can see."
               action={
-                <Button size="sm" onClick={() => setDraft({ id: null, name: "", email: "", permissions: [] })}>
+                <Button className={primaryButton} onClick={() => setDraft({ id: null, name: "", email: "", permissions: [] })}>
                   Invite staff
                 </Button>
               }
             />
           ) : (
             staff.map((m) => (
-              <div key={m.id} className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="font-medium">{m.name || m.email}</p>
-                  <p className="text-xs text-muted-foreground">{m.email}</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {m.adminPermissions.length === 0 ? (
-                      <span className="text-xs text-muted-foreground">No access yet</span>
-                    ) : (
-                      m.adminPermissions.map((p) => (
-                        <Badge key={p} variant="secondary" className="font-normal">
-                          {catalogue[p]?.label || p}
-                        </Badge>
-                      ))
-                    )}
+              <div key={m.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 lg:flex-row lg:items-center lg:gap-3.5">
+                <div className="flex min-w-0 items-center gap-3.5 lg:w-60 lg:shrink-0">
+                  <span aria-hidden="true" className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#00b4d8]/10 font-bold text-[#00729e] uppercase dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                    {(m.name || m.email).charAt(0)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-bold wrap-break-word">{m.name || m.email}</p>
+                    <p className="mt-0.5 text-[12.5px] wrap-anywhere text-muted-foreground">{m.email}</p>
                   </div>
                 </div>
-                <div className="flex shrink-0 gap-1">
+                <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+                  {m.adminPermissions.length === 0 ? (
+                    <span className="inline-flex items-center rounded-full bg-[#eef3f6] px-2.5 py-[3px] text-[11.5px] font-semibold text-[#3d5468] dark:bg-white/10 dark:text-slate-300">No access yet</span>
+                  ) : (
+                    m.adminPermissions.map((p) => (
+                      <StatusPill key={p} tone="grey">{catalogue[p]?.label || p}</StatusPill>
+                    ))
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2 lg:shrink-0">
                   <Button
-                    variant="ghost"
-                    size="sm"
-                    className="gap-1.5"
+                    variant="outline"
+                    className={pillButton}
                     onClick={() => setDraft({ id: m.id, name: m.name || "", email: m.email, permissions: m.adminPermissions })}
                   >
                     <Pencil className="h-3.5 w-3.5" /> Edit
                   </Button>
-                  <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => resend(m)}>
+                  <Button variant="outline" className={pillButton} onClick={() => resend(m)}>
                     <Mail className="h-3.5 w-3.5" /> Resend invite
                   </Button>
                   <Button
-                    variant="ghost"
-                    size="sm"
-                    className="gap-1.5 text-red-600 hover:bg-red-500/10 hover:text-red-700"
+                    variant="outline"
+                    className={`${pillButton} ${dangerText}`}
                     onClick={() => remove(m)}
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Remove
@@ -182,12 +181,12 @@ export default function StaffPage() {
               </div>
             ))
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
 
       {draftGuard}
       <Dialog open={!!draft} onOpenChange={(open) => !open && closeDraft()}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl lg:max-w-4xl dark:[color-scheme:dark]">
           <DialogHeader>
             <DialogTitle>{draft?.id ? "Edit access" : "Invite staff"}</DialogTitle>
             <DialogDescription>
@@ -198,15 +197,16 @@ export default function StaffPage() {
           </DialogHeader>
           {draft && (
             <div className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="staff-name">Name</Label>
-                  <Input id="staff-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+                  <Input id="staff-name" className="h-10 rounded-xl" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="staff-email">Email</Label>
                   <Input
                     id="staff-email"
+                    className="h-10 rounded-xl"
                     type="email"
                     value={draft.email}
                     disabled={!!draft.id}
@@ -214,30 +214,40 @@ export default function StaffPage() {
                   />
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label>Access</Label>
-                {Object.entries(catalogue).map(([key, p]) => (
-                  <label key={key} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/60 p-3 hover:bg-muted/40">
-                    <Checkbox checked={draft.permissions.includes(key)} onCheckedChange={() => toggle(key)} className="mt-0.5" />
-                    <span>
-                      <span className="block text-sm font-medium">{p.label}</span>
-                      <span className="block text-xs text-muted-foreground">{p.description}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
+              <fieldset className="min-w-0">
+                <legend className="mb-2 text-sm font-medium">Access</legend>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {Object.entries(catalogue).map(([key, p]) => {
+                    const on = draft.permissions.includes(key);
+                    return (
+                      <label
+                        key={key}
+                        className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-[14px] border p-3.5 transition-colors ${
+                          on ? "border-[#00b4d8]/40 bg-[#00b4d8]/10" : "bg-[#f7fbfd] hover:border-[#00b4d8]/40 dark:bg-white/5"
+                        }`}
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className={`block text-sm font-semibold ${on ? "text-[#00729e] dark:text-[#90e0ef]" : ""}`}>{p.label}</span>
+                          <span className="mt-0.5 block text-[12.5px] text-muted-foreground">{p.description}</span>
+                        </span>
+                        <Switch checked={on} onCheckedChange={() => toggle(key)} aria-label={p.label} />
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={closeDraft} disabled={saving}>
+            <Button variant="outline" className={plainButton} onClick={closeDraft} disabled={saving}>
               Cancel
             </Button>
             <Button
-              className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90"
+              className={primaryButton}
               onClick={save}
               disabled={saving || !draft?.name.trim() || !draft?.email.trim()}
             >
-              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : !draft?.id && <Send className="h-4 w-4" />}
               {draft?.id ? "Save" : "Send invite"}
             </Button>
           </DialogFooter>

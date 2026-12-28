@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
+import { Info, Loader2, MessageSquare, ShoppingBag, Wrench, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
+import { Panel, plainButton } from "./company-info";
 
 type Feature = { key: string; name: string; description: string; workspace: "warranty" | "sales" | null };
 type FeatureState = {
@@ -16,11 +17,11 @@ type FeatureState = {
   workspaces: { warranty: boolean; sales: boolean };
 };
 
-const GROUPS: { workspace: Feature["workspace"]; title: string }[] = [
-  { workspace: "warranty", title: "Warranty workspace" },
-  { workspace: "sales", title: "Sales workspace" },
+const GROUPS: { workspace: Feature["workspace"]; title: string; icon: LucideIcon }[] = [
+  { workspace: "warranty", title: "Warranty workspace", icon: Wrench },
+  { workspace: "sales", title: "Sales workspace", icon: ShoppingBag },
 ];
-const TEXTING_GROUPS: typeof GROUPS = [{ workspace: null, title: "Texting feature" }];
+const TEXTING_GROUPS: typeof GROUPS = [{ workspace: null, title: "Texting feature", icon: MessageSquare }];
 
 /**
  * The Super Admin's on/off switches for one builder company. Turning a feature off hides it from the
@@ -73,52 +74,48 @@ export function CompanyFeatures({ companyId, canManage, workspacesKey, texting =
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-[22px]">
       {!texting && (
-        <p className="text-sm text-muted-foreground">
-          Features start with the plan defaults. These switches can allow or restrict individual features. Turning a feature off keeps its data.
-        </p>
+        <div className="flex items-start gap-2.5 rounded-[14px] bg-[#00b4d8]/10 px-3.5 py-3 text-[13.5px] leading-normal text-[#0b4f6b] dark:text-[#90e0ef]">
+          <Info className="mt-0.5 h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+          <p>Features start with the plan defaults. These switches can allow or restrict individual features. Turning a feature off keeps its data.</p>
+        </div>
       )}
-      <div className={`grid items-start gap-4 ${texting ? "" : "lg:grid-cols-2"}`}>
+      <div className={`grid items-start gap-[22px] ${texting ? "" : "lg:grid-cols-2"}`}>
       {groups.map((g) => {
         const items = state.catalog.filter((f) => f.workspace === g.workspace);
         const workspaceOff = g.workspace ? !state.workspaces[g.workspace] : false;
         return (
-          <div key={g.title} className="rounded-xl border border-border bg-card">
-            <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-4">
-              <span className="text-[15px] font-semibold">{g.title}</span>
-              {workspaceOff && <span className="text-[11px] text-muted-foreground">Workspace is off, so all of these are off</span>}
-            </div>
+          <Panel key={g.title} icon={g.icon} title={g.title} hint={workspaceOff ? "Workspace is off, so all of these are off" : undefined}>
             <ul className="divide-y divide-border">
               {items.map((f) => {
                 const checked = state.resolved[f.key] === true;
                 return (
-                  <li key={f.key}>
-                    <label className={`flex items-start gap-3 px-5 py-3 ${workspaceOff ? "opacity-50" : ""}`}>
-                      <Checkbox
-                        className="mt-0.5"
-                        checked={checked}
-                        disabled={!canManage || workspaceOff || saving !== null}
-                        onCheckedChange={(v) => toggle(f, v === true)}
-                        aria-label={f.name}
-                      />
+                  <li key={f.key} className="py-3.5 first:pt-0 last:pb-0">
+                    <label className={`flex items-center gap-3.5 ${workspaceOff ? "opacity-50" : ""}`}>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium">{f.name}</span>
-                        <span className="block text-xs text-muted-foreground">{f.description}</span>
-                        {typeof state.overrides[f.key] === "boolean" && <span className="block text-xs text-muted-foreground">Custom override</span>}
+                        <span className="block text-sm font-semibold">{f.name}</span>
+                        <span className="mt-0.5 block text-[12.5px] text-muted-foreground">{f.description}</span>
+                        {typeof state.overrides[f.key] === "boolean" && <span className="block text-xs font-medium text-[#00729e] dark:text-[#90e0ef]">Custom override</span>}
                       </span>
                       {saving === f.key && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
+                      <Switch
+                        checked={checked}
+                        disabled={!canManage || workspaceOff || saving !== null}
+                        onCheckedChange={(v) => toggle(f, v)}
+                        aria-label={f.name}
+                      />
                     </label>
                   </li>
                 );
               })}
             </ul>
-          </div>
+          </Panel>
         );
       })}
       </div>
       {canManage && overrideCount > 0 && (
-        <Button type="button" variant="outline" size="sm" disabled={saving !== null} onClick={() => save(kept, "reset", "Plan defaults restored.")}>
+        <Button type="button" variant="outline" className={plainButton} disabled={saving !== null} onClick={() => save(kept, "reset", "Plan defaults restored.")}>
           Restore plan defaults ({overrideCount} override{overrideCount === 1 ? "" : "s"})
         </Button>
       )}

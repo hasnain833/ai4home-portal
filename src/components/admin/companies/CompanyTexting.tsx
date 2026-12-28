@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Loader2 } from "lucide-react";
+import { FileText, Loader2, Phone } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, errorMessage } from "@/lib/api";
 import { CompanyFeatures } from "./CompanyFeatures";
-import { Detail, Panel, Status, formatPhone, type CompanyRecord, type SmsStatus, type Tone } from "./company-info";
+import { Detail, Panel, StatusPill, fieldSelect, formatPhone, pillButton, plainButton, primaryButton, type CompanyRecord, type SmsStatus, type Tone } from "./company-info";
 
 const SMS_STATUS: Record<SmsStatus, { text: string; tone: Tone }> = {
   NONE: { text: "Uses the shared AI4Home number", tone: "grey" },
@@ -41,16 +41,17 @@ export function CompanyTexting({ company, canManage, onPatch }: { company: Compa
   };
 
   return (
-    <div className="space-y-5">
-      <Panel title="Texting number">
+    <div className="space-y-[22px]">
+      <div className="grid items-start gap-[22px] lg:grid-cols-2">
+      <Panel icon={Phone} title="Texting number" aside={<StatusPill tone={status.tone}>{status.text}</StatusPill>}>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <Status tone={status.tone}>{status.text}</Status>
-            {company.smsNumber && <p className="text-xl font-semibold tabular-nums">{formatPhone(company.smsNumber)}</p>}
-            <p className="text-[13px] text-muted-foreground">{company.smsThisMonth.toLocaleString()} texts this month</p>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">Number in use</p>
+            {company.smsNumber && <p className="mt-0.5 text-xl font-bold tabular-nums">{formatPhone(company.smsNumber)}</p>}
+            <p className="mt-0.5 text-[12.5px] text-muted-foreground">{company.smsThisMonth.toLocaleString()} texts this month</p>
           </div>
           {canManage && !override && (
-            <Button variant="outline" className="h-10 px-4" onClick={() => setOverride({ smsNumber: company.smsNumber || "", smsStatus: company.smsStatus })}>Set number by hand</Button>
+            <Button variant="outline" className={pillButton} onClick={() => setOverride({ smsNumber: company.smsNumber || "", smsStatus: company.smsStatus })}>Set number by hand</Button>
           )}
         </div>
         {company.smsStatus === "REJECTED" && company.smsRejectReason && <p className="mt-4 text-sm text-rose-700 dark:text-rose-400">{company.smsRejectReason}</p>}
@@ -61,13 +62,13 @@ export function CompanyTexting({ company, canManage, onPatch }: { company: Compa
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="sms-number">Phone number</Label>
-                <Input id="sms-number" className="h-10" placeholder="+1 555 123 4567" value={override.smsNumber} onChange={(e) => setOverride({ ...override, smsNumber: e.target.value })} />
+                <Input id="sms-number" className="h-10 rounded-xl" placeholder="+1 555 123 4567" value={override.smsNumber} onChange={(e) => setOverride({ ...override, smsNumber: e.target.value })} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sms-status">Status</Label>
                 <select
                   id="sms-status"
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+                  className={fieldSelect}
                   value={override.smsStatus}
                   onChange={(e) => setOverride({ ...override, smsStatus: e.target.value as SmsStatus })}
                 >
@@ -78,9 +79,9 @@ export function CompanyTexting({ company, canManage, onPatch }: { company: Compa
                 </select>
               </div>
             </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" disabled={saving} onClick={() => setOverride(null)}>Cancel</Button>
-              <Button type="submit" className="gap-2 bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90" disabled={saving}>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" className={plainButton} disabled={saving} onClick={() => setOverride(null)}>Cancel</Button>
+              <Button type="submit" className={primaryButton} disabled={saving}>
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save number
               </Button>
             </div>
@@ -88,11 +89,9 @@ export function CompanyTexting({ company, canManage, onPatch }: { company: Compa
         )}
       </Panel>
 
-      <CompanyFeatures texting companyId={company.id} canManage={canManage} workspacesKey={`${company.warrantyEnabled}-${company.salesEnabled}`} />
-
-      <Panel title="Registration" hint={registration ? undefined : "The builder has not registered yet. They do it from Settings, Email & SMS in their Sales Hub."}>
+      <Panel icon={FileText} title="Registration" hint={registration ? "Sent by the builder from Settings." : "The builder has not registered yet. They do it from Settings, Email & SMS in their Sales Hub."}>
         {registration && (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
             <Detail label="Legal name" value={registration.legalName} />
             <Detail label="EIN" value={`•••••${registration.ein.slice(-4)}`} />
             <Detail label="Contact" value={`${registration.contactFirstName} ${registration.contactLastName}`} />
@@ -100,6 +99,9 @@ export function CompanyTexting({ company, canManage, onPatch }: { company: Compa
           </div>
         )}
       </Panel>
+      </div>
+
+      <CompanyFeatures texting companyId={company.id} canManage={canManage} workspacesKey={`${company.warrantyEnabled}-${company.salesEnabled}`} />
     </div>
   );
 }

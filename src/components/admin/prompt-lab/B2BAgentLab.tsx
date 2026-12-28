@@ -1,14 +1,14 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import LiveStatus from "@/components/admin/prompt-lab/LiveStatus";
+import { LiveNote, SetLiveMenu } from "@/components/admin/prompt-lab/LiveStatus";
+import { agentBubble, chatBox, LabHead, labBody, labCard, labGrid, pillPrimary, promptBox, Segment, userBubble, versionRow } from "@/components/admin/prompt-lab/lab-ui";
+import { pillButton, plainButton, primaryButton, StatusPill } from "@/components/admin/companies/company-info";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, Check, ChevronRight, Copy, Eye, FlaskConical, Loader2, MessagesSquare, Radio, RotateCcw, Save, Send, Trash2 } from "lucide-react";
+import { BookOpen, Check, ChevronRight, Copy, Eye, FilePenLine, Loader2, MessagesSquare, Radio, RotateCcw, Save, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -41,13 +41,15 @@ type LabData = {
 type ChatReply = { action: string; message: string; summary: string; slotLabel: string | null; sources: string[]; blockedBecause: string | null };
 type Turn = { role: "user" | "agent"; content: string } & Partial<Omit<ChatReply, "message">>;
 type Props = {
-  /** Header element the live-status pill is rendered into. */
+  /** Header elements the Set live button and the live status are rendered into. */
   liveSlot: HTMLElement | null;
+  noteSlot: HTMLElement | null;
   onMetaChange: (meta: { edited: boolean; versions: number }) => void;
   historyOpen: boolean;
   onHistoryOpenChange: (open: boolean) => void;
 };
 
+const EDITOR_TABS = [["prompt", "Prompt"], ["kb", "Knowledge base", BookOpen]] as const;
 const EMPTY_DRAFT: Draft = { systemTemplate: "", toolDescription: "", kbEmptyText: "" };
 const ACTION_LABELS: Record<string, string> = { reply: "Reply", book: "Book meeting", handoff: "Hand off to a person", not_interested: "Not interested" };
 const post = <T,>(path: string, body: object = {}) =>
@@ -56,20 +58,20 @@ const pickDraft = ({ systemTemplate, toolDescription, kbEmptyText }: Draft): Dra
 
 function PromptSection({ title, hint, value, onChange, height }: { title: string; hint: string; value: string; onChange: (value: string) => void; height: string }) {
   return (
-    <details className="group shrink-0 rounded-lg border border-border">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-xs font-semibold [&::-webkit-details-marker]:hidden">
+    <details className="group shrink-0 rounded-xl border">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-semibold [&::-webkit-details-marker]:hidden">
         <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
         {title}
         <span className="font-normal text-muted-foreground">— {hint}</span>
       </summary>
-      <div className="px-3 pb-3">
-        <Textarea aria-label={title} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} className={`${height} resize-none field-sizing-fixed font-mono text-xs leading-relaxed`} />
+      <div className="px-3.5 pb-3.5">
+        <Textarea aria-label={title} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} className={`${promptBox} ${height} min-h-0`} />
       </div>
     </details>
   );
 }
 
-export default function B2BAgentLab({ liveSlot, onMetaChange, historyOpen, onHistoryOpenChange }: Props) {
+export default function B2BAgentLab({ liveSlot, noteSlot, onMetaChange, historyOpen, onHistoryOpenChange }: Props) {
   const confirm = useConfirm();
   const [data, setData] = useState<LabData | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -137,8 +139,9 @@ export default function B2BAgentLab({ liveSlot, onMetaChange, historyOpen, onHis
 
   // Unsaved = the editor differs from the last saved draft (or the live prompt when there is none).
   const savedDraft = data ? pickDraft(data.currentDraft || data.livePrompts) : null;
+  const dirty = !!savedDraft && (Object.keys(EMPTY_DRAFT) as (keyof Draft)[]).some((k) => draft[k] !== savedDraft[k]);
   const { dialog: unsavedDialog } = useUnsavedChanges({
-    dirty: !!savedDraft && (Object.keys(EMPTY_DRAFT) as (keyof Draft)[]).some((k) => draft[k] !== savedDraft[k]),
+    dirty,
     itemName: "the B2B agent prompt",
     onSave: saveVersion,
   });
@@ -161,7 +164,7 @@ export default function B2BAgentLab({ liveSlot, onMetaChange, historyOpen, onHis
   const revert = async () => {
     const ok = await confirm({
       title: "Go back to the shipped prompt?",
-      description: "Real leads will get the prompt that ships in code. Your saved versions stay in History.",
+      description: "Real leads will get the prompt that ships in code. Your saved versions stay in Versions.",
       confirmText: "Revert",
     });
     if (ok) await run(async () => { await post("/revert-to-defaults"); await load(); }, "Reverted to the shipped prompt.");
@@ -233,107 +236,106 @@ export default function B2BAgentLab({ liveSlot, onMetaChange, historyOpen, onHis
     <>
       {unsavedDialog}
       {liveSlot && createPortal(
-        <LiveStatus live={live} busy={busy} onRevert={revert} onChooseVersion={() => onHistoryOpenChange(true)} />,
+        <SetLiveMenu live={live} busy={busy} onRevert={revert} onChooseVersion={() => onHistoryOpenChange(true)} />,
         liveSlot,
       )}
+      {noteSlot && createPortal(<LiveNote live={live} edited={edited} unsaved={dirty} />, noteSlot)}
 
-      <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-2 xl:grid-rows-[minmax(0,1fr)]">
-        <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
-          <CardHeader className="shrink-0 flex-row items-center justify-between space-y-0 py-3">
-            <div className="flex items-center gap-0.5 rounded-md bg-muted p-0.5">
-              {([["prompt", "Prompt", FlaskConical], ["kb", "Knowledge base", BookOpen]] as const).map(([key, title, Icon]) => (
-                <button key={key} type="button" onClick={() => setTab(key)} className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${tab === key ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-                  <Icon className="h-3.5 w-3.5" /> {title}
-                </button>
-              ))}
-            </div>
-            {tab === "prompt" && (
-              <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => { setDraft(pickDraft(data.livePrompts)); toast.success("Reset to the prompt running in production."); }}>
-                <RotateCcw className="h-3.5 w-3.5" /> Reset
-              </Button>
-            )}
-          </CardHeader>
-          <CardContent className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3">
+      <div className={labGrid}>
+        <section className={labCard}>
+          <LabHead icon={FilePenLine} title="Prompt" aside={<Segment label="Editor view" items={EDITOR_TABS} value={tab} onChange={setTab} />} />
+          <div className={labBody}>
             {tab === "kb" ? (
               <KnowledgeBasePanel agent="b2b" />
             ) : (
               <>
-                <p className="shrink-0 text-[11px] text-muted-foreground">Lead details, open meeting times, knowledge-base passages and channel rules are added automatically. Prices and percentages that aren&apos;t in a knowledge-base document are always blocked.</p>
+                <p className="shrink-0 text-[13px] text-muted-foreground">Lead details, open meeting times, knowledge-base passages and channel rules are added automatically. Prices and percentages that aren&apos;t in a knowledge-base document are always blocked.</p>
                 <Textarea
                   aria-label="B2B sales agent system prompt"
                   value={draft.systemTemplate}
                   onChange={(e) => update({ systemTemplate: e.target.value })}
                   spellCheck={false}
-                  className="min-h-64 flex-1 resize-none field-sizing-fixed font-mono text-xs leading-relaxed"
+                  className={promptBox}
                 />
                 <PromptSection title="Booking & escalation rules" hint="when it books, hands off, or marks a lead not interested" value={draft.toolDescription} onChange={(toolDescription) => update({ toolDescription })} height="h-40" />
                 <PromptSection title="When the knowledge base finds nothing" hint="used when no document matches the message" value={draft.kbEmptyText} onChange={(kbEmptyText) => update({ kbEmptyText })} height="h-28" />
-                <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border pt-2.5">
-                  <Input aria-label="Version name" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder="Name this version, e.g. softer pricing handoff" className="h-9 min-w-50 flex-1" />
-                  <Button size="sm" className="h-9 gap-1.5" disabled={busy} onClick={saveVersion}>
-                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save
+                <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                  <Input aria-label="Version name" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder="Name this version, e.g. softer pricing handoff" className="h-10 min-w-50 flex-1 rounded-xl" />
+                  <Button variant="outline" className={plainButton} onClick={() => { setDraft(pickDraft(data.livePrompts)); toast.success("Reset to the prompt running in production."); }}>
+                    <RotateCcw className="h-4 w-4" /> Reset
                   </Button>
-                  <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={copyForRelease}>
+                  <Button className={primaryButton} disabled={busy} onClick={saveVersion}>
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save draft
+                  </Button>
+                  <Button variant="outline" className={plainButton} onClick={copyForRelease}>
                     {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} Copy for release
                   </Button>
                 </div>
               </>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
-          <CardHeader className="shrink-0 space-y-1 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-base"><MessagesSquare className="h-4 w-4" /> Test conversation</CardTitle>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Label htmlFor="b2b-lab-lead" className="text-xs text-muted-foreground">Lead</Label>
-                <Input id="b2b-lab-lead" className="h-7 w-28 text-xs" value={leadName} maxLength={120} onChange={(e) => setLeadName(e.target.value)} />
-                <Label htmlFor="b2b-lab-company" className="text-xs text-muted-foreground">Company</Label>
-                <Input id="b2b-lab-company" className="h-7 w-28 text-xs" value={companyName} maxLength={120} onChange={(e) => setCompanyName(e.target.value)} />
-                <Button variant="outline" size="sm" disabled={busy} onClick={openPreview} className="h-7 gap-1.5 text-xs">
-                  <Eye className="h-3.5 w-3.5" /> Rendered prompt
-                </Button>
-                <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={!turns.length} onClick={() => setTurns([])}>Reset chat</Button>
-              </div>
+        <section className={labCard}>
+          <LabHead
+            icon={MessagesSquare}
+            title="Test conversation"
+            hint={<>Uses the prompt on the left, the product guide and the B2B knowledge base (other agents can&apos;t see these documents). Nothing is sent, booked or saved.</>}
+            aside={
+              <Button variant="outline" className={pillButton} disabled={!turns.length} onClick={() => setTurns([])}>
+                <RotateCcw className="h-3.5 w-3.5" /> Reset chat
+              </Button>
+            }
+          />
+          <div className="flex shrink-0 flex-wrap items-end gap-2.5">
+            <div className="min-w-32 flex-1 space-y-1.5">
+              <Label htmlFor="b2b-lab-lead">Lead</Label>
+              <Input id="b2b-lab-lead" className="h-10 rounded-xl" value={leadName} maxLength={120} onChange={(e) => setLeadName(e.target.value)} />
             </div>
-            <p className="text-xs text-muted-foreground">Uses the prompt on the left, the product guide and the B2B knowledge base (other agents can&apos;t see these documents). Nothing is sent, booked or saved.</p>
-          </CardHeader>
-          <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-3">
-            <div ref={chatRef} className="flex min-h-48 flex-1 flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3">
+            <div className="min-w-32 flex-1 space-y-1.5">
+              <Label htmlFor="b2b-lab-company">Company</Label>
+              <Input id="b2b-lab-company" className="h-10 rounded-xl" value={companyName} maxLength={120} onChange={(e) => setCompanyName(e.target.value)} />
+            </div>
+            <Button variant="outline" disabled={busy} onClick={openPreview} className={plainButton}>
+              <Eye className="h-4 w-4" /> Rendered prompt
+            </Button>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-3.5">
+            <div ref={chatRef} className={chatBox}>
               {turns.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Send a message as a builder replying to your campaign.</p>}
               {turns.map((turn, i) => (
-                <div key={i} className={turn.role === "user" ? "ml-auto w-fit max-w-[85%] rounded-lg bg-muted p-2.5 text-sm" : "mr-auto w-fit max-w-[90%] rounded-lg border border-[#b48c3c]/40 bg-[#b48c3c]/5 p-2.5 text-sm"}>
+                <div key={i} className={turn.role === "user" ? userBubble : agentBubble}>
                   {turn.action && (
                     <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                      <Badge variant="secondary" className="text-[10px]">{ACTION_LABELS[turn.action] || turn.action}</Badge>
-                      {turn.slotLabel && <span className="text-[11px] text-muted-foreground">{turn.slotLabel}</span>}
+                      <StatusPill tone="grey">{ACTION_LABELS[turn.action] || turn.action}</StatusPill>
+                      {turn.slotLabel && <span className="text-xs text-muted-foreground">{turn.slotLabel}</span>}
                     </div>
                   )}
                   <p className="whitespace-pre-wrap wrap-break-word">{turn.content}</p>
-                  {turn.blockedBecause && <p className="mt-1.5 text-xs font-medium text-red-600">Would be blocked and handed off: {turn.blockedBecause}.</p>}
-                  {!!turn.sources?.length && <p className="mt-1.5 text-[11px] text-muted-foreground">Documents found: {turn.sources.join(", ")}</p>}
-                  {turn.summary && <p className="mt-1 text-[11px] text-muted-foreground">Team note: {turn.summary}</p>}
+                  {turn.blockedBecause && <p className="mt-1.5 text-xs font-medium text-[#b42318] dark:text-rose-300">Would be blocked and handed off: {turn.blockedBecause}.</p>}
+                  {!!turn.sources?.length && <p className="mt-1.5 text-xs text-muted-foreground">Documents found: {turn.sources.join(", ")}</p>}
+                  {turn.summary && <p className="mt-1 text-xs text-muted-foreground">Team note: {turn.summary}</p>}
                 </div>
               ))}
               {sending && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
             </div>
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 gap-2.5">
               <Input
                 aria-label="Message from the lead"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void send(); } }}
                 placeholder="Type as a builder replying to your campaign..."
+                className="h-10 rounded-xl"
               />
-              <Button className="shrink-0 gap-1.5" disabled={sending || !input.trim()} onClick={send}><Send className="h-3.5 w-3.5" /> Send</Button>
+              <Button className={`${primaryButton} shrink-0`} disabled={sending || !input.trim()} onClick={send}><Send className="h-4 w-4" /> Send</Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
 
       <Dialog open={historyOpen} onOpenChange={onHistoryOpenChange}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-[85vh] overflow-y-auto dark:[color-scheme:dark] sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Prompt history</DialogTitle>
             <DialogDescription>Open a version to edit or test it, which doesn&apos;t change what real leads get. Only Set live does that.</DialogDescription>
@@ -341,17 +343,17 @@ export default function B2BAgentLab({ liveSlot, onMetaChange, historyOpen, onHis
           {data.versions.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">No saved versions yet. Save a prompt first, then set it live from here.</p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="min-w-0 space-y-2.5">
               {data.versions.map((v) => (
-                <li key={v.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{v.label || "Untitled version"}</p>
-                    <p className="text-xs text-muted-foreground">{new Date(v.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}{v.createdByName ? ` · ${v.createdByName}` : ""}</p>
+                <li key={v.id} className={versionRow}>
+                  <div className="min-w-0 flex-1 basis-52">
+                    <p className="truncate text-sm font-semibold">{v.label || "Untitled version"}</p>
+                    <p className="mt-0.5 text-[12.5px] text-muted-foreground">{new Date(v.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}{v.createdByName ? ` · ${v.createdByName}` : ""}</p>
                   </div>
-                  {v.isLive && <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">Live</Badge>}
-                  <Button variant="outline" size="sm" disabled={busy} onClick={() => openVersion(v)}>Open</Button>
-                  {!v.isLive && <Button size="sm" className="gap-1.5 bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90" disabled={busy} onClick={() => setLive(v)}><Radio className="h-3.5 w-3.5" /> Set live</Button>}
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:bg-red-500/10" aria-label={`Delete ${v.label || "version"}`} disabled={busy || v.isLive} onClick={() => deleteVersion(v)}>
+                  {v.isLive && <StatusPill tone="green">Live</StatusPill>}
+                  <Button variant="outline" className={pillButton} disabled={busy} onClick={() => openVersion(v)}>Open</Button>
+                  {!v.isLive && <Button className={pillPrimary} disabled={busy} onClick={() => setLive(v)}><Radio className="h-3.5 w-3.5" /> Set live</Button>}
+                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-[#b42318] hover:bg-[#b42318]/10 hover:text-[#b42318] dark:text-rose-300" aria-label={`Delete ${v.label || "version"}`} disabled={busy || v.isLive} onClick={() => deleteVersion(v)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </li>
@@ -362,12 +364,12 @@ export default function B2BAgentLab({ liveSlot, onMetaChange, historyOpen, onHis
       </Dialog>
 
       <Dialog open={preview !== null} onOpenChange={(open) => !open && setPreview(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent className="max-h-[85vh] overflow-y-auto dark:[color-scheme:dark] sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Rendered prompt</DialogTitle>
             <DialogDescription>What the AI receives, with the test lead filled in.</DialogDescription>
           </DialogHeader>
-          <pre className="whitespace-pre-wrap wrap-break-word rounded-md bg-muted p-3 text-xs">{preview}</pre>
+          <pre className="whitespace-pre-wrap wrap-break-word rounded-xl border bg-[#f7fbfd] p-4 font-mono text-xs leading-relaxed dark:bg-white/5">{preview}</pre>
         </DialogContent>
       </Dialog>
     </>

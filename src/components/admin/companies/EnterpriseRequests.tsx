@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Handshake, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { api, errorMessage } from "@/lib/api";
-import { Status, day, type Tone } from "./company-info";
+import { StatusPill, adminCard, chipClass, day, type Tone } from "./company-info";
 import { LIMITS, type LimitKey, type LimitMap } from "./CompanyBilling";
 
 type Hubs = { warranty: boolean; sales: boolean };
@@ -65,25 +65,31 @@ export function EnterpriseRequests({ canManage, isSuperAdmin, companies }: { can
   const due = deals.filter(followUpDue).length;
 
   return (
-    <section className="overflow-hidden rounded-[14px] border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-        <h2 className="text-[15px] font-semibold">
-          Enterprise deals{due > 0 && <span className="ml-2 text-sm font-medium text-red-600">{due} follow-up{due > 1 ? "s" : ""} due</span>}
-        </h2>
-        <div className="flex flex-wrap items-center gap-2">
-        <Input type="search" aria-label="Search deals" placeholder="Search company, name, email, notes" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 w-64" />
-        <div role="group" aria-label="Show deals" className="inline-flex rounded-lg border bg-muted p-1">
+    <section className={`${adminCard} p-4 sm:p-[22px]`}>
+      <div className="mb-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]"><Handshake className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+          <div className="min-w-0">
+            <h2 className="flex flex-wrap items-center gap-2 text-lg leading-tight font-bold">
+              Enterprise deals{due > 0 && <StatusPill tone="red">{due} follow-up{due > 1 ? "s" : ""} due</StatusPill>}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">From first call to first payment.</p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <Input type="search" aria-label="Search deals" placeholder="Search company, name, email, notes" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 w-full rounded-xl sm:w-64" />
+        <div role="group" aria-label="Show deals" className="flex flex-wrap gap-2">
           {VIEWS.map((v) => (
             <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)}
-              className={`rounded-md px-3 py-1 text-sm font-medium ${view === v.id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-              {v.label} <span className="tabular-nums text-muted-foreground">{deals.filter(v.match).length}</span>
+              className={chipClass(view === v.id)}>
+              {v.label} <span className="tabular-nums opacity-75">{deals.filter(v.match).length}</span>
             </button>
           ))}
         </div>
         </div>
       </div>
       {shown.map((d) => <DealCard key={d.id} deal={d} canManage={canManage} isSuperAdmin={isSuperAdmin} companies={companies} onChange={setDeals} />)}
-      {!shown.length && <p className="border-t border-border px-5 py-6 text-sm text-muted-foreground">No deals here.</p>}
+      {!shown.length && <p className="border-t py-6 text-sm text-muted-foreground">No deals here.</p>}
     </section>
   );
 }
@@ -93,6 +99,8 @@ function DealCard({ deal: d, canManage, isSuperAdmin, companies, onChange }: {
 }) {
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
+  // Display only: the card starts closed and shows its details on "Open deal".
+  const [expanded, setExpanded] = useState(false);
   const [notes, setNotes] = useState(d.notes ?? "");
   const [quoting, setQuoting] = useState(false);
   const [period, setPeriod] = useState<"month" | "year">(d.quote?.interval ?? "month");
@@ -223,34 +231,39 @@ function DealCard({ deal: d, canManage, isSuperAdmin, companies, onChange }: {
   const step = STEPS.findIndex((s) => s.stage === d.stage);
 
   return (
-    <div className="space-y-4 border-t border-border px-5 py-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 text-sm">
+    <div className="relative space-y-3 border-t py-4 last:pb-0">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 text-sm wrap-break-word">
           <p className="font-semibold">{d.company} <span className="font-normal text-muted-foreground">· {d.name} · {day(d.createdAt)}</span></p>
           <p className="mt-0.5 text-muted-foreground">
             <a href={`mailto:${d.email}`} className="underline-offset-4 hover:underline">{d.email}</a>
             {d.phone && ` · ${d.phone}`}{d.homes && ` · ${d.homes} homes a year`}
           </p>
-          {d.message && <p className="mt-1.5 whitespace-pre-line wrap-break-word">{d.message}</p>}
         </div>
-        <div className="flex flex-col items-end gap-1.5">
-          <Status tone={TONE[d.stage]}>{d.stage === "lost" ? "Lost" : STEPS[step].label}</Status>
-          {followUpDue(d) && <Status tone="red">Follow-up due</Status>}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {followUpDue(d) && <StatusPill tone="red">Follow-up due</StatusPill>}
+          <StatusPill tone={TONE[d.stage]}>{d.stage === "lost" ? "Lost" : STEPS[step].label}</StatusPill>
+          <button type="button" aria-expanded={expanded} aria-controls={`deal-${d.id}`} onClick={() => setExpanded(!expanded)}
+            className="rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[#00729e] transition-colors hover:border-[#00b4d8] hover:bg-[#00b4d8]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8] dark:text-[#90e0ef]">
+            {expanded ? "Close deal" : "Open deal"}<span className="sr-only">: {d.company}</span>
+          </button>
         </div>
       </div>
 
       {d.stage !== "lost" && (
         <ol aria-label="Deal progress" className="grid grid-cols-5 gap-1.5">
           {STEPS.map((s, i) => (
-            <li key={s.stage} aria-current={i === step ? "step" : undefined} className="space-y-1">
-              <div className={`h-1.5 rounded-full ${i <= step ? "bg-[#0F3B3D]" : "bg-muted"}`} />
-              <p className={`text-xs ${i === step ? "font-medium text-foreground" : "text-muted-foreground"}`}>{s.label}</p>
+            <li key={s.stage} aria-current={i === step ? "step" : undefined} className="min-w-0 space-y-1.5">
+              <div className={`h-1 rounded-full ${i <= step ? "bg-[#00b4d8]" : "bg-[#dbe8ef] dark:bg-white/10"}`} />
+              <p className={`text-[10.5px] leading-tight font-semibold sm:text-[11.5px] ${i <= step ? "text-[#00729e] dark:text-[#90e0ef]" : "text-muted-foreground"} ${i === step ? "" : "max-sm:sr-only"}`}>{s.label}</p>
             </li>
           ))}
         </ol>
       )}
 
-      <div className="rounded-lg bg-muted/50 p-4 text-sm">
+      <div id={`deal-${d.id}`} hidden={!expanded} className="space-y-4 pt-1">
+      {d.message && <p className="text-sm whitespace-pre-line wrap-break-word">{d.message}</p>}
+      <div className="rounded-[14px] bg-[#00b4d8]/10 p-4 text-sm leading-normal wrap-break-word">
         {d.stage === "new" && <p>Call or email them to agree what they need, then click <strong>Start talking</strong>.</p>}
         {d.stage === "talking" && <p>Agree the price and credits on the call, then send the quote.</p>}
         {d.stage === "quoted" && d.quote && (
@@ -296,7 +309,7 @@ function DealCard({ deal: d, canManage, isSuperAdmin, companies, onChange }: {
           {canManage && d.stage !== "quoted" && (
             <label className="flex flex-wrap items-center gap-2 text-muted-foreground">
               Signed up with another email? Link it:
-              <select className="h-8 rounded-md border bg-background px-2 text-sm text-foreground" value={d.match?.id ?? ""} disabled={busy}
+              <select className="h-8 max-w-full rounded-md border bg-background px-2 text-sm text-foreground" value={d.match?.id ?? ""} disabled={busy}
                 onChange={(e) => patch({ companyId: e.target.value || null }, "Company linked.")}>
                 <option value="">Choose a company</option>
                 {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -323,7 +336,7 @@ function DealCard({ deal: d, canManage, isSuperAdmin, companies, onChange }: {
       )}
 
       {quoting && (
-        <div className="space-y-3 rounded-lg border p-4">
+        <div className="space-y-4 rounded-[14px] border p-4">
           <div role="group" aria-label="Billing period" className="inline-flex rounded-lg border bg-muted p-1">
             {(["month", "year"] as const).map((v) => (
               <button key={v} type="button" aria-pressed={period === v} onClick={() => setPeriod(v)}
@@ -449,6 +462,7 @@ function DealCard({ deal: d, canManage, isSuperAdmin, companies, onChange }: {
           {d.stage === "won" && isSuperAdmin && <Button size="sm" variant="ghost" disabled={busy} onClick={lose}>Cancel billing</Button>}
         </div>
       )}
+      </div>
     </div>
   );
 }

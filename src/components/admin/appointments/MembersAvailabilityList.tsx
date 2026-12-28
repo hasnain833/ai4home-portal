@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Panel, StatusPill, pillButton } from "@/components/admin/companies/company-info";
 import { Users } from "lucide-react";
 import { AvailabilityForm, draftFrom, type AvailabilityData, type TeamMember } from "./MyAvailabilityCard";
 
@@ -13,43 +12,58 @@ const summary = (m: TeamMember) => {
   return `${p.workingDays.replace(/,/g, ", ")} · ${p.dayStart}–${p.dayEnd} · ${p.timezone.replace(/_/g, " ")}`;
 };
 
+const NO_CALENDAR = "inline-flex items-center rounded-full bg-[#eef3f6] px-2.5 py-[3px] text-[11.5px] font-semibold text-[#3d5468] dark:bg-white/10 dark:text-slate-300";
+
 /** Super Admin only: every member's hours, with an editor for each. */
-export function MembersAvailabilityList({ data, myUserId, onSaved }: { data: AvailabilityData; myUserId: string; onSaved: () => void }) {
+export function MembersAvailabilityList({
+  data,
+  myUserId,
+  onSaved,
+  calendars,
+}: {
+  data: AvailabilityData;
+  myUserId: string;
+  onSaved: () => void;
+  /** Connected calendars, only used to label each member. */
+  calendars?: { userId: string; error: string | null }[];
+}) {
   const [editing, setEditing] = useState<string | null>(null);
   const members = (data.members || []).filter((m) => m.userId !== myUserId);
 
+  const calendarPill = (userId: string) => {
+    if (!calendars) return null;
+    const calendar = calendars.find((c) => c.userId === userId);
+    if (!calendar) return <span className={NO_CALENDAR}>No calendar</span>;
+    return calendar.error ? <StatusPill tone="amber">Needs reconnecting</StatusPill> : <StatusPill tone="green">Calendar connected</StatusPill>;
+  };
+
   return (
-    <Card className="border border-border/80 shadow-sm">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Users className="h-4 w-4 text-[#b48c3c]" /> Team hours
-        </CardTitle>
-        <CardDescription>When each member can be booked. Members set their own; you can change anyone&apos;s here. Accounts and permissions are on the Staff page.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {!members.length && (
-          <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            No Super Staff yet. Add them on the Staff page, then set their hours here.
-          </p>
-        )}
+    <Panel icon={Users} title="Members" hint="When each member can be booked. Members set their own; you can change anyone's here. Accounts and permissions are on the Staff page.">
+      {!members.length && (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          No Super Staff yet. Add them on the Staff page, then set their hours here.
+        </p>
+      )}
+      <div className="divide-y divide-border">
         {members.map((m) => (
-          <div key={m.userId} className="rounded-lg border border-border p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0 text-sm">
-                <p className="flex flex-wrap items-center gap-2 font-medium">
-                  {m.name}
-                  {m.profile && !m.profile.active && <Badge variant="secondary">Bookings off</Badge>}
-                </p>
-                <p className="text-xs text-muted-foreground">{summary(m)}</p>
+          <div key={m.userId} className="py-3.5 first:pt-0 last:pb-0">
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+              <div className="min-w-0 flex-1 basis-44">
+                <p className="text-sm font-semibold wrap-anywhere">{m.name}</p>
+                <p className="mt-0.5 text-[12.5px] wrap-anywhere text-muted-foreground">{summary(m)}</p>
               </div>
-              {editing !== m.userId && (
-                <Button size="sm" variant="outline" onClick={() => setEditing(m.userId)}>
-                  {m.profile ? "Edit" : "Set up"}
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {m.profile && !m.profile.active && <StatusPill tone="amber">Bookings off</StatusPill>}
+                {calendarPill(m.userId)}
+                {editing !== m.userId && (
+                  <Button variant="outline" className={pillButton} onClick={() => setEditing(m.userId)}>
+                    {m.profile ? "Edit" : "Set up"}
+                  </Button>
+                )}
+              </div>
             </div>
             {editing === m.userId && (
-              <div className="mt-4 border-t border-border pt-4">
+              <div className="mt-4 rounded-[14px] border bg-[#f7fbfd] p-3.5 sm:p-4 dark:bg-white/5">
                 <AvailabilityForm
                   idPrefix={`member-${m.userId}`}
                   userId={m.userId}
@@ -64,7 +78,7 @@ export function MembersAvailabilityList({ data, myUserId, onSaved }: { data: Ava
             )}
           </div>
         ))}
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   );
 }

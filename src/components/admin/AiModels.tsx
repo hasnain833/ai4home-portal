@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Bot, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { api, errorMessage } from "@/lib/api";
+import { fieldSelect, Panel, primaryButton } from "@/components/admin/companies/company-info";
 
 type Tier = "main" | "fast";
 type Models = { options: { id: string; name: string }[]; current: Record<Tier, string>; server: Record<Tier, string> };
@@ -42,19 +42,15 @@ export function AiModels() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">AI models</CardTitle>
-        <p className="text-sm text-muted-foreground">Used by every agent for every company. A new model gets a small test call before it is saved.</p>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Panel icon={Bot} title="AI models" hint="Used by every agent for every company. A new model gets a small test call before it is saved.">
+      <div className="space-y-3.5">
         <div className="grid gap-4 sm:grid-cols-2">
           {TIERS.map(({ id, label, help }) => (
             <div key={id} className="space-y-1.5">
-              <Label htmlFor={`model-${id}`} className="text-xs font-semibold">{label}</Label>
+              <Label htmlFor={`model-${id}`}>{label}</Label>
               <select
                 id={`model-${id}`}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+                className={`${fieldSelect} truncate`}
                 value={chosen[id]}
                 disabled={saving}
                 onChange={(e) => setDraft({ ...chosen, [id]: e.target.value })}
@@ -62,14 +58,14 @@ export function AiModels() {
                 {!state.options.some((o) => o.id === chosen[id]) && <option value={chosen[id]} disabled>{chosen[id]} (server setting)</option>}
                 {state.options.map((o) => <option key={o.id} value={o.id}>{o.name}{o.id === state.server[id] ? " (server default)" : ""}</option>)}
               </select>
-              <p className="text-[11px] text-muted-foreground">{help}</p>
+              <p className="text-xs leading-snug text-muted-foreground">{help}</p>
             </div>
           ))}
         </div>
-        <Button onClick={save} disabled={saving || !draft} className="gap-2">
+        <Button onClick={save} disabled={saving || !draft} className={primaryButton}>
           {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save models
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   );
 }

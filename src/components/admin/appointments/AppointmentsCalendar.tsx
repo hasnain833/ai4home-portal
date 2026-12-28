@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { plainButton } from "@/components/admin/companies/company-info";
 
 export type CalendarAppointment = {
   id: string;
@@ -95,7 +96,7 @@ export function AppointmentsCalendar({
       type="button"
       onClick={() => onSelect(e.id)}
       title={`${timeLabel(e.start)} · ${e.name}`}
-      className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium hover:opacity-80 ${statusStyles[e.status] || "bg-muted"}`}
+      className={`block w-full truncate rounded-md px-1.5 py-0.5 text-left text-[11px] font-medium hover:opacity-80 ${statusStyles[e.status] || "bg-muted"}`}
     >
       {timeLabel(e.start)} {e.name}
     </button>
@@ -104,33 +105,33 @@ export function AppointmentsCalendar({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => step(-1)} aria-label="Previous">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button variant="outline" className="h-9 w-9 rounded-[10px] bg-card p-0" onClick={() => step(-1)} aria-label="Previous">
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" className="h-8" onClick={() => setAnchor(new Date())}>Today</Button>
-          <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => step(1)} aria-label="Next">
+          <Button variant="outline" className={`${plainButton} h-9! px-3.5`} onClick={() => setAnchor(new Date())}>Today</Button>
+          <Button variant="outline" className="h-9 w-9 rounded-[10px] bg-card p-0" onClick={() => step(1)} aria-label="Next">
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <span className="ml-2 text-sm font-medium">{title}</span>
+          <span className="ml-2 text-[15px] font-bold">{title}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Select value={person} onValueChange={setPerson}>
-            <SelectTrigger size="sm" aria-label="Show meetings for" className="w-auto min-w-36 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger size="sm" aria-label="Show meetings for" className="h-9! w-auto min-w-36 rounded-xl! bg-card text-[13px]"><SelectValue /></SelectTrigger>
             <SelectContent align="end">
               <SelectItem value={EVERYONE}>Everyone</SelectItem>
               <SelectItem value={WHOLE_TEAM}>Not assigned yet</SelectItem>
               {people.map((p) => <SelectItem key={p.userId} value={p.userId}>{p.name || "Team member"}</SelectItem>)}
             </SelectContent>
           </Select>
-          <div className="flex rounded-md border border-border p-0.5">
+          <div className="flex gap-0.5 rounded-xl bg-[#e3eff5] p-1 dark:bg-white/5">
             {(["week", "month"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 aria-pressed={view === v}
                 onClick={() => changeView(v)}
-                className={`rounded px-2.5 py-1 text-xs font-medium capitalize ${view === v ? "bg-[#b48c3c]/10 text-[#b48c3c]" : "text-muted-foreground"}`}
+                className={`rounded-[9px] px-[13px] py-[5px] text-[13px] font-semibold capitalize focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8] ${view === v ? "bg-card text-[#00729e] shadow-[0_1px_3px_rgba(14,36,56,.15)] dark:bg-white/10 dark:text-[#90e0ef]" : "text-muted-foreground hover:text-foreground"}`}
               >
                 {v}
               </button>
@@ -142,17 +143,17 @@ export function AppointmentsCalendar({
       {view === "week" ? (
         <WeekGrid weekStart={weekStart} events={events} meetingMinutes={meetingMinutes} statusStyles={statusStyles} onSelect={onSelect} />
       ) : (
-        <div className="overflow-x-auto">
-          <div className="grid min-w-160 grid-cols-7 border-l border-t border-border text-xs">
+        <div className="overflow-x-auto rounded-[14px] dark:[color-scheme:dark]">
+          <div className="grid min-w-160 grid-cols-7 overflow-hidden rounded-[14px] border-l border-t border-border text-xs">
             {WEEKDAYS.map((d) => (
-              <div key={d} className="border-b border-r border-border bg-muted/50 px-2 py-1.5 font-medium text-muted-foreground">{d}</div>
+              <div key={d} className="border-b border-r border-border bg-[#f7fbfd] dark:bg-white/5 px-2 py-1.5 font-medium text-muted-foreground">{d}</div>
             ))}
             {Array.from({ length: 42 }, (_, i) => addDays(startOfWeek(monthStart), i)).map((day) => {
               const dayEvents = events.filter((e) => sameDay(e.start, day));
               const outside = day.getMonth() !== monthStart.getMonth();
               return (
                 <div key={day.getTime()} className={`min-h-24 space-y-1 border-b border-r border-border p-1 ${outside ? "bg-muted/30 text-muted-foreground" : ""}`}>
-                  <div className={`px-1 text-right ${sameDay(day, new Date()) ? "font-bold text-[#b48c3c]" : ""}`}>{day.getDate()}</div>
+                  <div className={`px-1 text-right ${sameDay(day, new Date()) ? "font-bold text-[#00729e] dark:text-[#90e0ef]" : ""}`}>{day.getDate()}</div>
                   {dayEvents.slice(0, 3).map((e) => chip(e))}
                   {dayEvents.length > 3 && (
                     <button type="button" className="px-1 text-[11px] text-muted-foreground hover:underline" onClick={() => { setAnchor(day); changeView("week"); }}>
@@ -193,11 +194,11 @@ function WeekGrid({
   const height = hours.length * HOUR_PX;
 
   return (
-    <div className="overflow-x-auto">
-      <div className="grid min-w-180 grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-l border-t border-border text-xs">
-        <div className="border-b border-r border-border bg-muted/50" />
+    <div className="overflow-x-auto rounded-[14px] dark:[color-scheme:dark]">
+      <div className="grid min-w-180 overflow-hidden rounded-[14px] grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-l border-t border-border text-xs">
+        <div className="border-b border-r border-border bg-[#f7fbfd] dark:bg-white/5" />
         {days.map((d) => (
-          <div key={d.getTime()} className={`border-b border-r border-border bg-muted/50 px-2 py-1.5 font-medium ${sameDay(d, new Date()) ? "text-[#b48c3c]" : "text-muted-foreground"}`}>
+          <div key={d.getTime()} className={`border-b border-r border-border bg-[#f7fbfd] dark:bg-white/5 px-2 py-1.5 font-medium ${sameDay(d, new Date()) ? "text-[#00729e] dark:text-[#90e0ef]" : "text-muted-foreground"}`}>
             {d.toLocaleDateString("en-US", { weekday: "short", day: "numeric" })}
           </div>
         ))}
@@ -221,7 +222,7 @@ function WeekGrid({
                     type="button"
                     onClick={() => onSelect(e.id)}
                     title={`${timeLabel(e.start)} · ${e.name}`}
-                    className={`absolute inset-x-0.5 overflow-hidden rounded px-1.5 py-0.5 text-left text-[11px] leading-tight hover:opacity-80 ${statusStyles[e.status] || "bg-muted"}`}
+                    className={`absolute inset-x-0.5 overflow-hidden rounded-md px-1.5 py-0.5 text-left text-[11px] leading-tight hover:opacity-80 ${statusStyles[e.status] || "bg-muted"}`}
                     style={{ top, height: Math.max(20, meetingMinutes * (HOUR_PX / 60) - 2) }}
                   >
                     <span className="font-semibold">{timeLabel(e.start)}</span> {e.name}

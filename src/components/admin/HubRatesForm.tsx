@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Gauge, Loader2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Panel, plainButton, primaryButton } from "@/components/admin/companies/company-info";
 
 type Hub = "warranty" | "sales";
 type HubRates = Record<Hub, Record<string, number>>;
@@ -80,17 +81,22 @@ export function HubRatesForm({ endpoint, company }: { endpoint: string; company?
   const custom = company && (data.overridden?.warranty || data.overridden?.sales);
 
   return (
-    <div className="space-y-6 rounded-[14px] border border-border bg-card p-5">
-      <p className="text-sm text-muted-foreground">
-        {company
+    <Panel
+      icon={Gauge}
+      title="Dashboard savings rates"
+      hint={
+        company
           ? custom
             ? "This company has its own rates. Fields that differ from the platform rate show the platform value below them."
             : "This company uses the platform rates. Change a field only when this builder's real numbers are far from average, for example gross profit per home."
-          : "These rates price the work the AI agents did, as if the builder's own team had done it. Every builder uses them unless their company page has its own rates."}
-      </p>
+          : "These rates price the work the AI agents did, as if the builder's own team had done it. Every builder uses them unless their company page has its own rates, under Dashboard rates."
+      }
+      aside={<Button className={primaryButton} disabled={saving} onClick={() => save(draft)}>{saving ? "Saving…" : "Save rates"}</Button>}
+    >
+      <div className="space-y-6">
       {(["warranty", "sales"] as Hub[]).map((hub) => (
         <fieldset key={hub} className="space-y-4">
-          <legend className="mb-3 text-base font-semibold">{hub === "warranty" ? "Warranty dashboard" : "Sales dashboard"}</legend>
+          <legend className="mb-3 text-base font-bold">{hub === "warranty" ? "Warranty dashboard" : "Sales dashboard"}</legend>
           <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             {FIELDS[hub].map(([key, label, hint]) => {
               const id = `rate-${hub}-${key}`;
@@ -100,6 +106,7 @@ export function HubRatesForm({ endpoint, company }: { endpoint: string; company?
                   <Label htmlFor={id}>{label}</Label>
                   <Input
                     id={id}
+                    className="h-10 rounded-xl"
                     type="number"
                     min={0}
                     step="any"
@@ -110,7 +117,7 @@ export function HubRatesForm({ endpoint, company }: { endpoint: string; company?
                   />
                   <p id={`${id}-hint`} className="text-xs leading-snug text-muted-foreground">
                     {hint}
-                    {differs && <span className="mt-0.5 block font-medium text-amber-700 dark:text-amber-400">Platform rate: {data.base[hub][key]}</span>}
+                    {differs && <span className="mt-0.5 block font-medium text-[#a15c07] dark:text-amber-300">Platform rate: {data.base[hub][key]}</span>}
                   </p>
                 </div>
               );
@@ -119,11 +126,12 @@ export function HubRatesForm({ endpoint, company }: { endpoint: string; company?
         </fieldset>
       ))}
       <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
-        <Button variant="ghost" disabled={saving} onClick={() => save(null)}>
+        <Button variant="outline" className={plainButton} disabled={saving} onClick={() => save(null)}>
           {company ? "Use platform rates" : "Reset to built-in defaults"}
         </Button>
-        <Button disabled={saving} onClick={() => save(draft)}>{saving ? "Saving…" : "Save rates"}</Button>
+        <Button className={primaryButton} disabled={saving} onClick={() => save(draft)}>{saving ? "Saving…" : "Save rates"}</Button>
       </div>
-    </div>
+      </div>
+    </Panel>
   );
 }

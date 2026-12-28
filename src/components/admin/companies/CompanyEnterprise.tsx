@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { Banknote, CalendarClock, Coins, ListChecks, Loader2, Receipt, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { api, errorMessage } from "@/lib/api";
-import { Panel, Status, day } from "./company-info";
+import { Panel, StatusPill, day, plainButton, primaryButton, tableHead, textLink } from "./company-info";
 
 type Pair = { month: number | null; year: number | null };
 type EnterpriseState = {
@@ -30,6 +30,7 @@ type EnterpriseState = {
 type Form = { monthPrice: string; yearPrice: string; monthCredits: string; yearCredits: string; privateEmail: boolean; privateNumber: boolean };
 
 const MICROS = 1000;
+const HEAD = `px-2 pb-2.5 whitespace-nowrap ${tableHead}`;
 const INVOICE_STATUS: Record<string, string> = { paid: "Paid", void: "Void", uncollectible: "Uncollectible" };
 const toForm = (s: EnterpriseState): Form => ({
   monthPrice: s.price.monthCents == null ? "" : String(s.price.monthCents / 100),
@@ -131,89 +132,37 @@ export function CompanyEnterprise({ companyId, canManage, isSuperAdmin }: { comp
   const field = (id: keyof Form, label: string, hint: string) => (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} inputMode="decimal" value={form[id] as string} placeholder={hint} disabled={!canManage} onChange={(e) => set({ [id]: e.target.value })} />
+      <Input id={id} className="h-10 rounded-xl" inputMode="decimal" value={form[id] as string} placeholder={hint} disabled={!canManage} onChange={(e) => set({ [id]: e.target.value })} />
     </div>
   );
 
   return (
-    <div className="space-y-5">
-      <Panel title="Setup checklist" hint="What this Enterprise company still needs.">
-        <ul className="space-y-2.5">
-          {checklist.map((s) => (
-            <li key={s.text} className="flex flex-wrap items-center justify-between gap-3">
-              <Status tone={s.done ? "green" : "grey"}>{s.text}</Status>
-              {s.href && <Link href={s.href} scroll={false} className="text-sm font-medium underline-offset-4 hover:underline">Open {s.link}</Link>}
-            </li>
-          ))}
-        </ul>
-      </Panel>
-
-      <Panel title="Price" hint="What this company pays, in dollars. Leave empty if it is not agreed yet.">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {field("monthPrice", "Monthly price ($)", "e.g. 4000")}
-          {field("yearPrice", "Yearly price ($ a year)", "e.g. 40000")}
-        </div>
-      </Panel>
-
-      <Panel title="Monthly credits" hint={`Leave empty to use the plan's amount: ${credits(state.planCredits.month)} monthly, ${credits(state.planCredits.year)} on yearly billing.`}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {field("monthCredits", "Credits each month (monthly billing)", String((state.planCredits.month ?? 0) / MICROS))}
-          {field("yearCredits", "Credits each month (yearly billing)", String((state.planCredits.year ?? 0) / MICROS))}
-        </div>
-      </Panel>
-
-      <Panel title="Invoice billing" hint={`Stripe emails an invoice each ${billing.interval === "year" ? "year" : "month"}, due in ${state.contract.dueDays} days.${state.contract.termEndsAt ? ` Contract term ends ${day(state.contract.termEndsAt)}, then ${state.contract.autoRenew ? "it renews" : "billing stops"}.` : ""} The month's credits are added when it is paid.`}>
-        {billing.live && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Status tone={billing.cancelAtPeriodEnd ? "amber" : billing.status === "past_due" ? "red" : "green"}>
-              {billing.cancelAtPeriodEnd ? `Stops on ${day(billing.currentPeriodEnd ?? "")}` : billing.status === "past_due" ? "Invoice overdue" : `Billed ${billing.interval === "year" ? "yearly" : "monthly"}, next invoice ${day(billing.currentPeriodEnd ?? "")}`}
-            </Status>
-            {isSuperAdmin && (
-              <Button variant="outline" className="h-10" disabled={saving} onClick={() => invoicing(billing.cancelAtPeriodEnd
-                ? { title: "Keep invoice billing?", description: "Stripe keeps sending an invoice each period.", confirmText: "Keep billing" }
-                : { title: "Stop invoice billing?", description: `No new invoices after ${day(billing.currentPeriodEnd ?? "")}. Open invoices stay open in Stripe.${state.contract.termEndsAt && new Date(state.contract.termEndsAt) > new Date() ? ` Their contract runs until ${day(state.contract.termEndsAt)}.` : ""}`, confirmText: "Stop billing", destructive: true })}>
-                {billing.cancelAtPeriodEnd ? "Keep billing" : "Stop billing"}
-              </Button>
-            )}
-          </div>
-        )}
-        {billing.live && open && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-            <p className={overdue ? "font-medium text-red-600" : "text-muted-foreground"}>
-              Open invoice {open.number}: {(open.amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}, {overdue ? "overdue since" : "due"} {day(open.dueDate ?? "")}.
-              {open.url && <> <a href={open.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">Payment page</a></>}
-            </p>
-            {isSuperAdmin && <Button variant="outline" className="h-10" disabled={saving} onClick={remind}>Send reminder</Button>}
-          </div>
-        )}
-        {billing.live ? null : billing.cardSubscription ? (
-          <p className="text-sm text-muted-foreground">This company pays for a plan by card through Stripe. Invoice billing can start once that subscription ends.</p>
-        ) : (
-          <p className="text-sm text-muted-foreground">Not billed yet. Billing starts from an Enterprise deal on the Companies page: send a quote, mark it accepted, and the plan moves here once the first invoice is paid.</p>
-        )}
-      </Panel>
-      <Panel title="Invoices" hint="From Stripe, newest first. Card plan invoices are listed too.">
+    <div className="space-y-[22px]">
+      <div className="grid items-start gap-[22px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Panel icon={Receipt} title="Invoices" hint="From Stripe, newest first. Card plan invoices are listed too.">
         {!state.invoices.length ? <p className="text-sm text-muted-foreground">No invoices yet.</p> : (
-          <div className="max-h-80 overflow-y-auto rounded-md border">
+          <div className="max-h-80 overflow-auto">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Invoices</caption>
-              <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
-                <tr><th className="px-3 py-2 font-medium">Date</th><th className="px-3 py-2 font-medium">Invoice</th><th className="px-3 py-2 font-medium">Status</th><th className="px-3 py-2 text-right font-medium">Amount</th><th className="px-3 py-2"><span className="sr-only">Links</span></th></tr>
+              <thead className="sticky top-0 z-[1] bg-card">
+                <tr><th className={HEAD}>Date</th><th className={HEAD}>Invoice</th><th className={HEAD}>Status</th><th className={`${HEAD} text-right`}>Amount</th><th className="px-3 py-2"><span className="sr-only">Links</span></th></tr>
               </thead>
               <tbody className="divide-y">
                 {state.invoices.map((inv) => {
                   const late = inv.status === "open" && !!inv.dueDate && new Date(inv.dueDate) < new Date();
                   return (
                     <tr key={inv.id}>
-                      <td className="px-3 py-2 tabular-nums">{day(inv.date)}</td>
-                      <td className="px-3 py-2">{inv.number ?? "—"}</td>
-                      <td className={`px-3 py-2 ${late ? "font-medium text-red-600" : ""}`}>
-                        {inv.status === "open" ? `${late ? "Overdue" : "Due"} ${day(inv.dueDate ?? inv.date)}` : INVOICE_STATUS[inv.status] ?? inv.status}
+                      <td className="px-2 py-3 whitespace-nowrap tabular-nums">{day(inv.date)}</td>
+                      <td className="px-2 py-3 whitespace-nowrap">{inv.number ?? "—"}</td>
+                      <td className="px-2 py-3 whitespace-nowrap">
+                        <StatusPill tone={inv.status === "paid" ? "green" : late || inv.status === "uncollectible" ? "red" : inv.status === "open" ? "amber" : "grey"}>
+                          {inv.status === "open" ? `${late ? "Overdue" : "Due"} ${day(inv.dueDate ?? inv.date)}` : INVOICE_STATUS[inv.status] ?? inv.status}
+                        </StatusPill>
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{(inv.amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}</td>
-                      <td className="space-x-3 px-3 py-2 text-right">
-                        {inv.pdf && <a href={inv.pdf} target="_blank" rel="noreferrer" className="underline underline-offset-4">PDF</a>}
-                        {inv.status === "open" && inv.url && <a href={inv.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">Payment page</a>}
+                      <td className="px-2 py-3 whitespace-nowrap text-right tabular-nums">{(inv.amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}</td>
+                      <td className="px-2 py-3 text-right whitespace-nowrap [&>a]:block">
+                        {inv.pdf && <a href={inv.pdf} target="_blank" rel="noreferrer" className={textLink}>PDF</a>}
+                        {inv.status === "open" && inv.url && <a href={inv.url} target="_blank" rel="noreferrer" className={textLink}>Payment page</a>}
                       </td>
                     </tr>
                   );
@@ -223,21 +172,79 @@ export function CompanyEnterprise({ companyId, canManage, isSuperAdmin }: { comp
           </div>
         )}
       </Panel>
+      <Panel icon={ListChecks} title="Setup checklist" hint="What this Enterprise company still needs.">
+        <ul className="divide-y divide-border">
+          {checklist.map((s) => (
+            <li key={s.text} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="min-w-0 text-sm">
+                <p className="font-semibold">{s.text}</p>
+                {s.href && <Link href={s.href} scroll={false} className={`text-[12.5px] ${textLink}`}>Open {s.link}</Link>}
+              </div>
+              <span className="shrink-0"><StatusPill tone={s.done ? "green" : "amber"}>{s.done ? "Done" : "To do"}</StatusPill></span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+      </div>
 
-      <Panel title="Manual setup" hint="Done by hand for now. Tick each one when it is live.">
-        <div className="space-y-3">
+      <div className="grid gap-[22px] xl:grid-cols-2">
+      <Panel icon={Banknote} title="Price" hint="What this company pays, in dollars. Leave empty if it is not agreed yet.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field("monthPrice", "Monthly price ($)", "e.g. 4000")}
+          {field("yearPrice", "Yearly price ($ a year)", "e.g. 40000")}
+        </div>
+      </Panel>
+      <Panel icon={Coins} title="Monthly credits" hint={`Leave empty to use the plan's amount: ${credits(state.planCredits.month)} monthly, ${credits(state.planCredits.year)} on yearly billing.`}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field("monthCredits", "Credits each month (monthly billing)", String((state.planCredits.month ?? 0) / MICROS))}
+          {field("yearCredits", "Credits each month (yearly billing)", String((state.planCredits.year ?? 0) / MICROS))}
+        </div>
+      </Panel>
+      <Panel icon={CalendarClock} title="Invoice billing" hint={`Stripe emails an invoice each ${billing.interval === "year" ? "year" : "month"}, due in ${state.contract.dueDays} days.${state.contract.termEndsAt ? ` Contract term ends ${day(state.contract.termEndsAt)}, then ${state.contract.autoRenew ? "it renews" : "billing stops"}.` : ""} The month's credits are added when it is paid.`}>
+        {billing.live && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <StatusPill tone={billing.cancelAtPeriodEnd ? "amber" : billing.status === "past_due" ? "red" : "green"}>
+              {billing.cancelAtPeriodEnd ? `Stops on ${day(billing.currentPeriodEnd ?? "")}` : billing.status === "past_due" ? "Invoice overdue" : `Billed ${billing.interval === "year" ? "yearly" : "monthly"}, next invoice ${day(billing.currentPeriodEnd ?? "")}`}
+            </StatusPill>
+            {isSuperAdmin && (
+              <Button variant="outline" className={plainButton} disabled={saving} onClick={() => invoicing(billing.cancelAtPeriodEnd
+                ? { title: "Keep invoice billing?", description: "Stripe keeps sending an invoice each period.", confirmText: "Keep billing" }
+                : { title: "Stop invoice billing?", description: `No new invoices after ${day(billing.currentPeriodEnd ?? "")}. Open invoices stay open in Stripe.${state.contract.termEndsAt && new Date(state.contract.termEndsAt) > new Date() ? ` Their contract runs until ${day(state.contract.termEndsAt)}.` : ""}`, confirmText: "Stop billing", destructive: true })}>
+                {billing.cancelAtPeriodEnd ? "Keep billing" : "Stop billing"}
+              </Button>
+            )}
+          </div>
+        )}
+        {billing.live && open && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <p className={overdue ? "font-medium text-[#b42318] dark:text-rose-300" : "text-muted-foreground"}>
+              Open invoice {open.number}: {(open.amountCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}, {overdue ? "overdue since" : "due"} {day(open.dueDate ?? "")}.
+              {open.url && <> <a href={open.url} target="_blank" rel="noreferrer" className={textLink}>Payment page</a></>}
+            </p>
+            {isSuperAdmin && <Button variant="outline" className={plainButton} disabled={saving} onClick={remind}>Send reminder</Button>}
+          </div>
+        )}
+        {billing.live ? null : billing.cardSubscription ? (
+          <p className="text-sm text-muted-foreground">This company pays for a plan by card through Stripe. Invoice billing can start once that subscription ends.</p>
+        ) : (
+          <p className="text-sm text-muted-foreground">Not billed yet. Billing starts from an Enterprise deal on the Companies page: send a quote, mark it accepted, and the plan moves here once the first invoice is paid.</p>
+        )}
+      </Panel>
+      <Panel icon={Wrench} title="Manual setup" hint="Done by hand for now. Switch each one on when it is live.">
+        <div className="divide-y divide-border">
           {([["privateEmail", "Own email sending domain"], ["privateNumber", "Own texting number"]] as const).map(([key, label]) => (
-            <label key={key} className="flex items-center gap-3 text-sm">
-              <Checkbox checked={form[key]} disabled={!canManage} onCheckedChange={(v) => set({ [key]: v === true })} />
+            <label key={key} className="flex items-center justify-between gap-3.5 py-3.5 text-sm font-semibold first:pt-0 last:pb-0">
               {label}
+              <Switch checked={form[key]} disabled={!canManage} onCheckedChange={(v) => set({ [key]: v })} />
             </label>
           ))}
         </div>
       </Panel>
+      </div>
 
       {canManage && (
         <div className="flex justify-end">
-          <Button className="h-10 gap-2 px-5" disabled={saving} onClick={save}>{saving && <Loader2 className="h-4 w-4 animate-spin" />} Save</Button>
+          <Button className={primaryButton} disabled={saving} onClick={save}>{saving && <Loader2 className="h-4 w-4 animate-spin" />} Save</Button>
         </div>
       )}
     </div>

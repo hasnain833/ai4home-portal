@@ -25,6 +25,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { api, errorMessage } from "@/lib/api";
+import { BuilderNurtureView } from "@/components/admin/BuilderNurtureView";
+import { plainButton, primaryButton } from "@/components/admin/companies/company-info";
 import {
   Dialog,
   DialogContent,
@@ -34,7 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-type Touch = {
+export type Touch = {
   id: string;
   key: string;
   phase: number;
@@ -54,7 +56,7 @@ type Touch = {
 
 type Phase = { id: number; name: string; range: string; goal: string; activeLeads: number };
 
-type Workflow = {
+export type Workflow = {
   id: string;
   active: boolean;
   phases: Phase[];
@@ -277,6 +279,73 @@ export default function AutoNurtureWorkflow({ variant = "sales" }: { variant?: k
     { label: "Opted out", value: wf.stats.optedOut },
   ];
 
+  // The Super Admin's builder nurture has its own look; the Sales Hub keeps the one below.
+  const admin = variant === "b2b";
+  const field = admin ? "rounded-xl" : undefined;
+  const editor = (
+    <Dialog open={!!editing} onOpenChange={(open) => !open && !busy && setEditing(null)}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{editing?.theme}</DialogTitle>
+          <DialogDescription>
+            {editing && `${timing(editing.at)} · ${editing.type === "EMAIL" ? "Email" : "SMS"} · ${editing.goal}`}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          {editing?.type === "EMAIL" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="auto-subject">Subject</Label>
+              <Input id="auto-subject" className={field} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="auto-body">Message</Label>
+            <Textarea id="auto-body" className={field} rows={editing?.type === "EMAIL" ? 10 : 5} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+            <p className="text-xs text-muted-foreground">
+              Merge fields: {copy.mergeFields}
+              {editing?.type === "SMS" && copy.smsNote}
+              {editing?.type === "EMAIL" && " The unsubscribe footer is added automatically."}
+            </p>
+          </div>
+        </div>
+        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+          <div className={admin ? "flex flex-wrap gap-2" : "flex gap-2"}>
+            <Button variant="outline" onClick={aiDraft} disabled={!!busy} className={admin ? plainButton : "gap-1.5"}>
+              {busy === "ai" ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} Rewrite with AI
+            </Button>
+            <Button variant="ghost" onClick={resetEdit} disabled={!!busy} className={admin ? "h-10 gap-2 rounded-xl px-4 font-semibold" : "gap-1.5"}>
+              <RotateCcw className="h-3.5 w-3.5" /> Reset
+            </Button>
+          </div>
+          <Button onClick={saveEdit} disabled={!!busy || !draft.body.trim()} className={admin ? primaryButton : "bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90"}>
+            {busy === "save" ? "Saving..." : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
+  if (admin) {
+    return (
+      <>
+        <BuilderNurtureView
+          wf={wf}
+          title={copy.title}
+          description={copy.description}
+          steps={copy.steps}
+          timing={timing}
+          bulk={bulk}
+          toggling={toggling}
+          onPersonalize={personalizeAll}
+          onToggleWorkflow={toggleWorkflow}
+          onToggleTouch={toggleTouch}
+          onEdit={openEditor}
+        />
+        {editor}
+      </>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -395,47 +464,7 @@ export default function AutoNurtureWorkflow({ variant = "sales" }: { variant?: k
         </Card>
       ))}
 
-      {/* Editor */}
-      <Dialog open={!!editing} onOpenChange={(open) => !open && !busy && setEditing(null)}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{editing?.theme}</DialogTitle>
-            <DialogDescription>
-              {editing && `${timing(editing.at)} · ${editing.type === "EMAIL" ? "Email" : "SMS"} · ${editing.goal}`}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            {editing?.type === "EMAIL" && (
-              <div className="space-y-1.5">
-                <Label htmlFor="auto-subject">Subject</Label>
-                <Input id="auto-subject" value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <Label htmlFor="auto-body">Message</Label>
-              <Textarea id="auto-body" rows={editing?.type === "EMAIL" ? 10 : 5} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
-              <p className="text-xs text-muted-foreground">
-                Merge fields: {copy.mergeFields}
-                {editing?.type === "SMS" && copy.smsNote}
-                {editing?.type === "EMAIL" && " The unsubscribe footer is added automatically."}
-              </p>
-            </div>
-          </div>
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={aiDraft} disabled={!!busy} className="gap-1.5">
-                {busy === "ai" ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} Rewrite with AI
-              </Button>
-              <Button variant="ghost" onClick={resetEdit} disabled={!!busy} className="gap-1.5">
-                <RotateCcw className="h-3.5 w-3.5" /> Reset
-              </Button>
-            </div>
-            <Button onClick={saveEdit} disabled={!!busy || !draft.body.trim()} className="bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90">
-              {busy === "save" ? "Saving..." : "Save"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {editor}
     </div>
   );
 }

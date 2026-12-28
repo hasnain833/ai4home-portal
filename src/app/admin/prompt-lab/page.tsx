@@ -2,11 +2,9 @@
 
 import { isPlatformUser } from "@/lib/admin-permissions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -23,6 +21,7 @@ import {
   Copy,
   Check,
   Eye,
+  FilePenLine,
   ChevronRight,
   CalendarCheck,
   UserRoundSearch,
@@ -47,7 +46,9 @@ import HelpAgentLab from "@/components/admin/prompt-lab/HelpAgentLab";
 import WebsiteAgentLab from "@/components/admin/prompt-lab/WebsiteAgentLab";
 import B2BAgentLab from "@/components/admin/prompt-lab/B2BAgentLab";
 import SalesCoachLab from "@/components/admin/prompt-lab/SalesCoachLab";
-import LiveStatus from "@/components/admin/prompt-lab/LiveStatus";
+import { LiveNote, SetLiveMenu } from "@/components/admin/prompt-lab/LiveStatus";
+import { agentBubble, badNote, chatBox, LabHead, labBody, labCard, labGrid, pillPrimary, promptBox, Segment, tokenChip, userBubble, versionRow, warnNote } from "@/components/admin/prompt-lab/lab-ui";
+import { pillButton, plainButton, primaryButton, StatusPill } from "@/components/admin/companies/company-info";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 
@@ -150,6 +151,25 @@ const PHASE_DESCRIPTIONS: Record<WarrantyPhaseKey, string> = {
   RESOLVE: "Confirms the issue and files a warranty ticket.",
 };
 
+const AGENTS = [
+  ["sales", "B2C Sales Agent", FlaskConical],
+  ["b2b", "B2B Sales Agent", Building2],
+  ["warranty", "Warranty Agent", ShieldCheck],
+  ["help", "Help Agent", LifeBuoy],
+  ["website", "Website Agent", Globe],
+  ["coach", "Sales Coach", GraduationCap],
+] as const;
+const EDITOR_TABS = [["prompt", "Prompt"], ["kb", "Knowledge base", BookOpen]] as const;
+const PHASES = WARRANTY_PHASE_KEYS.map((key) => [key, PHASE_LABELS[key]] as const);
+
+function VersionsButton({ count, onClick }: { count: number; onClick: () => void }) {
+  return (
+    <Button variant="outline" className={plainButton} onClick={onClick}>
+      <History className="h-4 w-4" /> Versions{count > 0 && ` (${count})`}
+    </Button>
+  );
+}
+
 /** The JSON body a failed request returned. Saves and set-live put errors, warnings and acknowledgements there. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const failedBody = (e: unknown): Record<string, any> => (e instanceof ApiError && e.body && typeof e.body === "object" ? e.body : {});
@@ -193,6 +213,7 @@ export default function PromptLabPage() {
   const [agentTab, setAgentTab] = useState<AgentTab>("sales");
   const [b2bMeta, setB2bMeta] = useState({ edited: false, versions: 0 });
   const [b2bLiveSlot, setB2bLiveSlot] = useState<HTMLElement | null>(null);
+  const [b2bNoteSlot, setB2bNoteSlot] = useState<HTMLElement | null>(null);
   const [b2bHistoryOpen, setB2bHistoryOpen] = useState(false);
 
   // ── Warranty state ───────────────────────────────────────────────────────
@@ -681,173 +702,80 @@ export default function PromptLabPage() {
   if (loading && wLoading) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#b48c3c]" />
+        <Loader2 className="h-6 w-6 animate-spin text-[#00729e]" />
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-150 flex-col gap-4 xl:h-[max(46rem,calc(100dvh-4rem))]">
+    <div className={`flex w-full min-w-0 flex-col gap-[22px] ${agentTab === "website" ? "" : "xl:h-[max(58rem,calc(100dvh-4rem))]"}`}>
       {unsavedDialog}
-      {/* Heading + Agent Switcher */}
-      <div className="grid grid-cols-1 items-center gap-x-4 gap-y-2 lg:grid-cols-[1fr_auto_1fr]">
-        <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight">
-          <FlaskConical className="h-5 w-5 text-[#b48c3c]" />
-          Prompt Lab
-        </h1>
-        {/* Agent switcher tabs */}
-        <div className="flex flex-wrap items-center justify-center gap-0.5 justify-self-center rounded-md bg-muted p-0.5">
-          <button type="button" onClick={() => setAgentTab("sales")}
-            className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors ${
-              agentTab === "sales" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}>
-            <FlaskConical className="h-3.5 w-3.5" /> B2C Sales Agent
-          </button>
-          <button type="button" onClick={() => setAgentTab("b2b")}
-            className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors ${
-              agentTab === "b2b" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}>
-            <Building2 className="h-3.5 w-3.5" /> B2B Sales Agent
-          </button>
-          <button type="button" onClick={() => setAgentTab("warranty")}
-            className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors ${
-              agentTab === "warranty" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}>
-            <ShieldCheck className="h-3.5 w-3.5" /> Warranty Agent
-          </button>
-          <button type="button" onClick={() => setAgentTab("help")}
-            className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors ${
-              agentTab === "help" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}>
-            <LifeBuoy className="h-3.5 w-3.5" /> Help Agent
-          </button>
-          <button type="button" onClick={() => setAgentTab("website")}
-            className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors ${
-              agentTab === "website" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}>
-            <Globe className="h-3.5 w-3.5" /> Website Agent
-          </button>
-          <button type="button" onClick={() => setAgentTab("coach")}
-            className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors ${
-              agentTab === "coach" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-            }`}>
-            <GraduationCap className="h-3.5 w-3.5" /> Sales Coach
-          </button>
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[26px] leading-tight font-bold tracking-tight sm:text-[32px]">Prompt Lab</h1>
+          <p className="mt-1 text-[15px] text-muted-foreground">Edit each agent&apos;s prompt, add knowledge and test it before anyone sees it.</p>
         </div>
-        <div aria-hidden className="hidden lg:block" />
-      </div>
-
-      {/* Description, plus live status and history for the versioned agents */}
-      <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          {agentTab === "sales"
-            ? <>Edit the prompt, add knowledge-base documents, and talk to the agent. Saving keeps a draft for testing; only <strong>Set live</strong> puts a prompt in front of real leads.</>
-            : agentTab === "warranty"
-            ? <>Edit the four phase prompts the warranty agent uses, add platform knowledge-base documents, and test both in sandbox mode. No tickets or emails are sent during testing.</>
-            : agentTab === "b2b"
-            ? <>The agent that answers builders who reply to Business Campaigns. Edit the prompt, add its own knowledge-base documents, and talk to the agent. Saving keeps a draft for testing; only <strong>Set live</strong> changes what real builders get.</>
-            : agentTab === "coach"
-            ? <>The AI4Home team&apos;s training partner. Edit its four prompts and add training material to its own knowledge base; nothing here reaches a builder or a lead. <strong>Save &amp; go live</strong> applies to the next role-play message.</>
-            : agentTab === "website"
-            ? <>The public assistant on <strong>aiforhomebuilders.com</strong>: it answers visitors about AI4Home and takes consultation requests. Manage its prompt and review conversations and notification activity. <strong>Save &amp; go live</strong> applies to the next visitor message.</>
-            : <>The assistant builder staff open from <strong>Help</strong> in the sidebar. It already knows the whole portal; add docs for anything else. <strong>Save &amp; go live</strong> applies to their next question.</>}
-        </p>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {agentTab === "sales" ? (
             <>
-              <LiveStatus live={live} busy={settingLive} onRevert={revertToDefaults} onChooseVersion={() => setHistoryOpen(true)} />
-              {isDefault ? (
-                <Badge variant="secondary">Matches shipped prompt</Badge>
-              ) : (
-                <Badge className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]">Edited</Badge>
-              )}
-              <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => setHistoryOpen(true)}>
-                <History className="h-4 w-4" /> History
-                {versions.length > 0 && <span className="text-muted-foreground">({versions.length})</span>}
-              </Button>
+              <VersionsButton count={versions.length} onClick={() => setHistoryOpen(true)} />
+              <SetLiveMenu live={live} busy={settingLive} onRevert={revertToDefaults} onChooseVersion={() => setHistoryOpen(true)} />
             </>
           ) : agentTab === "b2b" ? (
             <>
+              <VersionsButton count={b2bMeta.versions} onClick={() => setB2bHistoryOpen(true)} />
               <span ref={setB2bLiveSlot} className="contents" />
-              {b2bMeta.edited ? (
-                <Badge className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]">Edited</Badge>
-              ) : (
-                <Badge variant="secondary">Matches shipped prompt</Badge>
-              )}
-              <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => setB2bHistoryOpen(true)}>
-                <History className="h-4 w-4" /> History
-                {b2bMeta.versions > 0 && <span className="text-muted-foreground">({b2bMeta.versions})</span>}
-              </Button>
             </>
           ) : agentTab === "warranty" ? (
             <>
-              <LiveStatus live={wLive} busy={wSettingLive} onRevert={revertWarrantyToDefaults} onChooseVersion={() => setWHistoryOpen(true)} />
-              <Badge variant="secondary">
-                {wLive?.source === "live-version" ? "Custom prompt live" : "Matches shipped prompt"}
-              </Badge>
-              <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => setWHistoryOpen(true)}>
-                <History className="h-4 w-4" /> History
-                {wVersions.length > 0 && <span className="text-muted-foreground">({wVersions.length})</span>}
-              </Button>
+              <VersionsButton count={wVersions.length} onClick={() => setWHistoryOpen(true)} />
+              <SetLiveMenu live={wLive} busy={wSettingLive} onRevert={revertWarrantyToDefaults} onChooseVersion={() => setWHistoryOpen(true)} />
             </>
           ) : null}
         </div>
       </div>
 
+      <div className="shrink-0">
+        <Segment label="Agent" items={AGENTS} value={agentTab} onChange={setAgentTab} />
+      </div>
+
+      {/* What this agent is, plus live status for the versioned agents */}
+      <div className="flex shrink-0 items-start gap-2.5 rounded-[14px] bg-[#00b4d8]/10 px-3.5 py-3 text-[13.5px] leading-normal text-[#0b4f6b] dark:text-[#90e0ef]">
+        <Radio className="mt-0.5 h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 empty:hidden">
+            {agentTab === "sales" && <LiveNote live={live} edited={!isDefault} unsaved={salesDirty} />}
+            {agentTab === "warranty" && <LiveNote live={wLive} edited={wLive?.source === "live-version"} editedLabel="Custom prompt live" unsaved={warrantyDirty} />}
+            {agentTab === "b2b" && <span ref={setB2bNoteSlot} className="contents" />}
+          </div>
+          <p>
+            {agentTab === "sales"
+              ? <>Edit the prompt, add knowledge-base documents, and talk to the agent. Saving keeps a draft for testing; only <strong>Set live</strong> puts a prompt in front of real leads.</>
+              : agentTab === "warranty"
+              ? <>Edit the four phase prompts the warranty agent uses, add platform knowledge-base documents, and test both in sandbox mode. No tickets or emails are sent during testing.</>
+              : agentTab === "b2b"
+              ? <>The agent that answers builders who reply to Business Campaigns. Edit the prompt, add its own knowledge-base documents, and talk to the agent. Saving keeps a draft for testing; only <strong>Set live</strong> changes what real builders get.</>
+              : agentTab === "coach"
+              ? <>The AI4Home team&apos;s training partner. Edit its four prompts and add training material to its own knowledge base; nothing here reaches a builder or a lead. <strong>Save &amp; go live</strong> applies to the next role-play message.</>
+              : agentTab === "website"
+              ? <>The public assistant on <strong>aiforhomebuilders.com</strong>: it answers visitors about AI4Home and takes consultation requests. Manage its prompt and review conversations and notification activity. <strong>Save &amp; go live</strong> applies to the next visitor message.</>
+              : <>The assistant builder staff open from <strong>Help</strong> in the sidebar. It already knows the whole portal; add docs for anything else. <strong>Save &amp; go live</strong> applies to their next question.</>}
+          </p>
+        </div>
+      </div>
+
       {agentTab === "sales" && (
         <>
-      <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-2 xl:grid-rows-[minmax(0,1fr)]">
+      <div className={labGrid}>
         {/* Prompt */}
-        <Card className="flex min-h-0 flex-col overflow-hidden">
-          <CardHeader className="shrink-0 flex-row items-center justify-between space-y-0 py-3">
-            <div className="flex items-center gap-0.5 rounded-md bg-muted p-0.5">
-              <button
-                type="button"
-                onClick={() => setTab("prompt")}
-                className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                  tab === "prompt" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <FlaskConical className="h-3.5 w-3.5" /> Prompt
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab("kb")}
-                className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                  tab === "kb" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <BookOpen className="h-3.5 w-3.5" /> Knowledge base
-              </button>
-            </div>
-            <div className={`flex items-center gap-1.5 ${tab === "kb" ? "hidden" : ""}`}>
-              {missingRequired.length > 0 && (
-                <span className="text-[11px] font-medium text-destructive">
-                  {missingRequired.length} required placeholder
-                  {missingRequired.length === 1 ? "" : "s"} missing
-                </span>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-1.5"
-                onClick={() => {
-                  setDraft(defaults);
-                  setErrors([]);
-                  setWarnings([]);
-                  toast.success("Reset to the prompt running in production.");
-                }}
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3">
+        <section className={labCard}>
+          <LabHead icon={FilePenLine} title="Prompt" aside={<Segment label="Editor view" items={EDITOR_TABS} value={tab} onChange={setTab} />} />
+          <div className={labBody}>
             {tab === "kb" ? (
               <KnowledgeBasePanel agent="sales" />
             ) : (
               <>
-            <div className="flex flex-wrap gap-1">
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {placeholders.map((p) => {
                 const present = draft.systemTemplate.includes(`{{${p.token}}}`);
                 return (
@@ -856,12 +784,12 @@ export default function PromptLabPage() {
                     type="button"
                     title={`${p.description}${present ? "" : " — currently missing from the prompt"}`}
                     onClick={() => insertPlaceholder(p.token)}
-                    className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors hover:bg-accent ${
+                    className={`${tokenChip} transition-colors hover:border-[#00b4d8] hover:bg-[#00b4d8]/10 focus-visible:outline-2 focus-visible:outline-[#00b4d8] ${
                       present
                         ? "border-border text-muted-foreground"
                         : p.required
-                          ? "border-destructive/60 text-destructive"
-                          : "border-amber-500/50 text-amber-600 dark:text-amber-400"
+                          ? "border-[#b42318]/50 text-[#b42318] dark:text-rose-300"
+                          : "border-[#d9822b]/60 text-[#a15c07] dark:text-amber-300"
                     }`}
                   >
                     {`{{${p.token}}}`}
@@ -869,7 +797,7 @@ export default function PromptLabPage() {
                   </button>
                 );
               })}
-              <span className="self-center pl-1 text-[10px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 click to insert · * must stay in the prompt
               </span>
             </div>
@@ -879,18 +807,19 @@ export default function PromptLabPage() {
               value={draft.systemTemplate}
               onChange={(e) => updateDraft({ systemTemplate: e.target.value })}
               spellCheck={false}
-              className="min-h-64 flex-1 resize-none field-sizing-fixed font-mono text-xs leading-relaxed"
+              aria-label="B2C Sales Agent prompt"
+              className={promptBox}
             />
 
             {errors.length > 0 && (
-              <div className="max-h-24 shrink-0 space-y-1 overflow-y-auto rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              <div className={`max-h-24 shrink-0 space-y-1 overflow-y-auto ${badNote}`}>
                 {errors.map((msg) => (
                   <p key={msg}>{msg}</p>
                 ))}
               </div>
             )}
             {warnings.length > 0 && (
-              <div className="max-h-24 shrink-0 space-y-1 overflow-y-auto rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+              <div className={`max-h-24 shrink-0 space-y-1 overflow-y-auto ${warnNote}`}>
                 {warnings.map((msg) => (
                   <p key={msg}>{msg}</p>
                 ))}
@@ -898,106 +827,122 @@ export default function PromptLabPage() {
             )}
 
             {/* Secondary instructions the model receives alongside the prompt above. */}
-            <details className="group shrink-0 rounded-lg border border-border">
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-xs font-semibold [&::-webkit-details-marker]:hidden">
+            <details className="group shrink-0 rounded-xl border">
+              <summary className="flex cursor-pointer list-none flex-wrap items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-semibold [&::-webkit-details-marker]:hidden">
                 <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
                 Booking &amp; escalation rules
                 <span className="font-normal text-muted-foreground">
                   — when it books, hands off, or flags an opt-out
                 </span>
               </summary>
-              <div className="px-3 pb-3">
+              <div className="px-3.5 pb-3.5">
                 <Textarea
                   value={draft.toolDescription}
                   onChange={(e) => updateDraft({ toolDescription: e.target.value })}
                   spellCheck={false}
-                  className="h-40 resize-none font-mono text-xs leading-relaxed"
+                  aria-label="Booking and escalation rules"
+                  className={`${promptBox} h-40 min-h-0`}
                 />
               </div>
             </details>
 
-            <details className="group shrink-0 rounded-lg border border-border">
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-xs font-semibold [&::-webkit-details-marker]:hidden">
+            <details className="group shrink-0 rounded-xl border">
+              <summary className="flex cursor-pointer list-none flex-wrap items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-semibold [&::-webkit-details-marker]:hidden">
                 <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
                 When the knowledge base finds nothing
                 <span className="font-normal text-muted-foreground">
                   — replaces {"{{kbContext}}"} on empty retrieval
                 </span>
               </summary>
-              <div className="px-3 pb-3">
+              <div className="px-3.5 pb-3.5">
                 <Textarea
                   value={draft.kbEmptyText}
                   onChange={(e) => updateDraft({ kbEmptyText: e.target.value })}
                   spellCheck={false}
-                  className="h-28 resize-none font-mono text-xs leading-relaxed"
+                  aria-label="When the knowledge base finds nothing"
+                  className={`${promptBox} h-28 min-h-0`}
                 />
               </div>
             </details>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border pt-2.5">
+            {missingRequired.length > 0 && (
+              <p className="shrink-0 text-xs font-semibold text-[#b42318] dark:text-rose-300">
+                {missingRequired.length} required placeholder
+                {missingRequired.length === 1 ? "" : "s"} missing
+              </p>
+            )}
+            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
               <Input
                 value={versionLabel}
                 onChange={(e) => setVersionLabel(e.target.value)}
                 placeholder="Name this version, e.g. softer objection handling"
-                className="h-9 min-w-50 flex-1"
+                aria-label="Version name"
+                className="h-10 min-w-50 flex-1 rounded-xl"
               />
               <Button
-                size="sm"
+                variant="outline"
+                className={plainButton}
+                onClick={() => {
+                  setDraft(defaults);
+                  setErrors([]);
+                  setWarnings([]);
+                  toast.success("Reset to the prompt running in production.");
+                }}
+              >
+                <RotateCcw className="h-4 w-4" /> Reset
+              </Button>
+              <Button
                 onClick={saveVersion}
                 disabled={saving || !tableReady}
-                className="h-9 gap-1.5"
+                className={primaryButton}
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                Save
+                Save draft
               </Button>
-              <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={copyForHandoff}>
+              <Button variant="outline" className={plainButton} onClick={copyForHandoff}>
                 {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 Copy for release
               </Button>
             </div>
               </>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
         {/* Test conversation */}
-        <Card className="flex min-h-0 flex-col overflow-hidden">
-          <CardHeader className="shrink-0 space-y-1 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <MessagesSquare className="h-4 w-4 text-muted-foreground" />
-                Test conversation
-              </CardTitle>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Label htmlFor="b2c-lab-lead" className="text-xs text-muted-foreground">Lead</Label>
-                <Input
-                  id="b2c-lab-lead"
-                  className="h-7 w-28 text-xs"
-                  value={leadFirstName}
-                  onChange={(e) => setLeadFirstName(e.target.value)}
-                  placeholder="Dana"
-                />
-                <Button variant="outline" size="sm" onClick={openPreview} className="h-7 gap-1.5 text-xs">
-                  <Eye className="h-3.5 w-3.5" /> Rendered prompt
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => setMessages([])}
-                  disabled={!messages.length}
-                >
-                  Reset chat
-                </Button>
-              </div>
+        <section className={labCard}>
+          <LabHead
+            icon={MessagesSquare}
+            title="Test conversation"
+            hint={
+              <>
+                Runs as the website widget: short, snappy replies, and times offered sooner because
+                the visitor is on the site right now. Answers use the <strong>platform knowledge base</strong>, not any single company&apos;s own KB.
+              </>
+            }
+            aside={
+              <Button variant="outline" className={pillButton} onClick={() => setMessages([])} disabled={!messages.length}>
+                <RotateCcw className="h-3.5 w-3.5" /> Reset chat
+              </Button>
+            }
+          />
+          <div className="flex shrink-0 flex-wrap items-end gap-2.5">
+            <div className="min-w-40 flex-1 space-y-1.5">
+              <Label htmlFor="b2c-lab-lead">Lead</Label>
+              <Input
+                id="b2c-lab-lead"
+                className="h-10 rounded-xl"
+                value={leadFirstName}
+                onChange={(e) => setLeadFirstName(e.target.value)}
+                placeholder="Dana"
+              />
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Runs as the website widget: short, snappy replies, and times offered sooner because
-              the visitor is on the site right now. Answers use the <strong>platform knowledge base</strong>, not any single company&apos;s own KB.
-            </p>
-          </CardHeader>
-          <CardContent className="flex min-h-0 flex-1 flex-col gap-2 pb-3">
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3">
+            <Button variant="outline" onClick={openPreview} className={plainButton}>
+              <Eye className="h-4 w-4" /> Rendered prompt
+            </Button>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-3.5">
+            <div className={chatBox}>
               {messages.length === 0 && (
                 <p className="px-6 py-10 text-center text-sm text-muted-foreground">
                   Send a message as a visitor on the site. Nothing here creates a lead or books a
@@ -1011,33 +956,29 @@ export default function PromptLabPage() {
                   className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
                 >
                   <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
-                      m.role === "user"
-                        ? "rounded-br-sm bg-[#0F3B3D] text-white"
-                        : "rounded-bl-sm border border-border bg-card"
-                    }`}
+                    className={m.role === "user" ? userBubble : agentBubble}
                   >
                     {m.action === "book" && (
-                      <div className="mb-2 flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      <div className="mb-2 flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300">
                         <CalendarCheck className="h-3.5 w-3.5" />
                         Booked {m.slotIso}
                       </div>
                     )}
                     {m.action === "escalate" && (
-                      <div className="mb-2 flex items-center gap-1.5 rounded-md bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                      <div className="mb-2 flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300">
                         <UserRoundSearch className="h-3.5 w-3.5" />
                         Escalated{m.handoffReason ? `: ${m.handoffReason}` : ""}
                       </div>
                     )}
                     {m.optout && (
-                      <div className="mb-2 flex items-center gap-1.5 rounded-md bg-rose-500/10 px-2 py-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                      <div className="mb-2 flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold bg-[#fdecea] text-[#b42318] dark:bg-rose-950/40 dark:text-rose-300">
                         <BellOff className="h-3.5 w-3.5" />
                         Opt-out flagged
                       </div>
                     )}
                     <div className="whitespace-pre-wrap">{m.content}</div>
                     {m.diagnostics && (
-                      <div className="mt-2 border-t border-border/60 pt-1.5 text-[10px] text-muted-foreground">
+                      <div className="mt-2 border-t border-border/60 pt-1.5 text-[11px] text-muted-foreground">
                         {m.diagnostics.characters} chars · {m.diagnostics.latencyMs}ms ·{" "}
                         {m.diagnostics.kbChunkCount} KB chunk
                         {m.diagnostics.kbChunkCount === 1 ? "" : "s"}
@@ -1055,7 +996,7 @@ export default function PromptLabPage() {
                     */}
                     {m.retrieved && m.retrieved.length > 0 && (
                       <details className="group mt-1.5">
-                        <summary className="flex cursor-pointer list-none items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                        <summary className="flex cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
                           <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
                           Knowledge base context ({m.retrieved.length})
                         </summary>
@@ -1063,23 +1004,23 @@ export default function PromptLabPage() {
                           {m.retrieved.map((r, i) => (
                             <li
                               key={`${r.documentId}-${i}`}
-                              className="rounded border border-border/60 bg-background/60 px-2 py-1.5"
+                              className="rounded-lg border bg-card px-2.5 py-2"
                             >
                               <div className="mb-0.5 flex flex-wrap items-center gap-1">
                                 {r.scope === "PLATFORM" ? (
-                                  <Globe className="h-2.5 w-2.5 text-muted-foreground" />
+                                  <Globe className="h-3 w-3 text-muted-foreground" />
                                 ) : (
-                                  <Building2 className="h-2.5 w-2.5 text-muted-foreground" />
+                                  <Building2 className="h-3 w-3 text-muted-foreground" />
                                 )}
-                                <span className="truncate text-[10px] font-medium">
+                                <span className="min-w-0 truncate text-xs font-semibold">
                                   {r.name || "Untitled"}
                                 </span>
-                                <span className="text-[9px] text-muted-foreground">{r.category}</span>
-                                <span className="ml-auto font-mono text-[9px] text-muted-foreground">
+                                <span className="text-[11px] text-muted-foreground">{r.category}</span>
+                                <span className="ml-auto font-mono text-[11px] text-muted-foreground">
                                   {r.score.toFixed(3)}
                                 </span>
                               </div>
-                              <p className="line-clamp-3 text-[10px] leading-relaxed text-muted-foreground">
+                              <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
                                 {r.excerpt}
                                 {r.truncated && "…"}
                               </p>
@@ -1094,7 +1035,7 @@ export default function PromptLabPage() {
 
               {sending && (
                 <div className="flex justify-start">
-                  <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-sm border border-border bg-card px-4 py-3">
+                  <div className="flex items-center gap-1.5 rounded-2xl bg-[#eef5f9] px-4 py-3.5 dark:bg-white/10">
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.3s]" />
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.15s]" />
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground" />
@@ -1109,78 +1050,42 @@ export default function PromptLabPage() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Type as a visitor on the website…"
+                aria-label="Message from the visitor"
+                className="h-10 rounded-xl"
                 disabled={sending}
               />
-              <Button type="submit" disabled={!input.trim() || sending} className="gap-2">
+              <Button type="submit" disabled={!input.trim() || sending} className={primaryButton}>
                 {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 Send
               </Button>
             </form>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
       </>
       )}
 
-      {agentTab === "b2b" && <B2BAgentLab liveSlot={b2bLiveSlot} onMetaChange={setB2bMeta} historyOpen={b2bHistoryOpen} onHistoryOpenChange={setB2bHistoryOpen} />}
+      {agentTab === "b2b" && <B2BAgentLab liveSlot={b2bLiveSlot} noteSlot={b2bNoteSlot} onMetaChange={setB2bMeta} historyOpen={b2bHistoryOpen} onHistoryOpenChange={setB2bHistoryOpen} />}
       {agentTab === "help" && <HelpAgentLab />}
       {agentTab === "website" && <WebsiteAgentLab />}
       {agentTab === "coach" && <SalesCoachLab />}
 
       {agentTab === "warranty" && (
         <>
-          <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-2 xl:grid-rows-[minmax(0,1fr)]">
+          <div className={labGrid}>
             {/* Warranty Prompt Editor */}
-            <Card className="flex min-h-0 flex-col overflow-hidden">
-              <CardHeader className="shrink-0 flex-col justify-between space-y-3 py-3">
-                {/*
-                  Two switchers, nested. The four phases only mean something while
-                  editing a prompt, so they sit under Prompt rather than competing
-                  with the Knowledge base tab for the same row.
-                */}
-                <div className="flex items-center justify-between w-full">
-                  <div className="flex items-center gap-0.5 rounded-md bg-muted p-0.5">
-                    <button type="button" onClick={() => setWTab("prompt")}
-                      className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                        wTab === "prompt" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-                      }`}>
-                      <FlaskConical className="h-3.5 w-3.5" /> Prompt
-                    </button>
-                    <button type="button" onClick={() => setWTab("kb")}
-                      className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                        wTab === "kb" ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-                      }`}>
-                      <BookOpen className="h-3.5 w-3.5" /> Knowledge base
-                    </button>
-                  </div>
-                  {wTab === "prompt" && (
-                    <div className="flex items-center gap-1.5">
-                      <Button variant="ghost" size="sm" className="gap-1.5"
-                        onClick={() => { setWDraft(wDefaults); setWErrors([]); setWWarnings([]); toast.success("Reset to the default shipped prompts."); }}>
-                        <RotateCcw className="h-3.5 w-3.5" /> Reset all
-                      </Button>
-                    </div>
-                  )}
+            <section className={labCard}>
+              <LabHead icon={FilePenLine} title="Prompt" aside={<Segment label="Editor view" items={EDITOR_TABS} value={wTab} onChange={setWTab} />} />
+              {/* The four phases only mean something while editing a prompt, so they sit under Prompt. */}
+              {wTab === "prompt" && (
+                <div className="shrink-0 space-y-2">
+                  <Segment label="Phase" items={PHASES} value={wPhaseTab} onChange={setWPhaseTab} />
+                  <p className="text-[13px] text-muted-foreground">
+                    <strong>{PHASE_LABELS[wPhaseTab]} phase:</strong> {PHASE_DESCRIPTIONS[wPhaseTab]}
+                  </p>
                 </div>
-                {wTab === "prompt" && (
-                  <>
-                    <div className="flex items-center gap-0.5 rounded-md bg-muted p-0.5 w-fit">
-                      {WARRANTY_PHASE_KEYS.map(key => (
-                        <button key={key} type="button" onClick={() => setWPhaseTab(key)}
-                          className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                            wPhaseTab === key ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
-                          }`}>
-                          {PHASE_LABELS[key]}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      <strong>{PHASE_LABELS[wPhaseTab]} phase:</strong> {PHASE_DESCRIPTIONS[wPhaseTab]}
-                    </p>
-                  </>
-                )}
-              </CardHeader>
-              <CardContent className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3">
+              )}
+              <div className={labBody}>
                 {wTab === "kb" ? (
                   <KnowledgeBasePanel
                     agent="warranty"
@@ -1195,90 +1100,85 @@ export default function PromptLabPage() {
                 <Textarea
                   value={wDraft[wPhaseTab]}
                   onChange={(e) => setWDraft(d => ({ ...d, [wPhaseTab]: e.target.value }))}
-                  className="min-h-64 flex-1 resize-none field-sizing-fixed font-mono text-[11px] leading-relaxed"
+                  aria-label={`${PHASE_LABELS[wPhaseTab]} phase prompt`}
+                  className={promptBox}
                   placeholder="System prompt instructions..."
                 />
 
                 {wErrors.length > 0 && (
-                  <div className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  <div className={badNote}>
                     <ul className="list-inside list-disc">
                       {wErrors.map((e, i) => (<li key={i}>{e}</li>))}
                     </ul>
                   </div>
                 )}
                 {wWarnings.length > 0 && (
-                  <div className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
+                  <div className={warnNote}>
                     <ul className="list-inside list-disc">
                       {wWarnings.map((w, i) => (<li key={i}>{w}</li>))}
                     </ul>
                   </div>
                 )}
 
-                <div className="flex items-center justify-between pt-1">
-                  <div className="flex items-center gap-2 max-w-50">
-                    <Input placeholder="Version name (e.g. Beta v2)" value={wVersionLabel} onChange={(e) => setWVersionLabel(e.target.value)}
-                      className="h-8 text-xs bg-muted/50" />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button size="sm" className="h-8 gap-1.5 bg-[#b48c3c] hover:bg-[#b48c3c]/90 text-white" disabled={wSaving} onClick={saveWarrantyVersion}>
-                      {wSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                      Save version
-                    </Button>
-                  </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                  <Input placeholder="Version name (e.g. Beta v2)" aria-label="Version name" value={wVersionLabel} onChange={(e) => setWVersionLabel(e.target.value)}
+                    className="h-10 min-w-50 flex-1 rounded-xl" />
+                  <Button variant="outline" className={plainButton}
+                    onClick={() => { setWDraft(wDefaults); setWErrors([]); setWWarnings([]); toast.success("Reset to the default shipped prompts."); }}>
+                    <RotateCcw className="h-4 w-4" /> Reset all
+                  </Button>
+                  <Button className={primaryButton} disabled={wSaving} onClick={saveWarrantyVersion}>
+                    {wSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    Save version
+                  </Button>
                 </div>
                   </>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
             {/* Warranty Test Chat Sandbox */}
-            <Card className="flex min-h-0 flex-col overflow-hidden bg-muted/20">
-              <CardHeader className="shrink-0 flex-row items-center justify-between space-y-0 py-3 pb-2 border-b">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold">Test Sandbox</span>
-                  <Badge variant="outline" className="bg-background text-[10px] tracking-wider uppercase font-medium">Phase: {wChatPhase}</Badge>
-                  {/*
-                    The community is chosen on the Knowledge base tab, which may
-                    not be the tab you are looking at. Shown here because a chat
-                    grounding on a community you cannot see is a trap.
-                  */}
-                  <Badge variant="outline" className="bg-background text-[10px] font-medium gap-1">
-                    {wCommunityId === "platform" ? (
-                      <>
-                        <Globe className="h-2.5 w-2.5" /> Platform
-                      </>
-                    ) : (
-                      <>
-                        <Building2 className="h-2.5 w-2.5" />
-                        {wCommunityName || "Community"}
-                      </>
-                    )}
-                  </Badge>
-                </div>
-                <Button variant="ghost" size="sm" className="h-7 text-xs gap-1.5 text-muted-foreground hover:text-foreground"
-                  onClick={() => { setWMessages([]); setWChatPhase("INTAKE"); setWIssueState({}); }}>
-                  <RotateCcw className="h-3.5 w-3.5" /> Clear chat
-                </Button>
-              </CardHeader>
-              <CardContent className="flex min-h-0 flex-1 flex-col gap-0 p-0">
-                <div className="flex-1 overflow-y-auto p-4 pb-12 space-y-4">
+            <section className={labCard}>
+              <LabHead
+                icon={MessagesSquare}
+                title="Test Sandbox"
+                aside={
+                  <Button variant="outline" className={pillButton}
+                    onClick={() => { setWMessages([]); setWChatPhase("INTAKE"); setWIssueState({}); }}>
+                    <RotateCcw className="h-3.5 w-3.5" /> Clear chat
+                  </Button>
+                }
+              />
+              {/*
+                The community is chosen on the Knowledge base tab, which may
+                not be the tab you are looking at. Shown here because a chat
+                grounding on a community you cannot see is a trap.
+              */}
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <StatusPill tone="grey">Phase: {wChatPhase}</StatusPill>
+                <StatusPill tone="grey">
+                  {wCommunityId === "platform" ? (
+                    <><Globe className="mr-1 h-3 w-3" /> Platform</>
+                  ) : (
+                    <><Building2 className="mr-1 h-3 w-3" /> {wCommunityName || "Community"}</>
+                  )}
+                </StatusPill>
+              </div>
+              <div className="flex min-h-0 flex-1 flex-col gap-3.5">
+                <div className={chatBox}>
                   {wMessages.length === 0 && (
-                    <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground">
+                    <div className="flex min-h-60 flex-col items-center justify-center text-center text-sm text-muted-foreground">
                       <ShieldCheck className="mb-2 h-8 w-8 opacity-20" />
                       <p>Start chatting to test the 4-phase warranty flow.</p>
-                      <p className="text-[11px] mt-1 opacity-70">No real tickets are filed in this sandbox.</p>
+                      <p className="mt-1 text-xs opacity-80">No real tickets are filed in this sandbox.</p>
                     </div>
                   )}
                   {wMessages.map((msg) => (
                     <div key={msg.id} className={`flex w-full ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                      <div className={`relative max-w-[85%] rounded-lg px-3 py-2 text-sm shadow-sm ${
-                          msg.role === "user"
-                            ? "bg-[#b48c3c] text-white"
-                            : "bg-background border text-foreground"
-                        }`}>
-                        <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+                      <div className={msg.role === "user" ? userBubble : agentBubble}>
+                        <div className="whitespace-pre-wrap">{msg.content}</div>
                         {msg.role === "agent" && msg.latencyMs && (
-                          <div className="mt-1 flex items-center justify-between gap-4 text-[10px] text-muted-foreground">
+                          <div className="mt-1 flex items-center justify-between gap-4 text-[11px] text-muted-foreground">
                             <span>{msg.latencyMs}ms</span>
                             {msg.retrieved && (
                               <span>
@@ -1302,7 +1202,7 @@ export default function PromptLabPage() {
                                 type="button"
                                 disabled={wSending}
                                 onClick={() => sendWarrantyMessage(null, opt)}
-                                className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px] transition-colors hover:bg-accent disabled:opacity-50"
+                                className="rounded-full border bg-card px-3 py-1 text-xs font-semibold text-[#00729e] transition-colors hover:border-[#00b4d8] disabled:opacity-50 dark:text-[#90e0ef]"
                               >
                                 {opt}
                               </button>
@@ -1312,7 +1212,7 @@ export default function PromptLabPage() {
 
                         {msg.role === "agent" && msg.retrieved && msg.retrieved.length > 0 && (
                           <details className="group mt-1.5">
-                            <summary className="flex cursor-pointer list-none items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                            <summary className="flex cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
                               <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
                               Knowledge base context ({msg.retrieved.length})
                             </summary>
@@ -1320,23 +1220,23 @@ export default function PromptLabPage() {
                               {msg.retrieved.map((r, i) => (
                                 <li
                                   key={`${r.documentId}-${i}`}
-                                  className="rounded border border-border/60 bg-background/60 px-2 py-1.5"
+                                  className="rounded-lg border bg-card px-2.5 py-2"
                                 >
                                   <div className="mb-0.5 flex flex-wrap items-center gap-1">
                                     {r.scope === "PLATFORM" ? (
-                                      <Globe className="h-2.5 w-2.5 text-muted-foreground" />
+                                      <Globe className="h-3 w-3 text-muted-foreground" />
                                     ) : (
-                                      <Building2 className="h-2.5 w-2.5 text-muted-foreground" />
+                                      <Building2 className="h-3 w-3 text-muted-foreground" />
                                     )}
-                                    <span className="truncate text-[10px] font-medium">
+                                    <span className="min-w-0 truncate text-xs font-semibold">
                                       {r.name || "Untitled"}
                                     </span>
-                                    <span className="text-[9px] text-muted-foreground">{r.category}</span>
-                                    <span className="ml-auto font-mono text-[9px] text-muted-foreground">
+                                    <span className="text-[11px] text-muted-foreground">{r.category}</span>
+                                    <span className="ml-auto font-mono text-[11px] text-muted-foreground">
                                       {r.score.toFixed(3)}
                                     </span>
                                   </div>
-                                  <p className="line-clamp-3 text-[10px] leading-relaxed text-muted-foreground">
+                                  <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
                                     {r.excerpt}
                                     {r.truncated && "…"}
                                   </p>
@@ -1350,7 +1250,7 @@ export default function PromptLabPage() {
                   ))}
                   {wSending && (
                     <div className="flex w-full justify-start">
-                      <div className="flex items-center gap-1.5 rounded-lg border bg-background px-4 py-2.5 shadow-sm text-muted-foreground">
+                      <div className="flex items-center gap-1.5 rounded-2xl bg-[#eef5f9] px-4 py-2.5 text-muted-foreground dark:bg-white/10">
                         <Loader2 className="h-3 w-3 animate-spin" />
                         <span className="text-[11px] font-medium tracking-wide">THINKING</span>
                       </div>
@@ -1359,21 +1259,22 @@ export default function PromptLabPage() {
                   <div ref={wChatEndRef} />
                 </div>
 
-                <form onSubmit={sendWarrantyMessage} className="shrink-0 flex items-end gap-2 border-t bg-background p-3">
+                <form onSubmit={sendWarrantyMessage} className="flex shrink-0 items-end gap-2.5">
                   <Textarea value={wInput} onChange={(e) => setWInput(e.target.value)} onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendWarrantyMessage(e); }
                     }}
-                    className="min-h-11 max-h-32 resize-none text-sm leading-relaxed"
+                    aria-label="Message from the homeowner"
+                    className="max-h-32 min-h-10 resize-none rounded-xl text-sm leading-relaxed"
                     placeholder="Describe a warranty issue..."
                     disabled={wSending}
                   />
-                  <Button type="submit" disabled={!wInput.trim() || wSending} className="gap-2 shrink-0 bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90">
+                  <Button type="submit" disabled={!wInput.trim() || wSending} className={`${primaryButton} shrink-0`}>
                     {wSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     Send
                   </Button>
                 </form>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </div>
         </>
       )}
@@ -1387,49 +1288,46 @@ export default function PromptLabPage() {
               Load a version back into the editor, or mark one as the draft this page opens with.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+          <div className="max-h-[60vh] space-y-2.5 overflow-y-auto dark:[color-scheme:dark]">
             {versions.length === 0 && (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                Nothing saved yet. Edit the prompt, name it, and hit Save.
+                Nothing saved yet. Edit the prompt, name it, and hit Save draft.
               </p>
             )}
             {versions.map((v) => (
               <div
                 key={v.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
+                className={versionRow}
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1 basis-52">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-sm font-semibold">
                       {v.label || "Untitled version"}
                     </span>
-                    {v.isActive && <Badge variant="secondary">Current draft</Badge>}
+                    {v.isActive && <StatusPill tone="grey">Current draft</StatusPill>}
                     {v.isLive && (
-                      <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
-                        <Radio className="h-3 w-3" /> Live
-                      </Badge>
+                      <StatusPill tone="green"><Radio className="mr-1 h-3 w-3" /> Live</StatusPill>
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">
                     {new Date(v.createdAt).toLocaleString()}
                     {v.createdByName ? ` · ${v.createdByName}` : ""}
                     {v.isLive && v.setLiveByName ? ` · live by ${v.setLiveByName}` : ""}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button size="sm" variant="outline" onClick={() => loadVersion(v)}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" className={pillButton} onClick={() => loadVersion(v)}>
                     Load
                   </Button>
                   {!v.isActive && (
-                    <Button size="sm" variant="ghost" onClick={() => setCurrentVersion(v)}>
+                    <Button variant="outline" className={pillButton} onClick={() => setCurrentVersion(v)}>
                       Set current
                     </Button>
                   )}
                   {/* The only control that changes what real leads see. */}
                   {!v.isLive && (
                     <Button
-                      size="sm"
-                      className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+                      className={pillPrimary}
                       disabled={settingLive}
                       onClick={() => setVersionLive(v)}
                     >
@@ -1444,9 +1342,9 @@ export default function PromptLabPage() {
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                    className="h-8 w-8 rounded-full text-muted-foreground hover:text-[#b42318] dark:hover:text-rose-300"
                     onClick={() => deleteVersion(v)}
-                    title="Delete version"
+                    title="Delete version" aria-label={`Delete ${v.label || "version"}`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -1466,41 +1364,39 @@ export default function PromptLabPage() {
               Load a version back into the editor, or set it live for homeowners.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+          <div className="max-h-[60vh] space-y-2.5 overflow-y-auto dark:[color-scheme:dark]">
             {wVersions.length === 0 && (
               <p className="py-8 text-center text-sm text-muted-foreground">
                 Nothing saved yet. Edit the phase prompts, name the version, and hit Save.
               </p>
             )}
             {wVersions.map((v) => (
-              <div key={v.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+              <div key={v.id} className={versionRow}>
+                <div className="min-w-0 flex-1 basis-52">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-sm font-semibold">{v.label || "Untitled version"}</span>
-                    {v.isActive && <Badge variant="secondary">Current draft</Badge>}
+                    {v.isActive && <StatusPill tone="grey">Current draft</StatusPill>}
                     {v.isLive && (
-                      <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
-                        <Radio className="h-3 w-3" /> Live
-                      </Badge>
+                      <StatusPill tone="green"><Radio className="mr-1 h-3 w-3" /> Live</StatusPill>
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">
                     {new Date(v.createdAt).toLocaleString()}
                     {v.createdByName ? ` · ${v.createdByName}` : ""}
                     {v.isLive && v.setLiveByName ? ` · live by ${v.setLiveByName}` : ""}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button size="sm" variant="outline" onClick={() => loadWarrantyVersion(v)}>Load</Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" className={pillButton} onClick={() => loadWarrantyVersion(v)}>Load</Button>
                   {!v.isLive && (
-                    <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+                    <Button className={pillPrimary}
                       disabled={wSettingLive} onClick={() => setWarrantyVersionLive(v)}>
                       {wSettingLive ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radio className="h-3.5 w-3.5" />}
                       Set live
                     </Button>
                   )}
-                  <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                    onClick={() => deleteWarrantyVersion(v)} title="Delete version">
+                  <Button size="icon" variant="ghost" className="h-8 w-8 rounded-full text-muted-foreground hover:text-[#b42318] dark:hover:text-rose-300"
+                    onClick={() => deleteWarrantyVersion(v)} title="Delete version" aria-label={`Delete ${v.label || "version"}`}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -1527,13 +1423,13 @@ export default function PromptLabPage() {
             <>
               {previewMeta && (
                 <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-                  <Badge variant="secondary">{String(previewMeta.companyName)}</Badge>
-                  <Badge variant="secondary">{String(previewMeta.slotCount)} slots</Badge>
-                  <Badge variant="secondary">{String(previewMeta.kbChunkCount)} KB chunks</Badge>
-                  <Badge variant="secondary">{String(previewMeta.timezone)}</Badge>
+                  <StatusPill tone="grey">{String(previewMeta.companyName)}</StatusPill>
+                  <StatusPill tone="grey">{String(previewMeta.slotCount)} slots</StatusPill>
+                  <StatusPill tone="grey">{String(previewMeta.kbChunkCount)} KB chunks</StatusPill>
+                  <StatusPill tone="grey">{String(previewMeta.timezone)}</StatusPill>
                 </div>
               )}
-              <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted/40 p-4 font-mono text-[11px] leading-relaxed">
+              <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap rounded-xl border bg-[#f7fbfd] p-4 font-mono text-xs leading-relaxed dark:bg-white/5 dark:[color-scheme:dark]">
                 {previewText}
               </pre>
             </>

@@ -15,9 +15,9 @@ export default function NurtureShell() {
   const view = useSearchParams().get("view") === "campaigns" ? "campaigns" : "nurture";
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-center">
-        <div role="tablist" aria-label="Nurture or campaigns" className="inline-flex flex-wrap justify-center gap-1 rounded-md bg-muted p-1">
+    <div className="space-y-[22px]">
+      <div>
+        <div role="tablist" aria-label="Nurture or campaigns" className="inline-flex flex-wrap gap-0.5 rounded-xl bg-[#e3eff5] p-1 dark:bg-white/5">
           {VIEWS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -25,11 +25,11 @@ export default function NurtureShell() {
             role="tab"
             aria-selected={view === id}
             onClick={() => router.replace(id === "nurture" ? "/admin/nurture" : "/admin/nurture?view=campaigns", { scroll: false })}
-            className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors ${
-              view === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
+            className={`flex items-center gap-[7px] rounded-[9px] px-[13px] py-[7px] text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8] ${
+              view === id ? "bg-card text-[#00729e] shadow-[0_1px_3px_rgba(14,36,56,.15)] dark:bg-white/10 dark:text-[#90e0ef]" : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <Icon className="h-3.5 w-3.5" /> {label}
+            <Icon className="h-[15px] w-[15px]" aria-hidden="true" /> {label}
           </button>
           ))}
         </div>

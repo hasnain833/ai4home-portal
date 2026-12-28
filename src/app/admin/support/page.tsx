@@ -2,11 +2,9 @@
 
 import { isPlatformUser } from "@/lib/admin-permissions";
 import { useCallback, useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -14,9 +12,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, LifeBuoy, Search, ShieldAlert, History, Phone } from "lucide-react";
+import { FolderOpen, History, Loader2, Phone, Search, ShieldAlert, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { Panel, StatusPill, plainButton, primaryButton, tableHead, type Tone } from "@/components/admin/companies/company-info";
 import { useSupportContact } from "@/components/layout/HelpMenu";
 import { QUERY_KEYS, fetchKey } from "@/lib/use-query";
 import { api, errorMessage } from "@/lib/api";
@@ -47,33 +46,23 @@ function SupportContactCard() {
   };
 
   return (
-    <Card className="border-border bg-card shadow-sm">
-      <CardHeader className="border-b border-border pb-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#b48c3c]/10 text-[#b48c3c]">
-            <Phone className="h-5 w-5" />
-          </div>
-          <div>
-            <CardTitle className="text-xl text-foreground">Builder Support Contact</CardTitle>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Shown to every builder in the sidebar Help menu and on the Communities page.
-            </p>
-          </div>
+    <Panel icon={Phone} title="Support contact" hint="Shown to every builder in the sidebar Help menu and on the Communities page.">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-0 flex-1 basis-44 space-y-1.5">
+          <Label htmlFor="supportPhone" className="text-xs font-semibold">Support phone</Label>
+          <Input id="supportPhone" className="h-10 rounded-xl font-semibold" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </div>
-      </CardHeader>
-      <CardContent className="grid gap-4 p-4 md:grid-cols-[1fr_auto] md:items-end md:p-6">
-        <div className="space-y-1.5">
-          <Label htmlFor="supportPhone">Support phone</Label>
-          <Input id="supportPhone" value={phone} onChange={(e) => setPhone(e.target.value)} />
-        </div>
-        <Button onClick={save} disabled={saving || !contact}>
-          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        <Button variant="outline" className={plainButton} onClick={save} disabled={saving || !contact}>
+          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           Save
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   );
 }
+
+const leadName = (l: SupportLead) => [l.firstName, l.lastName].filter(Boolean).join(" ") || "—";
+const leadTone = (status: string): Tone => (/won/i.test(status) ? "green" : /appointment|tour/i.test(status) ? "amber" : "grey");
 
 interface CompanyOption {
   id: string;
@@ -161,202 +150,145 @@ export default function AdminSupportPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {isPlatformUser(user) && <SupportContactCard />}
-      <Card className="border-border bg-card shadow-sm">
-        <CardHeader className="border-b border-border pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#b48c3c]/10 text-[#b48c3c]">
-              <LifeBuoy className="h-5 w-5" />
-            </div>
-            <div>
-              <CardTitle className="text-xl text-foreground">
-                Support Lead Access
-              </CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Read-only view into a tenant&apos;s leads for support work.
-                Every access is written to the audit trail with your account,
-                the tenant, and your reason.
-              </p>
-            </div>
-          </div>
-        </CardHeader>
+    <div className="space-y-[22px]">
+      <div>
+        <h1 className="text-[26px] leading-tight font-bold tracking-tight sm:text-[32px]">Support Access</h1>
+        <p className="mt-1 text-[15px] text-muted-foreground">Look up a company&apos;s leads for a support request. View only.</p>
+      </div>
 
-        <CardContent className="space-y-4 p-4 md:p-6">
-          <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-400">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              This is tenant customer data. Open it only for a specific support
-              request — the record is permanent and reviewable.
-            </span>
-          </div>
+      <div className="flex items-start gap-2.5 rounded-[14px] bg-[#fdf1dc] px-3.5 py-3 text-[13.5px] leading-normal text-[#7a4505] dark:bg-amber-950/40 dark:text-amber-200">
+        <ShieldAlert className="mt-px h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+        <p>
+          <b>This is customer data.</b> Open it only for a specific support request. Every access is permanently recorded with your account, the company and your reason.
+        </p>
+      </div>
 
-          <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
-            <div className="space-y-1.5">
-              <Label className="text-[11px] font-medium text-muted-foreground">
-                Company
-              </Label>
-              <Select value={companyId} onValueChange={setCompanyId}>
-                <SelectTrigger className="h-9 text-xs">
-                  <SelectValue placeholder="Select a tenant…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {companies.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      <div className="grid items-start gap-[22px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid min-w-0 gap-[22px]">
+          <Panel icon={Search} title="Open leads">
+            <div className="grid items-end gap-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1.5">
+                <Label className="text-xs font-semibold">Company</Label>
+                <Select value={companyId} onValueChange={setCompanyId}>
+                  <SelectTrigger className="h-10! w-full rounded-xl bg-card *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate" aria-label="Company">
+                    <SelectValue placeholder="Select a company…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {companies.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor="support-search" className="text-xs leading-normal font-semibold">Filter by name, email or phone (optional)</Label>
+                <Input
+                  id="support-search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Narrow the results"
+                  className="h-10 rounded-xl"
+                />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[11px] font-medium text-muted-foreground">
-                Reason (recorded)
-              </Label>
+            <div className="mt-4 space-y-1.5">
+              <Label htmlFor="support-reason" className="text-xs font-semibold">Reason (recorded)</Label>
               <Input
+                id="support-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="e.g. Ticket #482 — leads missing after CSV import"
-                className="h-9 text-xs"
+                placeholder="e.g. Ticket #482: leads missing after CSV import"
+                className="h-10 rounded-xl"
                 maxLength={500}
               />
             </div>
-            <Button
-              onClick={openLeads}
-              disabled={loading}
-              className="h-9 gap-1.5 text-xs">
-              {loading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Search className="h-3.5 w-3.5" />
-              )}
-              Open
+            <Button onClick={openLeads} disabled={loading} className={`${primaryButton} mt-4 max-sm:w-full`}>
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderOpen className="h-4 w-4" />}
+              Open leads
             </Button>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-[11px] font-medium text-muted-foreground">
-              Filter by name, email or phone (optional)
-            </Label>
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Narrow the result set"
-              className="h-9 text-xs"
-            />
-          </div>
+          </Panel>
 
           {leads && (
-            <div className="rounded-xl border border-border">
-              <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                <p className="text-xs font-semibold">
-                  {meta?.total ?? 0} lead{meta?.total === 1 ? "" : "s"} matched
-                </p>
-                {meta?.truncated && (
-                  <Badge variant="outline" className="text-[10px]">
-                    showing the most recent {leads.length}
-                  </Badge>
-                )}
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-[11px] text-muted-foreground">
-                      <th className="px-4 py-2 font-semibold">Name</th>
-                      <th className="px-4 py-2 font-semibold">Email</th>
-                      <th className="px-4 py-2 font-semibold">Phone</th>
-                      <th className="px-4 py-2 font-semibold">Status</th>
-                      <th className="px-4 py-2 font-semibold">Owner</th>
-                      <th className="px-4 py-2 font-semibold">Created</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {leads.length === 0 ? (
+            <Panel
+              icon={Users}
+              title={`${meta?.total ?? 0} lead${meta?.total === 1 ? "" : "s"} matched`}
+              hint="Read only"
+              aside={meta?.truncated && <StatusPill tone="amber">showing the most recent {leads.length}</StatusPill>}
+            >
+              {leads.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">No leads matched.</p>
+              ) : (
+                <>
+                  <table className="hidden w-full text-left text-sm lg:table xl:hidden min-[87.5rem]:table">
+                    <thead className={tableHead}>
                       <tr>
-                        <td
-                          colSpan={6}
-                          className="px-4 py-8 text-center text-muted-foreground">
-                          No leads matched.
-                        </td>
+                        {["Name", "Email and phone", "Status", "Owner", "Created"].map((h) => (
+                          <th key={h} scope="col" className="px-2 pb-2.5 font-semibold first:pl-0 last:pr-0">{h}</th>
+                        ))}
                       </tr>
-                    ) : (
-                      leads.map((l) => (
-                        <tr
-                          key={l.id}
-                          className="border-b border-border last:border-0">
-                          <td className="px-4 py-2.5 font-medium">
-                            {[l.firstName, l.lastName]
-                              .filter(Boolean)
-                              .join(" ") || "—"}
-                          </td>
-                          <td className="px-4 py-2.5 text-muted-foreground">
+                    </thead>
+                    <tbody>
+                      {leads.map((l) => (
+                        <tr key={l.id} className="border-t">
+                          <td className="py-[13px] pr-2 font-semibold wrap-anywhere">{leadName(l)}</td>
+                          <td className="px-2 py-[13px] wrap-anywhere">
                             {l.email || "—"}
+                            <span className="block text-[12.5px] text-muted-foreground">{l.phone || "—"}</span>
                           </td>
-                          <td className="px-4 py-2.5 text-muted-foreground">
-                            {l.phone || "—"}
-                          </td>
-                          <td className="px-4 py-2.5">{l.status || "—"}</td>
-                          <td className="px-4 py-2.5 text-muted-foreground">
-                            {l.owner?.name || l.owner?.email || "—"}
-                          </td>
-                          <td className="px-4 py-2.5 text-muted-foreground">
-                            {new Date(l.createdAt).toLocaleDateString()}
-                          </td>
+                          <td className="px-2 py-[13px]">{l.status ? <StatusPill tone={leadTone(l.status)}>{l.status}</StatusPill> : "—"}</td>
+                          <td className="px-2 py-[13px] wrap-anywhere text-muted-foreground">{l.owner?.name || l.owner?.email || "—"}</td>
+                          <td className="py-[13px] pl-2 whitespace-nowrap text-muted-foreground">{new Date(l.createdAt).toLocaleDateString()}</td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                      ))}
+                    </tbody>
+                  </table>
+                  <ul className="divide-y divide-border lg:hidden xl:block min-[87.5rem]:hidden">
+                    {leads.map((l) => (
+                      <li key={l.id} className="py-3.5 first:pt-0 last:pb-0">
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="min-w-0 text-sm font-semibold wrap-anywhere">{leadName(l)}</p>
+                          {l.status && <span className="shrink-0"><StatusPill tone={leadTone(l.status)}>{l.status}</StatusPill></span>}
+                        </div>
+                        <p className="mt-1 text-[13px] wrap-anywhere">{l.email || "No email"}</p>
+                        <p className="text-[13px] text-muted-foreground">{l.phone || "No phone"}</p>
+                        <p className="mt-1 text-[12.5px] wrap-anywhere text-muted-foreground">
+                          Owner: {l.owner?.name || l.owner?.email || "—"} · Created {new Date(l.createdAt).toLocaleDateString()}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </Panel>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      <Card className="border-border bg-card shadow-sm">
-        <CardHeader className="border-b border-border pb-4">
-          <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-muted-foreground" />
-            <CardTitle className="text-sm font-bold">
-              Recent support access
-            </CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {log.length === 0 ? (
-            <p className="px-6 py-8 text-center text-xs text-muted-foreground">
-              No support access recorded yet.
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {log.map((e) => (
-                <li
-                  key={e.id}
-                  className="flex flex-wrap items-baseline gap-x-2 px-6 py-3 text-xs">
-                  <span className="font-medium">
-                    {e.actorEmail || "unknown"}
-                  </span>
-                  <span className="text-muted-foreground">viewed</span>
-                  <span className="font-medium">
-                    {e.metadata?.companyName || "—"}
-                  </span>
-                  <span className="text-muted-foreground">
-                    ({e.metadata?.returned ?? 0} leads)
-                  </span>
-                  <span className="ml-auto text-muted-foreground">
-                    {new Date(e.createdAt).toLocaleString()}
-                  </span>
-                  {e.metadata?.reason && (
-                    <p className="w-full pt-1 text-[11px] italic text-muted-foreground">
-                      {e.metadata.reason}
+        <div className="grid min-w-0 gap-[22px]">
+          {isPlatformUser(user) && <SupportContactCard />}
+          <Panel icon={History} title="Recent support access">
+            {log.length === 0 ? (
+              <p className="py-4 text-center text-[13px] text-muted-foreground">No support access recorded yet.</p>
+            ) : (
+              <ul className="max-h-[520px] divide-y divide-border overflow-y-auto pr-2 dark:[color-scheme:dark]">
+                {log.map((e) => (
+                  <li key={e.id} className="py-3.5 first:pt-0 last:pb-0">
+                    <p className="text-sm wrap-anywhere">
+                      <span className="font-semibold">{e.actorEmail || "unknown"}</span> viewed{" "}
+                      <span className="font-semibold">{e.metadata?.companyName || "—"}</span>
                     </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+                    <p className="mt-0.5 text-[12.5px] wrap-anywhere text-muted-foreground">
+                      {e.metadata?.reason ? `${e.metadata.reason} · ` : ""}{e.metadata?.returned ?? 0} leads
+                    </p>
+                    <p className="mt-0.5 text-[12.5px] text-muted-foreground">{new Date(e.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+      </div>
     </div>
   );
 }

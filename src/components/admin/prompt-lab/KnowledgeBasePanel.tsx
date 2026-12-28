@@ -28,6 +28,8 @@ import {
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { api, errorMessage } from "@/lib/api";
+import { warnNote } from "@/components/admin/prompt-lab/lab-ui";
+import { plainButton, StatusPill, textLink, type Tone } from "@/components/admin/companies/company-info";
 
 export type KbDocument = {
   id: string;
@@ -95,10 +97,10 @@ function looksStalled(doc: KbDocument) {
   );
 }
 
-function statusTone(status: string) {
-  if (status === "READY") return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300";
-  if (status === "FAILED") return "bg-destructive/10 text-destructive";
-  return "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300";
+function statusTone(status: string): Tone {
+  if (status === "READY") return "green";
+  if (status === "FAILED") return "red";
+  return "amber";
 }
 
 export default function KnowledgeBasePanel({
@@ -269,8 +271,8 @@ export default function KnowledgeBasePanel({
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {/* Community under test */}
       {supportsCommunities && (
-        <div className="shrink-0 rounded-lg border border-border bg-muted/30 p-3">
-          <Label className="text-[11px] font-semibold text-muted-foreground">
+        <div className="shrink-0 rounded-[14px] border bg-[#f7fbfd] p-3.5 dark:bg-white/5">
+          <Label htmlFor="kb-community">
             Test as a homeowner in
           </Label>
           <Select
@@ -280,7 +282,7 @@ export default function KnowledgeBasePanel({
             }
             disabled={!onCommunityChange}
           >
-            <SelectTrigger className="mt-0.5 h-9">
+            <SelectTrigger id="kb-community" className="mt-1.5 h-10! w-full rounded-xl bg-card *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -292,7 +294,7 @@ export default function KnowledgeBasePanel({
               ))}
             </SelectContent>
           </Select>
-          <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+          <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
             {communityId === PLATFORM ? (
               <>
                 <Globe className="mt-px h-3 w-3 shrink-0" />
@@ -309,7 +311,7 @@ export default function KnowledgeBasePanel({
             )}
           </p>
           {communities.length === 0 && (
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               {testCompany
                 ? `${testCompany.name} has no communities yet.`
                 : "No company exists to test communities against."}
@@ -319,7 +321,7 @@ export default function KnowledgeBasePanel({
       )}
 
       {/* Upload */}
-      <div className="shrink-0 rounded-lg border border-border bg-muted/30 p-3">
+      <div className="shrink-0 rounded-[14px] border bg-[#f7fbfd] p-3.5 dark:bg-white/5">
         <input
           ref={fileRef}
           type="file"
@@ -340,27 +342,27 @@ export default function KnowledgeBasePanel({
             if (!uploading) uploadMany(Array.from(e.dataTransfer.files || []));
           }}
           onClick={() => !uploading && fileRef.current?.click()}
-          className={`cursor-pointer rounded-md border border-dashed px-3 py-5 text-center transition-colors ${
-            dragging ? "border-[#b48c3c] bg-[#b48c3c]/10" : "border-border hover:bg-accent/40"
+          className={`cursor-pointer rounded-xl border border-dashed bg-card px-3 py-5 text-center transition-colors ${
+            dragging ? "border-[#00b4d8] bg-[#00b4d8]/10" : "border-border hover:border-[#00b4d8]"
           } ${uploading ? "pointer-events-none opacity-60" : ""}`}
         >
           {uploadQueue ? (
-            <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
+            <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Uploading <strong>{uploadQueue.current}</strong> ({uploadQueue.done + 1} of{" "}
               {uploadQueue.total})
             </p>
           ) : (
-            <p className="text-[11px] text-muted-foreground">
-              <span className="flex items-center justify-center gap-1.5 text-xs font-medium text-foreground">
-                <Upload className="h-3.5 w-3.5" />
+            <p className="text-xs text-muted-foreground">
+              <span className="flex items-center justify-center gap-1.5 text-sm font-semibold text-foreground">
+                <Upload className="h-4 w-4 text-[#00729e] dark:text-[#90e0ef]" />
                 Drag &amp; drop files here, or click to browse
               </span>
               <span className="mt-1 block">
                 Several at once is fine. PDF, DOCX, XLSX, TXT, or CSV, up to 25MB each.
               </span>
               {supportsCommunities && communityId !== PLATFORM && (
-                <span className="mt-1.5 flex items-center justify-center gap-1.5 font-medium text-[#b48c3c]">
+                <span className="mt-1.5 flex items-center justify-center gap-1.5 font-medium text-[#00729e] dark:text-[#90e0ef]">
                   <FlaskConical className="h-3 w-3" />
                   Uploads go to {communityName || "this community"} as test documents
                 </span>
@@ -369,14 +371,14 @@ export default function KnowledgeBasePanel({
           )}
         </div>
         {supportsCommunities && communityId !== PLATFORM ? (
-          <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+          <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
             <FlaskConical className="mt-px h-3 w-3 shrink-0" />
             Test documents. They are retrieved here and in the Test Sandbox so you can check
             community-scoped answers, and <strong>never by the live agent</strong> — no real
             homeowner will ever be answered from them.
           </p>
         ) : (
-          <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+          <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
             <Globe className="mt-px h-3 w-3 shrink-0" />
             Documents added here are retrieved by every company&apos;s agent, and stay until you
             delete them.
@@ -386,7 +388,7 @@ export default function KnowledgeBasePanel({
 
       {/* Retrieval health */}
       {retrieval && retrieval.status !== "SEMANTIC" && (
-        <div className="shrink-0 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className={`shrink-0 ${warnNote}`}>
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
             <span>
@@ -414,7 +416,7 @@ export default function KnowledgeBasePanel({
                   }}
                 />
               </div>
-              <span className="shrink-0 tabular-nums text-[10px] text-amber-800/80 dark:text-amber-200/70">
+              <span className="shrink-0 text-xs tabular-nums text-amber-800/80 dark:text-amber-200/70">
                 {(retrieval.embeddedChunks ?? 0).toLocaleString()} /{" "}
                 {(retrieval.totalChunks ?? 0).toLocaleString()} chunks
               </span>
@@ -424,35 +426,35 @@ export default function KnowledgeBasePanel({
       )}
 
       {/* Probe */}
-      <form onSubmit={probe} className="flex shrink-0 gap-2">
+      <form onSubmit={probe} className="flex shrink-0 gap-2.5">
         <Input
           value={probeText}
           onChange={(e) => setProbeText(e.target.value)}
           placeholder={`Test retrieval — e.g. "${PROBE_EXAMPLES[agent] || PROBE_EXAMPLES.sales}"`}
-          className="h-9"
+          aria-label="Test retrieval"
+          className="h-10 rounded-xl"
         />
-        <Button type="submit" variant="outline" size="sm" className="h-9 gap-1.5" disabled={probing}>
+        <Button type="submit" variant="outline" className={plainButton} disabled={probing}>
           {probing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
           Test
         </Button>
       </form>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+      <div className="min-h-48 flex-1 space-y-4 overflow-y-auto pr-1 dark:[color-scheme:dark]">
         {/* Probe results */}
         {probeResults && (
-          <div className="rounded-lg border border-border">
-            <div className="flex items-center justify-between border-b border-border px-3 py-2">
-              <span className="text-xs font-semibold">
+          <div className="rounded-[14px] border">
+            <div className="flex items-center justify-between border-b px-3.5 py-2.5">
+              <span className="text-sm font-semibold">
                 Retrieved {probeResults.length} passage{probeResults.length === 1 ? "" : "s"}
               </span>
               <div className="flex items-center gap-2">
                 {probeMethod && (
-                  <Badge variant="secondary" className="text-[10px]">
-                    {probeMethod}
-                  </Badge>
+                  <StatusPill tone="grey">{probeMethod}</StatusPill>
                 )}
                 <button
-                  className="text-[11px] text-muted-foreground hover:underline"
+                  type="button"
+                  className={`text-xs ${textLink}`}
                   onClick={() => setProbeResults(null)}
                 >
                   Clear
@@ -460,26 +462,26 @@ export default function KnowledgeBasePanel({
               </div>
             </div>
             {probeResults.length === 0 ? (
-              <p className="px-3 py-3 text-xs text-muted-foreground">
+              <p className="px-3.5 py-3 text-[13px] text-muted-foreground">
                 Nothing matched. The agent would answer this with no source material — which is
                 what the no-KB fallback text is for.
               </p>
             ) : (
               <ul className="divide-y divide-border">
                 {probeResults.map((r, i) => (
-                  <li key={`${r.documentId}-${i}`} className="px-3 py-2">
+                  <li key={`${r.documentId}-${i}`} className="px-3.5 py-2.5">
                     <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-[11px] font-medium">{r.name || "Untitled"}</span>
+                      <span className="min-w-0 truncate text-[13px] font-semibold">{r.name || "Untitled"}</span>
                       {supportsCommunities && (
-                        <Badge variant="secondary" className="text-[9px] font-normal">
+                        <StatusPill tone="grey">
                           {r.scope === "PLATFORM" ? "Platform" : r.scope === "B2B" ? "B2B" : r.scope === "COACH" ? "Sales Coach" : "Community"}
-                        </Badge>
+                        </StatusPill>
                       )}
-                      <span className="ml-auto font-mono text-[10px] text-muted-foreground">
+                      <span className="ml-auto font-mono text-xs text-muted-foreground">
                         {r.score.toFixed(3)}
                       </span>
                     </div>
-                    <p className="line-clamp-4 text-[11px] leading-relaxed text-muted-foreground">
+                    <p className="line-clamp-4 text-[12.5px] leading-relaxed text-muted-foreground">
                       {r.text}
                     </p>
                   </li>
@@ -555,44 +557,44 @@ function DocGroup({
 }) {
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline gap-2">
-        <span className="flex items-center gap-1.5 text-xs font-semibold">
+      <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
+        <span className="flex items-center gap-1.5 text-sm font-semibold">
           {icon}
           {title}
         </span>
-        <span className="text-[10px] text-muted-foreground">{subtitle}</span>
-        <span className="ml-auto text-[10px] text-muted-foreground">{docs.length}</span>
+        <span className="min-w-0 flex-1 text-xs text-muted-foreground">{subtitle}</span>
+        <span className="text-xs text-muted-foreground">{docs.length}</span>
       </div>
       {docs.length === 0 ? (
-        <p className="rounded-md border border-dashed border-border px-3 py-3 text-[11px] text-muted-foreground">
+        <p className="rounded-xl border border-dashed px-3.5 py-3 text-[13px] text-muted-foreground">
           No documents yet.
         </p>
       ) : (
-        <ul className="space-y-1">
+        <ul className="space-y-2">
           {docs.map((d) => {
             const mutable = mutableOnly === "sandbox" ? Boolean(d.isSandbox) : true;
             return (
             <li
               key={d.id}
-              className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 ${
-                d.isSandbox ? "border-[#b48c3c]/40 bg-[#b48c3c]/5" : "border-border"
+              className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 ${
+                d.isSandbox ? "border-[#00b4d8]/40 bg-[#00b4d8]/5" : "border-border"
               }`}
             >
-              <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <div className="min-w-0 flex-1">
+              <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1 basis-40">
                 {d.hasFile ? (
                   <button
                     type="button"
                     onClick={() => onOpen(d)}
                     title={`Open ${d.name}`}
-                    className="block max-w-full truncate text-left text-xs font-medium hover:underline"
+                    className="block max-w-full truncate text-left text-[13px] font-semibold hover:underline"
                   >
                     {d.name}
                   </button>
                 ) : (
-                  <p className="truncate text-xs font-medium">{d.name}</p>
+                  <p className="truncate text-[13px] font-semibold">{d.name}</p>
                 )}
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {d.size}
                   {d.status === "READY" && ` · ${d.chunkCount} chunks`}
                   {BUSY_STATUSES.has(d.status) &&
@@ -606,23 +608,24 @@ function DocGroup({
               {d.isSandbox && (
                 <Badge
                   variant="outline"
-                  className="gap-1 border-[#b48c3c]/50 text-[9px] font-medium text-[#b48c3c]"
+                  className="gap-1 border-[#00b4d8]/50 text-[10px] font-semibold text-[#00729e] dark:text-[#90e0ef]"
                   title="Test document — the live agent never retrieves this"
                 >
                   <FlaskConical className="h-2.5 w-2.5" />
                   TEST
                 </Badge>
               )}
-              <Badge className={`text-[10px] font-normal ${statusTone(d.status)}`}>
+              <StatusPill tone={statusTone(d.status)}>
                 {d.status === "INDEXING" && <Loader2 className="mr-1 h-2.5 w-2.5 animate-spin" />}
                 {d.status}
-              </Badge>
+              </StatusPill>
               {d.hasFile && (
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7"
+                  className="h-8 w-8 rounded-lg"
                   title="Open document"
+                  aria-label={`Open ${d.name}`}
                   onClick={() => onOpen(d)}
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -632,8 +635,9 @@ function DocGroup({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7"
+                  className="h-8 w-8 rounded-lg"
                   title="Reindex"
+                  aria-label={`Reindex ${d.name}`}
                   onClick={() => onReindex(d)}
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
@@ -643,8 +647,9 @@ function DocGroup({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-destructive hover:text-destructive"
+                  className="h-8 w-8 rounded-lg text-[#b42318] hover:text-[#b42318] dark:text-rose-300 dark:hover:text-rose-300"
                   title="Delete"
+                  aria-label={`Delete ${d.name}`}
                   onClick={() => onDelete(d)}
                 >
                   <Trash2 className="h-3.5 w-3.5" />

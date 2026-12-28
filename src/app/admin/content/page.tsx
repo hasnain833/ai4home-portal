@@ -1,20 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, FileText, Lightbulb, Loader2, Newspaper, PenLine, PenSquare, Sparkles, Undo2, X } from "lucide-react";
+import { Check, FileText, Lightbulb, Loader2, Newspaper, PenLine, Sparkles, Undo2, X } from "lucide-react";
+import { Tabs } from "radix-ui";
 import { toast } from "sonner";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiFetch } from "@/lib/api";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { sendJson } from "@/lib/b2b-store";
 import NewsView from "@/components/admin/NewsView";
+import { StatusPill, adminCard, chipClass, dangerText, fieldSelect, plainButton, primaryButton } from "@/components/admin/companies/company-info";
 
 type Kind = "BLOG" | "IDEA";
 type View = Kind | "NEWS";
@@ -42,6 +41,11 @@ type Item = {
 type Editing = Partial<Item> & { kind: Kind; tagsText?: string };
 
 const API = "/api/admin/content";
+const VIEWS = [
+  { value: "BLOG", label: "Blog articles", icon: FileText },
+  { value: "NEWS", label: "News", icon: Newspaper },
+  { value: "IDEA", label: "Calendar ideas", icon: Lightbulb },
+] as const;
 const STATUS_TABS: { value: Status; label: string }[] = [
   { value: "DRAFT", label: "To review" },
   { value: "PUBLISHED", label: "Published" },
@@ -49,6 +53,7 @@ const STATUS_TABS: { value: Status; label: string }[] = [
 ];
 const CATEGORIES = ["Market Trends", "Home Design", "Finance", "Warranty & Support"];
 const CHANNELS = ["Email", "SMS", "Blog", "Announcement"];
+const mutedPill = "inline-flex items-center rounded-full bg-[#eef3f6] px-2.5 py-[3px] text-[11.5px] font-semibold text-[#3d5468] dark:bg-white/10 dark:text-slate-300";
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 
@@ -140,52 +145,57 @@ export default function AdminContentPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
-            <PenSquare className="h-7 w-7 text-[#b48c3c]" /> Content
-          </h1>
-          <p className="mt-2 max-w-3xl text-muted-foreground">
-            Everything builders get from the AI for Homebuilders team: housing news, blog articles and calendar ideas.
-            Builders only see what you publish here. Articles and ideas are used word for word, with their company name
-            filled in where you write <span className="font-mono text-xs">{"{{companyName}}"}</span>.
+    <div className="space-y-[22px]">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[26px] leading-tight font-bold tracking-tight sm:text-[32px]">Content</h1>
+          <p className="mt-1 max-w-3xl text-[15px] text-muted-foreground">
+            Housing news, articles and ideas. Builders only see what you publish.
           </p>
         </div>
         {view !== "NEWS" && (
-          <Button className="gap-1.5 bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90" onClick={() => openEditor()}>
+          <Button className={primaryButton} onClick={() => openEditor()}>
             <PenLine className="h-4 w-4" /> {kind === "BLOG" ? "Write an article" : "Write an idea"}
           </Button>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs value={view} onValueChange={(v) => { setView(v as View); setItems(null); }}>
-          <TabsList>
-            <TabsTrigger value="NEWS" className="gap-1.5"><Newspaper className="h-3.5 w-3.5" /> News</TabsTrigger>
-            <TabsTrigger value="BLOG" className="gap-1.5"><FileText className="h-3.5 w-3.5" /> Blog articles</TabsTrigger>
-            <TabsTrigger value="IDEA" className="gap-1.5"><Lightbulb className="h-3.5 w-3.5" /> Calendar ideas</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        {view !== "NEWS" && <Tabs value={tab} onValueChange={(v) => { setTab(v as Status); setItems(null); }}>
-          <TabsList>
-            {STATUS_TABS.map((t) => (
-              <TabsTrigger key={t.value} value={t.value}>
-                {t.label}
-                {counts[t.value] ? <span className="ml-1.5 text-muted-foreground">({counts[t.value]})</span> : null}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>}
-      </div>
+      <Tabs.Root value={view} onValueChange={(v) => { setView(v as View); setItems(null); }}>
+        <Tabs.List aria-label="Content type" className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border">
+          {VIEWS.map(({ value, label, icon: Icon }) => (
+            <Tabs.Trigger
+              key={value}
+              value={value}
+              className="-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 border-transparent px-2.5 py-[11px] text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#00b4d8] data-[state=active]:border-[#00b4d8] data-[state=active]:font-bold data-[state=active]:text-[#00729e] sm:px-3.5 dark:data-[state=active]:text-[#90e0ef]"
+            >
+              <Icon className="h-[18px] w-[18px] max-[359px]:hidden" aria-hidden="true" /> {label}
+            </Tabs.Trigger>
+          ))}
+        </Tabs.List>
+      </Tabs.Root>
 
       {view === "NEWS" ? <NewsView /> : <>
-      <Card className="border-border shadow-sm">
-        <CardContent className="flex flex-col gap-2 p-4 sm:flex-row sm:items-end">
-          <div className="flex-1 space-y-1.5">
-            <Label htmlFor="content-topic">{kind === "BLOG" ? "What should the article be about? (optional)" : "Any theme for this batch of ideas? (optional)"}</Label>
+      <div role="group" aria-label="Status" className="flex flex-wrap gap-2">
+        {STATUS_TABS.map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            aria-pressed={tab === t.value}
+            onClick={() => { if (t.value !== tab) { setTab(t.value); setItems(null); } }}
+            className={chipClass(tab === t.value)}
+          >
+            {t.label}{counts[t.value] ? ` (${counts[t.value]})` : ""}
+          </button>
+        ))}
+      </div>
+
+      <section className={`${adminCard} p-4 sm:p-[22px]`}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Label htmlFor="content-topic" className="text-xs leading-normal font-semibold">{kind === "BLOG" ? "What should the article be about? (optional)" : "Any theme for this batch of ideas? (optional)"}</Label>
             <Input
               id="content-topic"
+              className="h-10 rounded-xl"
               value={topic}
               maxLength={500}
               disabled={busy === "generate"}
@@ -193,79 +203,78 @@ export default function AdminContentPage() {
               placeholder={kind === "BLOG" ? "e.g. what first-time buyers should know about new construction" : "e.g. spring buying season"}
             />
           </div>
-          <Button className="gap-1.5" disabled={!!busy} onClick={generate}>
+          <Button className={primaryButton} disabled={!!busy} onClick={generate}>
             {busy === "generate" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             {kind === "BLOG" ? "Generate article" : "Generate 6 ideas"}
           </Button>
-        </CardContent>
-        <p className="px-4 pb-3 -mt-1 text-xs text-muted-foreground">
+        </div>
+        <p className="mt-2.5 text-[13px] text-muted-foreground">
           The AI uses this season and the news you published in the last 14 days. It writes for builders in general: no cities, prices or community names.
+          Builders get the text word for word, with their company name filled in where you write <span className="font-mono text-xs">{"{{companyName}}"}</span>.
         </p>
-      </Card>
+      </section>
 
       {!items ? (
         <Loader2 className="mx-auto my-10 h-5 w-5 animate-spin text-muted-foreground" />
       ) : !items.length ? (
-        <p className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
+        <p className={`${adminCard} px-4 py-12 text-center text-sm text-muted-foreground`}>
           {tab === "DRAFT" ? "Nothing to review. Generate with AI or write one yourself." : "Nothing here yet."}
         </p>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-[22px] lg:grid-cols-2">
           {items.map((item) => (
-            <Card key={item.id} className="border-border shadow-sm">
-              <CardContent className="flex h-full flex-col gap-2 p-4">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <Badge variant="secondary" className="text-[10px]">{item.kind === "BLOG" ? item.category : item.channel}</Badge>
-                  <Badge variant="outline" className="text-[10px]">{item.origin === "AI" ? "AI draft" : "Written"}</Badge>
-                  {item.status === "PUBLISHED" && <Badge variant="outline" className="text-[10px]">Used by {item.usedBy} builder{item.usedBy === 1 ? "" : "s"}</Badge>}
+            <article key={item.id} className={`${adminCard} flex flex-col p-4 sm:p-[22px]`}>
+                <div className="mb-3 flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
+                  <StatusPill tone="grey">{item.kind === "BLOG" ? item.category : item.channel}</StatusPill>
+                  <span className={mutedPill}>{item.origin === "AI" ? "AI draft" : "Written"}</span>
+                  {item.status === "PUBLISHED" && <StatusPill tone="green">Used by {item.usedBy} builder{item.usedBy === 1 ? "" : "s"}</StatusPill>}
                   <span className="ml-auto">
                     {item.status === "PUBLISHED" && item.publishedAt
                       ? `Published ${day(item.publishedAt)}${item.publishedByName ? ` by ${item.publishedByName}` : ""}`
                       : item.kind === "IDEA" && item.suggestedFor ? `For ${day(item.suggestedFor)}` : day(item.updatedAt)}
                   </span>
                 </div>
-                <h3 className="text-sm font-semibold leading-snug">{item.title}</h3>
-                <p className="line-clamp-4 whitespace-pre-line text-xs leading-relaxed text-muted-foreground">
+                <h2 className="text-[17px] leading-[1.3] font-bold tracking-tight wrap-break-word">{item.title}</h2>
+                <p className="mt-2 line-clamp-4 whitespace-pre-line text-sm leading-[1.55] wrap-break-word text-muted-foreground">
                   {item.kind === "BLOG" ? item.excerpt || item.content : item.content}
                 </p>
-                {item.kind === "IDEA" && item.reason && <p className="text-[11px] italic text-muted-foreground">Why now: {item.reason}</p>}
-                <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2.5">
+                {item.kind === "IDEA" && item.reason && <p className="mt-2 text-[12.5px] wrap-break-word text-muted-foreground"><span className="font-semibold text-foreground">Why now:</span> {item.reason}</p>}
+                <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
                   {item.status !== "PUBLISHED" && (
-                    <Button size="sm" className="h-7 gap-1 text-xs" disabled={!!busy} onClick={() => setStatus(item, "PUBLISHED", "Published. Builders can use it now.")}>
-                      <Check className="h-3.5 w-3.5" /> Publish
+                    <Button className={`${primaryButton} h-9! px-3.5`} disabled={!!busy} onClick={() => setStatus(item, "PUBLISHED", "Published. Builders can use it now.")}>
+                      <Check className="h-4 w-4" /> Publish
                     </Button>
                   )}
                   {item.status !== "PUBLISHED" && (
-                    <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => openEditor(item)}>
-                      <PenLine className="h-3.5 w-3.5" /> Edit
+                    <Button variant="outline" className={`${plainButton} h-9! px-3.5`} onClick={() => openEditor(item)}>
+                      <PenLine className="h-4 w-4" /> Edit
                     </Button>
                   )}
                   {item.kind === "BLOG" && (
-                    <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setPreview(item)}>Read</Button>
+                    <Button variant="outline" className={`${plainButton} h-9! px-3.5`} onClick={() => setPreview(item)}>Read</Button>
                   )}
                   {item.status === "PUBLISHED" && (
-                    <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={!!busy} onClick={() => setStatus(item, "DRAFT", "Unpublished. Builders can't add it any more; copies already taken stay.")}>
-                      <Undo2 className="h-3.5 w-3.5" /> Unpublish
+                    <Button variant="outline" className={`${plainButton} h-9! px-3.5`} disabled={!!busy} onClick={() => setStatus(item, "DRAFT", "Unpublished. Builders can't add it any more; copies already taken stay.")}>
+                      <Undo2 className="h-4 w-4" /> Unpublish
                     </Button>
                   )}
                   {item.status === "DRAFT" && (
-                    <Button size="sm" variant="ghost" className="h-7 gap-1 text-xs text-muted-foreground" disabled={!!busy} onClick={() => setStatus(item, "REJECTED", "Rejected.")}>
-                      <X className="h-3.5 w-3.5" /> Reject
+                    <Button variant="outline" className={`${plainButton} ${dangerText} h-9! px-3.5`} disabled={!!busy} onClick={() => setStatus(item, "REJECTED", "Rejected.")}>
+                      <X className="h-4 w-4" /> Reject
                     </Button>
                   )}
                   {item.status === "REJECTED" && (
                     <>
-                      <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={!!busy} onClick={() => setStatus(item, "DRAFT", "Moved back to review.")}>
-                        <Undo2 className="h-3.5 w-3.5" /> Back to review
+                      <Button variant="outline" className={`${plainButton} h-9! px-3.5`} disabled={!!busy} onClick={() => setStatus(item, "DRAFT", "Moved back to review.")}>
+                        <Undo2 className="h-4 w-4" /> Back to review
                       </Button>
-                      <Button size="sm" variant="ghost" className="h-7 gap-1 text-xs text-muted-foreground" disabled={!!busy} onClick={() => run(item.id, () => sendJson(`${API}/${item.id}`, "DELETE"), "Deleted.")}>
-                        <X className="h-3.5 w-3.5" /> Delete
+                      <Button variant="outline" className={`${plainButton} ${dangerText} h-9! px-3.5`} disabled={!!busy} onClick={() => run(item.id, () => sendJson(`${API}/${item.id}`, "DELETE"), "Deleted.")}>
+                        <X className="h-4 w-4" /> Delete
                       </Button>
                     </>
                   )}
                 </div>
-              </CardContent>
-            </Card>
+            </article>
           ))}
         </div>
       )}
@@ -295,71 +304,71 @@ export default function AdminContentPage() {
           {editing && (
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label htmlFor="c-title">{editing.kind === "BLOG" ? "Title" : "Topic"}</Label>
-                <Input id="c-title" value={editing.title || ""} maxLength={200} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
+                <Label htmlFor="c-title" className="text-xs font-semibold">{editing.kind === "BLOG" ? "Title" : "Topic"}</Label>
+                <Input id="c-title" className="h-10 rounded-xl" value={editing.title || ""} maxLength={200} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
               </div>
               {editing.kind === "BLOG" ? (
                 <>
                   <div className="space-y-1.5">
-                    <Label htmlFor="c-excerpt">Excerpt</Label>
-                    <Input id="c-excerpt" value={editing.excerpt || ""} maxLength={500} onChange={(e) => setEditing({ ...editing, excerpt: e.target.value })} />
+                    <Label htmlFor="c-excerpt" className="text-xs font-semibold">Excerpt</Label>
+                    <Input id="c-excerpt" className="h-10 rounded-xl" value={editing.excerpt || ""} maxLength={500} onChange={(e) => setEditing({ ...editing, excerpt: e.target.value })} />
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="c-category">Category</Label>
-                      <select id="c-category" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value })}>
+                      <Label htmlFor="c-category" className="text-xs font-semibold">Category</Label>
+                      <select id="c-category" className={fieldSelect} value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value })}>
                         {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
                       </select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="c-tags">Tags (comma-separated)</Label>
-                      <Input id="c-tags" value={editing.tagsText || ""} onChange={(e) => setEditing({ ...editing, tagsText: e.target.value })} />
+                      <Label htmlFor="c-tags" className="text-xs font-semibold">Tags (comma-separated)</Label>
+                      <Input id="c-tags" className="h-10 rounded-xl" value={editing.tagsText || ""} onChange={(e) => setEditing({ ...editing, tagsText: e.target.value })} />
                     </div>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="c-mt">SEO title</Label>
-                      <Input id="c-mt" value={editing.metaTitle || ""} maxLength={120} onChange={(e) => setEditing({ ...editing, metaTitle: e.target.value })} />
+                      <Label htmlFor="c-mt" className="text-xs font-semibold">SEO title</Label>
+                      <Input id="c-mt" className="h-10 rounded-xl" value={editing.metaTitle || ""} maxLength={120} onChange={(e) => setEditing({ ...editing, metaTitle: e.target.value })} />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="c-md">SEO description</Label>
-                      <Input id="c-md" value={editing.metaDescription || ""} maxLength={320} onChange={(e) => setEditing({ ...editing, metaDescription: e.target.value })} />
+                      <Label htmlFor="c-md" className="text-xs font-semibold">SEO description</Label>
+                      <Input id="c-md" className="h-10 rounded-xl" value={editing.metaDescription || ""} maxLength={320} onChange={(e) => setEditing({ ...editing, metaDescription: e.target.value })} />
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="c-body">Article (Markdown, ## for headings)</Label>
-                    <Textarea id="c-body" rows={14} className="font-mono text-xs" value={editing.content || ""} onChange={(e) => setEditing({ ...editing, content: e.target.value })} />
+                    <Label htmlFor="c-body" className="text-xs font-semibold">Article (Markdown, ## for headings)</Label>
+                    <Textarea id="c-body" rows={14} className="rounded-xl font-mono text-xs" value={editing.content || ""} onChange={(e) => setEditing({ ...editing, content: e.target.value })} />
                   </div>
                 </>
               ) : (
                 <>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="c-channel">Channel</Label>
-                      <select id="c-channel" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={editing.channel || "Email"} onChange={(e) => setEditing({ ...editing, channel: e.target.value })}>
+                      <Label htmlFor="c-channel" className="text-xs font-semibold">Channel</Label>
+                      <select id="c-channel" className={fieldSelect} value={editing.channel || "Email"} onChange={(e) => setEditing({ ...editing, channel: e.target.value })}>
                         {CHANNELS.map((c) => <option key={c}>{c}</option>)}
                       </select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="c-date">Suggested date</Label>
-                      <Input id="c-date" type="date" value={editing.suggestedFor ? editing.suggestedFor.slice(0, 10) : ""} onChange={(e) => setEditing({ ...editing, suggestedFor: e.target.value || null })} />
+                      <Label htmlFor="c-date" className="text-xs font-semibold">Suggested date</Label>
+                      <Input id="c-date" className="h-10 rounded-xl" type="date" value={editing.suggestedFor ? editing.suggestedFor.slice(0, 10) : ""} onChange={(e) => setEditing({ ...editing, suggestedFor: e.target.value || null })} />
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="c-reason">Why now</Label>
-                    <Input id="c-reason" value={editing.reason || ""} maxLength={1000} onChange={(e) => setEditing({ ...editing, reason: e.target.value })} />
+                    <Label htmlFor="c-reason" className="text-xs font-semibold">Why now</Label>
+                    <Input id="c-reason" className="h-10 rounded-xl" value={editing.reason || ""} maxLength={1000} onChange={(e) => setEditing({ ...editing, reason: e.target.value })} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="c-outline">Outline</Label>
-                    <Textarea id="c-outline" rows={7} value={editing.content || ""} onChange={(e) => setEditing({ ...editing, content: e.target.value })} />
+                    <Label htmlFor="c-outline" className="text-xs font-semibold">Outline</Label>
+                    <Textarea id="c-outline" rows={7} className="rounded-xl" value={editing.content || ""} onChange={(e) => setEditing({ ...editing, content: e.target.value })} />
                   </div>
                 </>
               )}
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" disabled={busy === "save"} onClick={() => save(false)}>Save</Button>
-            <Button className="gap-1.5 bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90" disabled={busy === "save" || !editing?.title?.trim() || !editing?.content?.trim()} onClick={() => save(true)}>
+            <Button variant="outline" className={plainButton} disabled={busy === "save"} onClick={() => save(false)}>Save</Button>
+            <Button className={primaryButton} disabled={busy === "save" || !editing?.title?.trim() || !editing?.content?.trim()} onClick={() => save(true)}>
               {busy === "save" && <Loader2 className="h-4 w-4 animate-spin" />} Publish
             </Button>
           </DialogFooter>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ChangeHistory } from "@/components/admin/ChangeHistory";
+import { adminCard, chipClass, fieldSelect } from "@/components/admin/companies/company-info";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, errorMessage } from "@/lib/api";
 
@@ -27,22 +28,24 @@ export default function AdminHistoryPage() {
   }, [isSuperAdmin]);
 
   if (!isSuperAdmin) return null;
-  const select = "h-[42px] rounded-md border border-input bg-card px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring";
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-[28px] font-semibold leading-9 tracking-tight">History</h1>
-        <div className="flex flex-wrap gap-2">
-          <select aria-label="Type of change" className={select} value={group} onChange={(e) => setGroup(e.target.value)}>
-            {GROUPS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-          <select aria-label="Company" className={`${select} max-w-52`} value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-            <option value="">All companies</option>
-            {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+    <div className="space-y-[22px]">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[26px] leading-tight font-bold tracking-tight sm:text-[32px]">History</h1>
+          <p className="mt-1 text-[15px] text-muted-foreground">Everything the platform team changed, newest first.</p>
         </div>
+        <select aria-label="Company" className={`${fieldSelect} font-semibold sm:w-56`} value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+          <option value="">All companies</option>
+          {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
       </div>
-      <div className="overflow-hidden rounded-[14px] border border-border bg-card">
+      <div role="group" aria-label="Type of change" className="flex flex-wrap gap-2">
+        {GROUPS.map(([id, name]) => (
+          <button key={id} type="button" aria-pressed={group === id} className={chipClass(group === id)} onClick={() => setGroup(id)}>{name}</button>
+        ))}
+      </div>
+      <div className={adminCard}>
         <ChangeHistory group={group} companyId={companyId} showCompany />
       </div>
     </div>

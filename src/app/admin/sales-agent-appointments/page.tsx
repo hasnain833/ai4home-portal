@@ -1,21 +1,21 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, Calendar, Clock, Copy } from "lucide-react";
+import { Calendar, CalendarCheck, CalendarDays, CalendarRange, CalendarSync, CircleCheck, Clock, Hourglass, Link2, List, Loader2, Settings2, Users } from "lucide-react";
+import { Tabs } from "radix-ui";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { toast } from "sonner";
 import { apiFetch, errorMessage } from "@/lib/api";
-import { B2B_API, sendJson } from "@/lib/b2b-store";
+import { B2B_API, sendJson, titleCase } from "@/lib/b2b-store";
 import { useAuth } from "@/contexts/AuthContext";
 import { AVAILABILITY_API, MyAvailabilityCard, bookingUrl, type AvailabilityData } from "@/components/admin/appointments/MyAvailabilityCard";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Kpi, Panel, StatusPill, dangerText, pillButton, plainButton, primaryButton, tableHead } from "@/components/admin/companies/company-info";
 import { MembersAvailabilityList } from "@/components/admin/appointments/MembersAvailabilityList";
 import { AppointmentsCalendar, EVERYONE } from "@/components/admin/appointments/AppointmentsCalendar";
 
@@ -52,12 +52,14 @@ const UNASSIGNED = "__team";
 
 const CAMPAIGN_STATUSES = ["PENDING", "CONFIRMED", "COMPLETED", "NO_SHOW", "CANCELLED"];
 const STATUS_STYLES: Record<string, string> = {
-  PENDING: "bg-amber-500/10 text-amber-600",
-  CONFIRMED: "bg-green-500/10 text-green-600",
-  COMPLETED: "bg-sky-500/10 text-sky-600",
-  NO_SHOW: "bg-amber-500/10 text-amber-600",
-  CANCELLED: "bg-zinc-500/10 text-zinc-500",
+  PENDING: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300",
+  CONFIRMED: "bg-[#def4fa] text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
+  COMPLETED: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+  NO_SHOW: "bg-[#fdecea] text-[#b42318] dark:bg-rose-950/40 dark:text-rose-300",
+  CANCELLED: "bg-[#eef3f6] text-[#3d5468] dark:bg-white/10 dark:text-slate-300",
 };
+const TAB_CLASS =
+  "inline-flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#00b4d8] data-[state=active]:border-[#00b4d8] data-[state=active]:font-bold data-[state=active]:text-[#00729e] sm:px-3.5 dark:data-[state=active]:text-[#90e0ef]";
 
 export default function SalesAgentAppointmentsPage() {
   const [appointments, setAppointments] = useState<SalesAgentAppointment[]>([]);
@@ -164,26 +166,24 @@ export default function SalesAgentAppointmentsPage() {
   const assigneeControl = (apt: SalesAgentAppointment) =>
     apt.source !== "BOTPRESS" && team.length ? (
       <Select value={apt.assignedUserId || UNASSIGNED} onValueChange={(value) => setAssignee(apt.id, value)}>
-        <SelectTrigger size="sm" aria-label={`Assigned person for ${apt.name}`} className="w-auto min-w-36 text-xs"><SelectValue>{personName(apt.assignedUserId)}</SelectValue></SelectTrigger>
+        <SelectTrigger size="sm" aria-label={`Assigned person for ${apt.name}`} className="h-9! w-full max-w-52 min-w-32 rounded-xl! bg-card text-[13px]"><SelectValue>{personName(apt.assignedUserId)}</SelectValue></SelectTrigger>
         <SelectContent align="start">
           <SelectItem value={UNASSIGNED}>Whole team</SelectItem>
           {team.map((p) => <SelectItem key={p.userId} value={p.userId}>{p.name || "Team member"}</SelectItem>)}
         </SelectContent>
       </Select>
     ) : (
-      <span className="text-xs text-muted-foreground">{apt.source === "BOTPRESS" ? "—" : personName(apt.assignedUserId)}</span>
+      <span className="text-sm text-muted-foreground">{apt.source === "BOTPRESS" ? "—" : personName(apt.assignedUserId)}</span>
     );
 
   const statusControl = (apt: SalesAgentAppointment) =>
     apt.source !== "BOTPRESS" ? (
       <Select value={apt.status} onValueChange={(status) => setStatus(apt.id, status)}>
-        <SelectTrigger size="sm" aria-label={`Appointment status for ${apt.name}`} className={`w-auto min-w-36 rounded-full border-transparent text-xs font-semibold ${STATUS_STYLES[apt.status] || ""}`}><SelectValue /></SelectTrigger>
-        <SelectContent align="start">{CAMPAIGN_STATUSES.map((status) => <SelectItem key={status} value={status}>{status.replace(/_/g, " ")}</SelectItem>)}</SelectContent>
+        <SelectTrigger size="sm" aria-label={`Appointment status for ${apt.name}`} className={`h-8! w-auto min-w-28 rounded-full! border-transparent pl-3 text-xs font-semibold dark:hover:opacity-90 ${STATUS_STYLES[apt.status] || ""}`}><SelectValue /></SelectTrigger>
+        <SelectContent align="start">{CAMPAIGN_STATUSES.map((status) => <SelectItem key={status} value={status}>{titleCase(status)}</SelectItem>)}</SelectContent>
       </Select>
     ) : (
-      <span className="inline-flex items-center px-2 py-1 rounded-full bg-green-500/10 text-green-500 text-[10px] font-bold uppercase tracking-wider">
-        {apt.status}
-      </span>
+      <StatusPill tone="green">{titleCase(apt.status)}</StatusPill>
     );
 
   const sourceLabel = (apt: SalesAgentAppointment) =>
@@ -194,11 +194,29 @@ export default function SalesAgentAppointmentsPage() {
 
   const now = new Date();
   const upcoming = appointments.filter((a) => a.status === "CONFIRMED" && a.startTime && new Date(a.startTime) >= now);
-  const stats = [
-    { label: "Upcoming meetings", value: upcoming.length },
-    { label: "Waiting for a time", value: appointments.filter((a) => a.status === "PENDING").length },
-    { label: "Not assigned yet", value: upcoming.filter((a) => a.source !== "BOTPRESS" && !a.assignedUserId).length },
-  ];
+  const unassigned = upcoming.filter((a) => a.source !== "BOTPRESS" && !a.assignedUserId).length;
+  // Counts for the cards only, in the viewer's own timezone (weeks start on Monday).
+  const held = appointments.filter((a) => a.startTime && (a.status === "CONFIRMED" || a.status === "COMPLETED"));
+  const between = (from: Date, to: Date) => (a: SalesAgentAppointment) => new Date(a.startTime as string) >= from && new Date(a.startTime as string) < to;
+  const dayAt = (offset: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+  const monday = -((now.getDay() + 6) % 7);
+  const count = (value: number) => (loading ? "–" : value.toLocaleString());
+  const whenLabel = (apt: SalesAgentAppointment) =>
+    apt.startTime ? new Date(apt.startTime).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : apt.preferredTime;
+  const bookedOn = (apt: SalesAgentAppointment) =>
+    new Date(apt.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const whenCell = (apt: SalesAgentAppointment) => (
+    <>
+      <p className="font-semibold wrap-anywhere">{apt.startTime ? whenLabel(apt) : `Asked for: ${whenLabel(apt)}`}</p>
+      {!apt.startTime && apt.status === "PENDING" && <p className="mt-0.5 text-[12.5px] text-muted-foreground">No time reserved yet</p>}
+      {apt.notifications && (
+        <p className="mt-0.5 text-[12.5px] text-muted-foreground" title={apt.notifications.lastError || undefined}>
+          Email: {apt.notifications.adminSentAt && apt.notifications.visitorSentAt ? "sent to both" : "pending"} · SMS: {apt.notifications.adminSmsSentAt && apt.notifications.visitorSmsSentAt ? "sent to both" : "pending"}
+          {apt.notifications.lastError ? " (retry queued)" : ""}
+        </p>
+      )}
+    </>
+  );
   const myLink = availability?.me?.active ? bookingUrl(availability.me.slug) : null;
   const copyMyLink = async () => {
     if (!myLink) return;
@@ -211,33 +229,27 @@ export default function SalesAgentAppointmentsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-[22px]">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Appointments</h1>
-          <p className="text-muted-foreground mt-2">Meetings with the platform team, and when each of you can be booked.</p>
+        <div className="min-w-0">
+          <h1 className="text-[26px] leading-tight font-bold tracking-tight sm:text-[32px]">Appointments</h1>
+          <p className="mt-1 text-[15px] text-muted-foreground">Consultations booked by builders, and when your team is free.</p>
         </div>
         {myLink && (
-          <button
-            type="button"
-            onClick={copyMyLink}
-            className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-xs hover:border-[#b48c3c]"
-          >
-            <span className="text-muted-foreground">Your booking link</span>
-            <span className="truncate font-mono">{myLink.replace(/^https?:\/\//, "")}</span>
-            <Copy className="h-3.5 w-3.5 shrink-0 text-[#b48c3c]" />
-          </button>
+          <Button variant="outline" className={plainButton} onClick={copyMyLink} title={myLink}>
+            <Link2 className="h-4 w-4" /> Copy booking link
+          </Button>
         )}
       </div>
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="meetings">Meetings</TabsTrigger>
-          <TabsTrigger value="availability">My availability</TabsTrigger>
-          {user?.isSuperAdmin && <TabsTrigger value="team">Team hours</TabsTrigger>}
-        </TabsList>
+      <Tabs.Root value={tab} onValueChange={setTab}>
+        <Tabs.List aria-label="Appointments sections" className="no-scrollbar mb-[22px] flex gap-1 overflow-x-auto border-b border-border">
+          <Tabs.Trigger value="meetings" className={TAB_CLASS}><Calendar className="h-[18px] w-[18px] max-[419px]:hidden" aria-hidden="true" /> Meetings</Tabs.Trigger>
+          <Tabs.Trigger value="availability" className={TAB_CLASS}><Clock className="h-[18px] w-[18px] max-[419px]:hidden" aria-hidden="true" /> My availability</Tabs.Trigger>
+          {user?.isSuperAdmin && <Tabs.Trigger value="team" className={TAB_CLASS}><Users className="h-[18px] w-[18px] max-[419px]:hidden" aria-hidden="true" /> Team hours</Tabs.Trigger>}
+        </Tabs.List>
 
-        <TabsContent value="availability" className="mt-6 space-y-6">
+        <Tabs.Content value="availability" className="grid items-start gap-[22px] outline-none xl:grid-cols-2">
           {availability && user && (
             <MyAvailabilityCard
               key={availability.me?.slug ?? "new"}
@@ -247,126 +259,129 @@ export default function SalesAgentAppointmentsPage() {
             />
           )}
           <CalendarCard calendars={calendars} reload={loadCalendars} />
-          {user?.isSuperAdmin && <AvailabilityCard />}
-        </TabsContent>
+        </Tabs.Content>
 
         {user?.isSuperAdmin && (
-          <TabsContent value="team" className="mt-6">
-            {availability && <MembersAvailabilityList data={availability} myUserId={user.id} onSaved={loadAvailability} />}
-          </TabsContent>
+          <Tabs.Content value="team" className="grid items-start gap-[22px] outline-none xl:grid-cols-2">
+            <AvailabilityCard />
+            {availability && <MembersAvailabilityList data={availability} myUserId={user.id} onSaved={loadAvailability} calendars={calendars?.team} />}
+          </Tabs.Content>
         )}
 
-
-        <TabsContent value="meetings" className="mt-6 space-y-6">
-      <div className="grid gap-3 sm:grid-cols-3">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-xl border border-border/80 bg-card px-4 py-3 shadow-sm">
-            <p className="text-xs text-muted-foreground">{s.label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{loading ? "–" : s.value}</p>
-          </div>
-        ))}
-      </div>
-      <Card className="border border-border/80 shadow-sm">
-        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1.5">
-            <CardTitle>Requests & Appointments</CardTitle>
-            <CardDescription>Each booking shows where it came from: a booking page, Website Sales, Botpress, or the campaign&apos;s name.</CardDescription>
-          </div>
-          <div className="flex rounded-md border border-border p-0.5">
-            {(["list", "calendar"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={mode === m}
-                onClick={() => changeMode(m)}
-                className={`rounded px-2.5 py-1 text-xs font-medium capitalize ${mode === m ? "bg-[#b48c3c]/10 text-[#b48c3c]" : "text-muted-foreground"}`}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {mode === "calendar" && !loading && !(loadError && appointments.length === 0) ? (
-            <AppointmentsCalendar
-              key={defaultPerson}
-              appointments={appointments}
-              people={team}
-              defaultPerson={defaultPerson}
-              meetingMinutes={availability?.team.slotDuration || 30}
-              statusStyles={STATUS_STYLES}
-              onSelect={setSelectedId}
+        <Tabs.Content value="meetings" className="space-y-[22px] outline-none">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Kpi icon={CalendarDays} label="Today" value={count(held.filter(between(dayAt(0), dayAt(1))).length)} hint={loading ? undefined : `${upcoming.length} upcoming in all`} />
+            <Kpi icon={CalendarRange} label="This week" value={count(held.filter(between(dayAt(monday), dayAt(monday + 7))).length)} hint={loading ? undefined : `${unassigned} upcoming not assigned`} />
+            <Kpi icon={Hourglass} tone="amber" label="To confirm" value={count(appointments.filter((a) => a.status === "PENDING").length)} hint="waiting for a time" />
+            <Kpi
+              icon={CircleCheck}
+              tone="green"
+              label={`Completed in ${now.toLocaleDateString("en-US", { month: "long" })}`}
+              value={count(held.filter((a) => a.status === "COMPLETED").filter(between(new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() + 1, 1))).length)}
             />
-          ) : loading ? (
-            <div className="py-12 flex justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : loadError && appointments.length === 0 ? (
-            <ErrorState error={loadError} title="Appointments couldn't be loaded" onRetry={load} />
-          ) : appointments.length === 0 ? (
-            <EmptyState
-              className="rounded-lg border-2 border-dashed"
-              icon={Calendar}
-              title="No appointments booked yet"
-              description="Meetings that leads book through the sales agent or a campaign booking link show up here."
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs text-muted-foreground uppercase bg-muted/50">
-                  <tr>
-                    <th className="px-4 py-3 font-medium rounded-tl-lg">Date Booked</th>
-                    <th className="px-4 py-3 font-medium">Name</th>
-                    <th className="px-4 py-3 font-medium">Contact</th>
-                    <th className="px-4 py-3 font-medium">Source</th>
-                    <th className="px-4 py-3 font-medium">Time</th>
-                    <th className="px-4 py-3 font-medium">Assigned to</th>
-                    <th className="px-4 py-3 font-medium rounded-tr-lg">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/50">
-                  {appointments.map((apt) => (
-                    <tr key={apt.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        {new Date(apt.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
-                      </td>
-                      <td className="px-4 py-3 font-medium">{apt.name}</td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        <div>{apt.email}</div>
-                        <div className="text-xs">{apt.phone}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        {apt.source !== "BOTPRESS" ? (
-                          <span className="inline-flex max-w-45 items-center truncate px-2 py-1 rounded-md bg-violet-500/10 text-violet-600 dark:text-violet-400 text-xs font-medium" title={sourceLabel(apt)}>
-                            {sourceLabel(apt)}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-1 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-400 text-xs font-medium">
-                            Botpress
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex items-center px-2 py-1 rounded-md bg-[#b48c3c]/10 text-[#b48c3c] text-xs font-medium whitespace-nowrap">
-                          {apt.startTime ? new Date(apt.startTime).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : apt.preferredTime}
-                        </span>
-                        {apt.notifications && <p className="mt-1 text-xs text-muted-foreground" title={apt.notifications.lastError || undefined}>
-                          Email: {apt.notifications.adminSentAt && apt.notifications.visitorSentAt ? "sent to both" : "pending"} · SMS: {apt.notifications.adminSmsSentAt && apt.notifications.visitorSmsSentAt ? "sent to both" : "pending"}
-                          {apt.notifications.lastError ? " (retry queued)" : ""}
-                        </p>}
-                      </td>
-                      <td className="px-4 py-3">{assigneeControl(apt)}</td>
-                      <td className="px-4 py-3">{statusControl(apt)}</td>
+          </div>
+          <Panel
+            icon={CalendarCheck}
+            title="Requests and appointments"
+            hint="Each booking shows where it came from: a booking page, Website Sales, Botpress, or the campaign's name."
+            aside={
+              <div className="flex gap-0.5 rounded-xl bg-[#e3eff5] p-1 dark:bg-white/5">
+                {(["list", "calendar"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={mode === m}
+                    onClick={() => changeMode(m)}
+                    className={`flex items-center gap-[7px] rounded-[9px] px-[13px] py-[7px] text-[13px] font-semibold capitalize transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8] ${
+                      mode === m ? "bg-card text-[#00729e] shadow-[0_1px_3px_rgba(14,36,56,.15)] dark:bg-white/10 dark:text-[#90e0ef]" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {m === "list" ? <List className="h-[15px] w-[15px]" aria-hidden="true" /> : <Calendar className="h-[15px] w-[15px]" aria-hidden="true" />} {m}
+                  </button>
+                ))}
+              </div>
+            }
+          >
+            {mode === "calendar" && !loading && !(loadError && appointments.length === 0) ? (
+              <AppointmentsCalendar
+                key={defaultPerson}
+                appointments={appointments}
+                people={team}
+                defaultPerson={defaultPerson}
+                meetingMinutes={availability?.team.slotDuration || 30}
+                statusStyles={STATUS_STYLES}
+                onSelect={setSelectedId}
+              />
+            ) : loading ? (
+              <div className="flex justify-center py-12">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : loadError && appointments.length === 0 ? (
+              <ErrorState error={loadError} title="Appointments couldn't be loaded" onRetry={load} />
+            ) : appointments.length === 0 ? (
+              <EmptyState
+                icon={Calendar}
+                title="No appointments booked yet"
+                description="Meetings that leads book through the sales agent or a campaign booking link show up here."
+              />
+            ) : (
+              <>
+                <table className="hidden w-full text-left text-sm xl:table">
+                  <thead className={tableHead}>
+                    <tr>
+                      {["Name", "When", "Booked via", "Assigned to", "Status"].map((h) => (
+                        <th key={h} scope="col" className="px-3 pb-2.5 font-semibold first:pl-0 last:pr-0">{h}</th>
+                      ))}
                     </tr>
+                  </thead>
+                  <tbody>
+                    {appointments.map((apt) => (
+                      <tr key={apt.id} className="border-t">
+                        <td className="py-[13px] pr-3">
+                          <p className="font-semibold wrap-anywhere">{apt.name}</p>
+                          <p className="mt-0.5 text-[12.5px] wrap-anywhere text-muted-foreground">{apt.email}</p>
+                          <p className="text-[12.5px] text-muted-foreground">{apt.phone}</p>
+                        </td>
+                        <td className="px-3 py-[13px]">{whenCell(apt)}</td>
+                        <td className="px-3 py-[13px]">
+                          <p className="wrap-anywhere">{sourceLabel(apt)}</p>
+                          <p className="mt-0.5 text-[12.5px] text-muted-foreground">Booked {bookedOn(apt)}</p>
+                        </td>
+                        <td className="px-3 py-[13px]">{assigneeControl(apt)}</td>
+                        <td className="py-[13px] pl-3">{statusControl(apt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <ul className="divide-y divide-border xl:hidden">
+                  {appointments.map((apt) => (
+                    <li key={apt.id} className="space-y-3 py-4 text-sm first:pt-0 last:pb-0">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                        <div className="min-w-0 flex-1 basis-40">
+                          <p className="font-semibold wrap-anywhere">{apt.name}</p>
+                          <p className="mt-0.5 text-[12.5px] wrap-anywhere text-muted-foreground">
+                            {apt.email}
+                            {apt.phone ? ` · ${apt.phone}` : ""}
+                          </p>
+                        </div>
+                        {statusControl(apt)}
+                      </div>
+                      <div>{whenCell(apt)}</div>
+                      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                        <div className="min-w-0">
+                          <p className="wrap-anywhere">{sourceLabel(apt)}</p>
+                          <p className="mt-0.5 text-[12.5px] text-muted-foreground">Booked {bookedOn(apt)}</p>
+                        </div>
+                        {apt.source !== "BOTPRESS" && <div className="w-full sm:w-52">{assigneeControl(apt)}</div>}
+                      </div>
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-        </TabsContent>
-      </Tabs>
+                </ul>
+              </>
+            )}
+          </Panel>
+        </Tabs.Content>
+      </Tabs.Root>
       <Dialog open={!!selected} onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
         <DialogContent>
           <DialogHeader>
@@ -379,16 +394,16 @@ export default function SalesAgentAppointmentsPage() {
           </DialogHeader>
           {selected && (
             <div className="space-y-3 text-sm">
-              <p className="text-muted-foreground">
+              <p className="wrap-anywhere text-muted-foreground">
                 {selected.email}
                 {selected.phone ? ` · ${selected.phone}` : ""}
               </p>
               <p>Booked via <span className="font-medium">{sourceLabel(selected)}</span></p>
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-xs text-muted-foreground">Assigned to</span> {assigneeControl(selected)}
+              <div className="flex items-center gap-3">
+                <span className="w-20 shrink-0 text-xs font-semibold text-muted-foreground">Assigned to</span> {assigneeControl(selected)}
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-xs text-muted-foreground">Status</span> {statusControl(selected)}
+              <div className="flex items-center gap-3">
+                <span className="w-20 shrink-0 text-xs font-semibold text-muted-foreground">Status</span> {statusControl(selected)}
               </div>
             </div>
           )}
@@ -401,11 +416,11 @@ export default function SalesAgentAppointmentsPage() {
             <DialogDescription>Choose the time agreed with {confirming?.name}. This reserves the time in the platform calendar. Contact the visitor directly to confirm the arrangements.</DialogDescription>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">Requested: {confirming?.preferredTime}</p>
-          <Label htmlFor="consultation-time">Agreed time ({Intl.DateTimeFormat().resolvedOptions().timeZone})</Label>
-          <Input id="consultation-time" type="datetime-local" value={meetingTime} onChange={(event) => setMeetingTime(event.target.value)} disabled={savingMeeting} />
+          <Label htmlFor="consultation-time" className="text-xs leading-normal font-semibold">Agreed time ({Intl.DateTimeFormat().resolvedOptions().timeZone})</Label>
+          <Input id="consultation-time" className="h-10 rounded-xl" type="datetime-local" value={meetingTime} onChange={(event) => setMeetingTime(event.target.value)} disabled={savingMeeting} />
           <DialogFooter>
-            <Button variant="outline" disabled={savingMeeting} onClick={() => setConfirming(null)}>Cancel</Button>
-            <Button disabled={!meetingTime || savingMeeting} onClick={() => void confirmMeeting()}>Confirm and reserve time</Button>
+            <Button variant="outline" className={plainButton} disabled={savingMeeting} onClick={() => setConfirming(null)}>Cancel</Button>
+            <Button className={primaryButton} disabled={!meetingTime || savingMeeting} onClick={() => void confirmMeeting()}>Confirm and reserve time</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -452,33 +467,31 @@ function AvailabilityCard() {
   };
 
   return (
-    <Card className="border border-border/80 shadow-sm">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Clock className="h-4 w-4 text-[#b48c3c]" /> Meeting settings for everyone
-        </CardTitle>
-        <CardDescription>Apply to every member&apos;s meetings. Only you can change these.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="availability-length" className="text-xs">Meeting length (min)</Label>
-            <Input id="availability-length" type="number" min={10} max={240} value={form.slotDuration} onChange={(e) => setForm({ ...form, slotDuration: Number(e.target.value) })} className="h-9 text-sm" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="availability-gap" className="text-xs">Gap between (min)</Label>
-            <Input id="availability-gap" type="number" min={0} max={120} value={form.bufferMinutes} onChange={(e) => setForm({ ...form, bufferMinutes: Number(e.target.value) })} className="h-9 text-sm" />
-          </div>
+    <Panel
+      icon={Settings2}
+      title="Meeting settings for everyone"
+      hint="Apply to every member's meetings. Only you can change these."
+      aside={
+        <Button className={primaryButton} disabled={saving} onClick={save}>
+          {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save
+        </Button>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="availability-length" className="text-xs font-semibold">Meeting length (min)</Label>
+          <Input id="availability-length" type="number" min={10} max={240} value={form.slotDuration} onChange={(e) => setForm({ ...form, slotDuration: Number(e.target.value) })} className="h-10 rounded-xl" />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="availability-meeting-link" className="text-xs">Meeting link (optional, goes in invites and reminders)</Label>
-          <Input id="availability-meeting-link" type="url" value={form.meetingLink || ""} onChange={(e) => setForm({ ...form, meetingLink: e.target.value })} placeholder="https://" className="h-9 text-sm" />
+          <Label htmlFor="availability-gap" className="text-xs font-semibold">Gap between (min)</Label>
+          <Input id="availability-gap" type="number" min={0} max={120} value={form.bufferMinutes} onChange={(e) => setForm({ ...form, bufferMinutes: Number(e.target.value) })} className="h-10 rounded-xl" />
         </div>
-        <Button size="sm" className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90" disabled={saving} onClick={save}>
-          {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />} Save
-        </Button>
-      </CardContent>
-    </Card>
+      </div>
+      <div className="mt-4 space-y-1.5">
+        <Label htmlFor="availability-meeting-link" className="text-xs leading-normal font-semibold">Meeting link (optional, goes in invites and reminders)</Label>
+        <Input id="availability-meeting-link" type="url" value={form.meetingLink || ""} onChange={(e) => setForm({ ...form, meetingLink: e.target.value })} placeholder="https://" className="h-10 rounded-xl" />
+      </div>
+    </Panel>
   );
 }
 
@@ -512,56 +525,49 @@ function CalendarCard({ calendars, reload }: { calendars: Calendars | null; relo
   const others = team.filter((p) => p.userId !== me?.userId);
 
   return (
-    <Card className="border border-border/80 shadow-sm">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Calendar className="h-4 w-4 text-[#b48c3c]" /> Your calendar
-        </CardTitle>
-        <CardDescription>
-          Connect your Google or Outlook calendar. Busy times there are kept out of the open times, and each new meeting goes to a free team member and into their calendar.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {me ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
-            <div className="text-sm">
-              <p>
-                Connected to <span className="font-medium">{PROVIDER_NAMES[me.provider]}</span>
-                {me.email ? <span className="text-muted-foreground"> · {me.email}</span> : null}
-              </p>
-              {me.error && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{me.error} Until then you aren&apos;t offered for new meetings.</p>}
-            </div>
-            <div className="flex gap-2">
-              {me.error && (
-                <Button size="sm" className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90" disabled={busy} onClick={() => connect(me.provider)}>
-                  Reconnect
-                </Button>
-              )}
-              <Button variant="outline" size="sm" disabled={busy} onClick={disconnect}>
-                {busy && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />} Disconnect
-              </Button>
-            </div>
+    <Panel
+      icon={CalendarSync}
+      title="Your calendar"
+      hint="Connect your Google or Outlook calendar. Busy times there are kept out of the open times, and each new meeting goes to a free team member and into their calendar."
+      aside={me && (me.error ? <StatusPill tone="amber">Needs reconnecting</StatusPill> : <StatusPill tone="green">Connected</StatusPill>)}
+    >
+      {me ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1 basis-44">
+            <p className="text-sm font-semibold">{PROVIDER_NAMES[me.provider]}</p>
+            {me.email && <p className="mt-0.5 text-[12.5px] wrap-anywhere text-muted-foreground">{me.email}</p>}
+            {me.error && <p className="mt-1 text-[12.5px] wrap-anywhere text-[#a15c07] dark:text-amber-300">{me.error} Until then you aren&apos;t offered for new meetings.</p>}
           </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            {(["GOOGLE", "OUTLOOK"] as const).map((provider) => (
-              <Button key={provider} variant="outline" size="sm" disabled={busy || !providers[provider]} onClick={() => connect(provider)}>
-                Connect {PROVIDER_NAMES[provider]}
+          <div className="flex flex-wrap gap-2">
+            {me.error && (
+              <Button variant="outline" className={pillButton} disabled={busy} onClick={() => connect(me.provider)}>
+                Reconnect
               </Button>
-            ))}
-            {!providers.GOOGLE && !providers.OUTLOOK && (
-              <p className="w-full text-xs text-muted-foreground">Calendar sign-in isn&apos;t set up on this portal yet (Google and Microsoft app keys).</p>
             )}
+            <Button variant="outline" className={`${pillButton} ${dangerText}`} disabled={busy} onClick={disconnect}>
+              {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Disconnect
+            </Button>
           </div>
-        )}
-        <div className="text-xs text-muted-foreground">
-          {team.length === 0
-            ? "No one has connected a calendar yet. Open times come from each member's own hours and the meetings already booked."
-            : others.length
-              ? `Also connected: ${others.map((p) => `${p.name || p.email || "Team member"} (${PROVIDER_NAMES[p.provider]}${p.error ? ", needs reconnecting" : ""})`).join(", ")}.`
-              : "You're the only one connected, so new meetings go to you."}
         </div>
-      </CardContent>
-    </Card>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {(["GOOGLE", "OUTLOOK"] as const).map((provider) => (
+            <Button key={provider} variant="outline" className={plainButton} disabled={busy || !providers[provider]} onClick={() => connect(provider)}>
+              Connect {PROVIDER_NAMES[provider]}
+            </Button>
+          ))}
+          {!providers.GOOGLE && !providers.OUTLOOK && (
+            <p className="w-full text-[12.5px] text-muted-foreground">Calendar sign-in isn&apos;t set up on this portal yet (Google and Microsoft app keys).</p>
+          )}
+        </div>
+      )}
+      <p className="mt-4 border-t pt-3.5 text-[12.5px] wrap-anywhere text-muted-foreground">
+        {team.length === 0
+          ? "No one has connected a calendar yet. Open times come from each member's own hours and the meetings already booked."
+          : others.length
+            ? `Also connected: ${others.map((p) => `${p.name || p.email || "Team member"} (${PROVIDER_NAMES[p.provider]}${p.error ? ", needs reconnecting" : ""})`).join(", ")}.`
+            : "You're the only one connected, so new meetings go to you."}
+      </p>
+    </Panel>
   );
 }

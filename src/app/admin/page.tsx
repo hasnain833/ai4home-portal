@@ -8,26 +8,19 @@ import {
   AlertTriangle,
   ArrowRight,
   Building2,
+  Check,
   CheckCircle2,
   Mail,
-  RefreshCw,
+  Shield,
   ShieldCheck,
   ShoppingBag,
   Wrench,
+  type LucideIcon,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 interface CompanyOverview {
   id: string;
@@ -51,6 +44,56 @@ const NO_COMPANIES: CompaniesOverview = { total: 0, verified: 0, warranty: 0, sa
 interface MessagingOverview {
   emailSender: { configured: boolean; sendingAddress: string };
   failures: { categories: { attempts: number }[] };
+}
+
+// Super Admin design 01 (display only).
+const card = "min-w-0 rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const iconTile = "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const okTile = "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300";
+const warnTile = "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300";
+const pill = "inline-flex shrink-0 items-center rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8]";
+const smallLink = cn("inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[#00729e] transition-colors hover:border-[#00b4d8] hover:bg-[#00b4d8]/10 dark:text-[#90e0ef]", focusRing);
+const headCell = "px-3 pb-2.5 text-left text-[10.5px] font-semibold tracking-[.1em] text-muted-foreground uppercase";
+
+function SectionTitle({ icon: Icon, title, hint, children }: { icon: LucideIcon; title: string; hint: string; children?: React.ReactNode }) {
+  return (
+    <div className="mb-4 flex items-start gap-3">
+      <span className={iconTile}><Icon className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-lg leading-tight font-bold">{title}</h2>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">{hint}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function CompanyName({ company }: { company: CompanyOverview }) {
+  const initials = company.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span aria-hidden="true" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0e3a57] to-[#00729e] text-xs font-bold text-white">
+        {initials}
+      </span>
+      <div className="min-w-0">
+        <p className="font-semibold break-words">{company.name}</p>
+        <p className="text-[12.5px] break-all text-muted-foreground">{company.email || "No contact email"}</p>
+      </div>
+    </div>
+  );
+}
+
+function VerificationPill({ status }: { status: string }) {
+  return <span className={cn(pill, "capitalize", status === "VERIFIED" ? okTile : warnTile)}>{status.toLowerCase()}</span>;
+}
+
+function Access({ enabled }: { enabled: boolean }) {
+  return enabled ? (
+    <span className="inline-flex items-center gap-1.5 text-[#0f8a5f] dark:text-emerald-300"><Check className="h-4 w-4" aria-hidden="true" /> Enabled</span>
+  ) : (
+    <span className="text-muted-foreground">Off</span>
+  );
 }
 
 export default function SuperAdminOverviewPage() {
@@ -97,7 +140,18 @@ export default function SuperAdminOverviewPage() {
   );
 
   if (loading) {
-    return <div className="p-8 text-center text-muted-foreground">Loading overview...</div>;
+    return (
+      <div role="status" aria-label="Loading overview" className="space-y-[22px]">
+        <Skeleton className="h-16 w-full max-w-md rounded-xl" />
+        <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-[100px] rounded-[20px]" />)}
+        </div>
+        <div className="grid gap-[22px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <Skeleton className="h-80 rounded-[20px]" />
+          <Skeleton className="h-80 rounded-[20px]" />
+        </div>
+      </div>
+    );
   }
 
   const metricCards = [
@@ -108,139 +162,114 @@ export default function SuperAdminOverviewPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase text-[#b48c3c]">Platform operations</p>
-          <h1 className="mt-1 text-2xl font-bold md:text-3xl">Super Admin Overview</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Tenant access, workspace coverage, and messaging health in one place.
+    <div className="space-y-[22px]">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="mb-1.5 text-[11px] font-bold tracking-[.14em] text-[#00729e] uppercase dark:text-[#90e0ef]">Platform operations</p>
+          <h1 className="text-[26px] leading-tight font-bold sm:text-[32px]">Super Admin Overview</h1>
+          <p className="mt-1.5 text-[15px] text-muted-foreground">
+            Company access, workspaces and messaging health in one place.
           </p>
         </div>
-        <Button variant="outline" asChild className="gap-2">
-          <Link href="/admin/companies">
-            Manage companies <ArrowRight className="h-4 w-4" />
-          </Link>
-        </Button>
+        <Link
+          href="/admin/companies"
+          className={cn("inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[#00729e] to-[#0089b5] px-4 text-sm font-semibold text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,.9)] transition hover:brightness-110", focusRing)}
+        >
+          Manage companies <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4 xl:gap-[22px]">
         {metricCards.map(({ label, value, icon: Icon }) => (
-          <Card key={label} className="shadow-sm">
-            <CardContent className="flex items-center justify-between p-5">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">{label}</p>
-                <p className="mt-1 text-3xl font-bold">{value}</p>
-              </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-md bg-[#b48c3c]/10 text-[#b48c3c]">
-                <Icon className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
+          <div key={label} className={cn(card, "flex items-center gap-3.5 px-5 py-[18px]")}>
+            <span className={cn(iconTile, Icon === ShieldCheck && okTile)}><Icon className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+            <div className="min-w-0">
+              <p className="text-[13px] text-muted-foreground">{label}</p>
+              <p className="text-[26px] leading-tight font-bold tracking-tight tabular-nums">{value}</p>
+              <p className="text-xs text-muted-foreground">{Icon === Building2 ? "on the platform" : `of ${overview.total} ${overview.total === 1 ? "company" : "companies"}`}</p>
+            </div>
+          </div>
         ))}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]">
-        <Card className="shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-base">Workspace coverage</CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">Current access by tenant.</p>
-            </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/admin/companies">View all</Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Tenant</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Warranty</TableHead>
-                    <TableHead>Sales</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {overview.recent.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
-                        No tenant companies found.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    overview.recent.map((company) => (
-                      <TableRow key={company.id}>
-                        <TableCell>
-                          <p className="font-medium">{company.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {company.email || "No contact email"}
-                          </p>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={company.verificationStatus === "VERIFIED" ? "default" : "secondary"}>
-                            {company.verificationStatus.toLowerCase()}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>{company.warrantyEnabled ? "Enabled" : "Off"}</TableCell>
-                        <TableCell>{company.salesEnabled ? "Enabled" : "Off"}</TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid items-start gap-[22px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section className={cn(card, "p-4 sm:p-[22px]")}>
+          <SectionTitle icon={Building2} title="Workspace coverage" hint="What each company can use right now.">
+            <Link href="/admin/companies" className={smallLink}>View all</Link>
+          </SectionTitle>
+          {overview.recent.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">No tenant companies found.</p>
+          ) : (
+            <>
+              {/* Phones and tablets: one block per company, so nothing scrolls sideways. */}
+              <ul className="divide-y lg:hidden">
+                {overview.recent.map((company) => (
+                  <li key={company.id} className="space-y-3 py-3.5 text-sm">
+                    <CompanyName company={company} />
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <VerificationPill status={company.verificationStatus} />
+                      <span className="inline-flex items-center gap-1.5">Warranty: <Access enabled={company.warrantyEnabled} /></span>
+                      <span className="inline-flex items-center gap-1.5">Sales: <Access enabled={company.salesEnabled} /></span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <table className="hidden w-full text-sm lg:table">
+                <thead>
+                  <tr>
+                    <th scope="col" className={headCell}>Company</th>
+                    <th scope="col" className={headCell}>Status</th>
+                    <th scope="col" className={headCell}>Warranty</th>
+                    <th scope="col" className={headCell}>Sales</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {overview.recent.map((company) => (
+                    <tr key={company.id} className="border-t transition-colors hover:bg-muted/40">
+                      <td className="px-3 py-3"><CompanyName company={company} /></td>
+                      <td className="px-3 py-3"><VerificationPill status={company.verificationStatus} /></td>
+                      <td className="px-3 py-3"><Access enabled={company.warrantyEnabled} /></td>
+                      <td className="px-3 py-3"><Access enabled={company.salesEnabled} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+        </section>
 
-        <div className="space-y-6">
-          <Card className="shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-base">Messaging health</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-start gap-3">
-                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">Email sender</p>
-                  <p className="truncate font-mono text-xs text-muted-foreground">
+        <div className="grid min-w-0 gap-[22px] lg:grid-cols-2 xl:grid-cols-1">
+          <section className={cn(card, "p-4 sm:p-[22px]")}>
+            <SectionTitle icon={Mail} title="Messaging health" hint="Email and text delivery." />
+            <div className="divide-y text-sm">
+              <div className="flex items-center gap-3 pb-3.5">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">Email sender</p>
+                  <p className="mt-0.5 text-[12.5px] break-all text-muted-foreground">
                     {messaging?.emailSender.sendingAddress || "Not configured"}
                   </p>
                 </div>
+                {messaging?.emailSender.configured && <span className={cn(pill, okTile)}>Set up</span>}
               </div>
-              <div className="flex items-start gap-3">
-                {failures > 0 ? (
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                ) : (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                )}
-                <div>
-                  <p className="text-sm font-medium">Delivery failures</p>
-                  <p className="text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-3 pt-3.5">
+                <span className={cn(iconTile, failures > 0 ? warnTile : okTile)}>
+                  {failures > 0 ? <AlertTriangle className="h-[18px] w-[18px]" aria-hidden="true" /> : <CheckCircle2 className="h-[18px] w-[18px]" aria-hidden="true" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">Delivery failures</p>
+                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">
                     {failures > 0 ? `${failures} attempts need review` : "No failures recorded"}
                   </p>
                 </div>
+                <Link href="/admin/costs" className={smallLink}>Open Finance</Link>
               </div>
-              <Button variant="outline" size="sm" asChild className="w-full gap-2">
-                <Link href="/admin/costs">
-                  Open Finance <RefreshCw className="h-3.5 w-3.5" />
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card className="shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-base">Admin session</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm font-medium">{user?.name || user?.email}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Super administrator access active
-              </p>
-            </CardContent>
-          </Card>
+          <section className={cn(card, "p-4 sm:p-[22px]")}>
+            <SectionTitle icon={Shield} title="Admin session" hint="Super administrator access active" />
+            <p className="text-sm font-semibold break-all">{user?.name || user?.email}</p>
+          </section>
         </div>
       </div>
     </div>

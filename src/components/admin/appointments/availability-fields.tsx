@@ -16,8 +16,8 @@ export function DayPicker({ value, onChange }: { value: string; onChange: (value
           type="button"
           aria-pressed={days.includes(d)}
           onClick={() => toggle(d)}
-          className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-            days.includes(d) ? "border-[#b48c3c] bg-[#b48c3c]/10 text-[#b48c3c]" : "border-border text-muted-foreground"
+          className={`rounded-full border px-3.5 py-[7px] text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8] ${
+            days.includes(d) ? "border-[#00b4d8] bg-[#00b4d8]/10 text-[#00729e] dark:text-[#90e0ef]" : "border-border text-muted-foreground hover:text-foreground"
           }`}
         >
           {d}
@@ -30,7 +30,7 @@ export function DayPicker({ value, onChange }: { value: string; onChange: (value
 export function TimezoneSelect({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id} className="h-9"><SelectValue placeholder="Select a time zone" /></SelectTrigger>
+      <SelectTrigger id={id} className="h-10! w-full rounded-xl bg-card *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"><SelectValue placeholder="Select a time zone" /></SelectTrigger>
       <SelectContent align="start">
         {[...new Set([value, ...Intl.supportedValuesOf("timeZone")])].filter(Boolean).map((timezone) => (
           <SelectItem key={timezone} value={timezone}>{timezone.replace(/_/g, " ")}</SelectItem>
