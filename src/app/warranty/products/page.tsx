@@ -8,7 +8,7 @@ import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { Search } from "lucide-react";
+import { Bath, BookOpen, ChefHat, Fan, Home, Info, Search, SearchX, Sofa, type LucideIcon } from "lucide-react";
 
 type Room = "Kitchen" | "Bathrooms" | "Systems" | "Interior" | "Exterior";
 interface Product {
@@ -19,6 +19,9 @@ interface Product {
   warranty: string;
   manual: string;
 }
+
+// Icon for each room (design only).
+const ROOM_ICON: Record<Room, LucideIcon> = { Kitchen: ChefHat, Bathrooms: Bath, Systems: Fan, Interior: Sofa, Exterior: Home };
 
 const ROOMS: ("All" | Room)[] = ["All", "Kitchen", "Bathrooms", "Systems", "Interior", "Exterior"];
 
@@ -61,21 +64,21 @@ export default function ProductsPage() {
       <PortalLayout>
         <div className="space-y-6">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">Products</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl md:text-4xl">Products</h1>
+            <p className="mt-1.5 text-sm text-muted-foreground sm:text-[15px]">
               The products installed in your home, their manufacturer warranty, and how to care for them.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <div className="relative w-full sm:w-80">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search products, brands, models"
                 aria-label="Search products"
-                className="pl-9"
+                className="h-11 rounded-xl bg-card pl-10 focus-visible:border-[#00b4d8] focus-visible:ring-[#00b4d8]/20"
               />
             </div>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by room">
@@ -86,8 +89,10 @@ export default function ProductsPage() {
                   onClick={() => setRoom(r)}
                   aria-pressed={room === r}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-sm font-medium transition-colors",
-                    room === r ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted",
+                    "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
+                    room === r
+                      ? "border-[#0e2438] bg-[#0e2438] text-white dark:border-[#00b4d8] dark:bg-[#00b4d8] dark:text-[#050f1b]"
+                      : "bg-card text-muted-foreground hover:border-[#00b4d8]/60 hover:text-foreground",
                   )}
                 >
                   {r}
@@ -96,49 +101,53 @@ export default function ProductsPage() {
             </div>
           </div>
 
-          <section className="rounded-xl border bg-card shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-160 text-sm">
-                <thead>
-                  <tr className="border-b text-left text-xs text-muted-foreground">
-                    <th className="px-5 py-2.5 font-medium">Item</th>
-                    <th className="py-2.5 pr-4 font-medium">Room</th>
-                    <th className="py-2.5 pr-4 font-medium">Brand</th>
-                    <th className="py-2.5 pr-4 font-medium">Model</th>
-                    <th className="py-2.5 pr-4 font-medium">Manufacturer warranty</th>
-                    <th className="py-2.5 pr-5"><span className="sr-only">Care guide</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((p) => (
-                    <tr key={p.item} className="border-b last:border-0">
-                      <td className="px-5 py-3 font-medium text-foreground">{p.item}</td>
-                      <td className="py-3 pr-4 text-muted-foreground">{p.room}</td>
-                      <td className="py-3 pr-4">{p.brand}</td>
-                      <td className="py-3 pr-4 tabular-nums">{p.model}</td>
-                      <td className="py-3 pr-4">{p.warranty}</td>
-                      <td className="py-3 pr-5 text-right">
-                        <Link href={`/warranty/manual#${p.manual}`} className="font-medium whitespace-nowrap text-primary hover:underline dark:text-foreground">
-                          Care guide
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                  {visible.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-5 py-8 text-center text-muted-foreground">
-                        No products match your search.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+          {visible.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              {visible.map((p) => {
+                const RoomIcon = ROOM_ICON[p.room];
+                return (
+                  <article
+                    key={p.item}
+                    className="group flex flex-col rounded-2xl border bg-card p-5 transition-all hover:-translate-y-0.5 hover:border-[#00b4d8]/60 hover:shadow-[0_14px_30px_-20px_rgba(0,114,158,0.6)]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#00b4d8]/12 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                        <RoomIcon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">{p.room}</span>
+                    </div>
+                    <h2 className="mt-4 text-lg font-bold leading-tight text-foreground">{p.item}</h2>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      {p.brand} <span aria-hidden="true">·</span> <span className="tabular-nums">{p.model}</span>
+                    </p>
+                    <div className="mt-4 rounded-xl border border-[#00b4d8]/35 bg-[#00b4d8]/8 px-3 py-2">
+                      <p className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Manufacturer warranty</p>
+                      <p className="mt-0.5 text-sm font-semibold text-[#00729e] dark:text-[#90e0ef]">{p.warranty}</p>
+                    </div>
+                    <Link
+                      href={`/warranty/manual#${p.manual}`}
+                      className="mt-4 inline-flex items-center justify-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold text-[#00729e] transition-colors hover:border-[#00b4d8] hover:bg-[#00b4d8]/10 sm:self-start dark:text-[#90e0ef]"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                      Care guide
+                    </Link>
+                  </article>
+                );
+              })}
             </div>
-          </section>
+          ) : (
+            <div className="flex flex-col items-center gap-3 rounded-2xl border bg-card p-10 text-center text-sm text-muted-foreground">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted"><SearchX className="h-5 w-5" aria-hidden="true" /></span>
+              No products match your search.
+            </div>
+          )}
 
-          <p className="text-xs text-muted-foreground">
+          <p className="flex items-start gap-3 rounded-2xl border bg-muted/30 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#00729e] dark:text-[#90e0ef]" aria-hidden="true" />
+            <span>
             Your builder warranty covers installation for one year from closing. After that, contact the manufacturer.
             Register appliances and HVAC equipment with the manufacturer to get the full parts warranty.
+            </span>
           </p>
         </div>
       </PortalLayout>

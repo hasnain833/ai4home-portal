@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import PortalLayout from "@/components/layout/PortalLayout";
+import { PageLoader } from "@/components/ui/page-loader";
 
 /** The trade portal: the same shell as Warranty and Sales, with the trade's own nav. */
 export default function TradeLayout({ children }: { children: React.ReactNode }) {
@@ -19,9 +19,7 @@ export default function TradeLayout({ children }: { children: React.ReactNode })
 
   if (isLoading || user?.role !== "trade") {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <PageLoader />
     );
   }
 

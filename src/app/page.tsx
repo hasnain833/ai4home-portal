@@ -4,6 +4,7 @@ import { isPlatformUser } from "@/lib/admin-permissions";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { PageLoader } from "@/components/ui/page-loader";
 
 export default function Home() {
   const { user, isLoading } = useAuth();
@@ -49,8 +50,6 @@ export default function Home() {
   }, [user, isLoading, router]);
 
   return (
-    <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-    </div>
+    <PageLoader />
   );
 }

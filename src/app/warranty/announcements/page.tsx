@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { CheckCircle2, Circle, Megaphone } from "lucide-react";
+import { BellRing, Megaphone } from "lucide-react";
 
 interface Summary {
   home: { coeDate: string | null; community: string | null } | null;
@@ -53,7 +53,8 @@ function addTime(start: Date, months: number, days = 0) {
 }
 
 const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-const card = "rounded-xl border bg-card shadow-xs";
+const card = "rounded-[20px] border bg-card p-5 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)] md:p-[22px]";
+const iconTile = "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
 
 export default function AnnouncementsPage() {
   const { user } = useAuth();
@@ -77,66 +78,85 @@ export default function AnnouncementsPage() {
       <PortalLayout>
         <div className="space-y-6">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">Announcements</h1>
-            <p className="mt-1 text-sm text-muted-foreground">News from {builder}, and reminders timed to your closing date.</p>
+            <h1 className="text-[30px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">Announcements</h1>
+            <p className="mt-1.5 text-[15px] text-[#3d5468] dark:text-muted-foreground">News from {builder}, and reminders timed to your closing date.</p>
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-5">
-            <section className={cn(card, "self-start xl:col-span-3")}>
-              <div className="border-b px-5 py-4">
-                <h2 className="text-lg font-bold text-foreground">From {builder}</h2>
-                <p className="text-sm text-muted-foreground">Updates for you and your community.</p>
+          <div className="grid gap-[22px] lg:grid-cols-[3fr_2fr]">
+            <section className={cn(card, "self-start")}>
+              <div className="mb-4 flex items-start gap-3">
+                <span className={iconTile}><Megaphone className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                <div className="min-w-0">
+                  <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">From {builder}</h2>
+                  <p className="mt-0.5 text-[13px] text-[#7890a3]">Updates for you and your community.</p>
+                </div>
               </div>
-              <ul>
+              <ul className="grid gap-3">
                 {ANNOUNCEMENTS.map((a) => (
-                  <li key={a.title} className="flex gap-4 border-b px-5 py-4 last:border-0">
-                    <Megaphone className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <p className="text-xs text-muted-foreground tabular-nums">{a.date}</p>
-                      <p className="mt-0.5 font-semibold text-foreground">{a.title}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">{a.body}</p>
-                    </div>
+                  <li key={a.title} className="rounded-[14px] border border-l-[3px] border-l-[#00b4d8] px-4 py-3.5">
+                    <p className="text-xs text-[#7890a3] tabular-nums">{a.date}</p>
+                    <p className="mt-0.5 mb-1 text-[15.5px] font-bold text-foreground">{a.title}</p>
+                    <p className="text-sm leading-[1.55] text-[#3d5468] dark:text-muted-foreground">{a.body}</p>
                   </li>
                 ))}
               </ul>
             </section>
 
-            <section className={cn(card, "self-start xl:col-span-2")}>
-              <div className="border-b px-5 py-4">
-                <h2 className="text-lg font-bold text-foreground">Your notification schedule</h2>
-                <p className="text-sm text-muted-foreground">
-                  {coe ? `Counted from your closing on ${fmt(coe)}.` : "Starts from your closing date."}
-                </p>
+            <section className={cn(card, "self-start")}>
+              <div className="mb-4 flex items-start gap-3">
+                <span className={iconTile}><BellRing className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                <div className="min-w-0">
+                  <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Your notification schedule</h2>
+                  <p className="mt-0.5 text-[13px] text-[#7890a3]">
+                    {coe ? `Counted from your closing on ${fmt(coe)}.` : "Starts from your closing date."}
+                  </p>
+                </div>
               </div>
               {loading ? (
-                <div className="space-y-3 p-5">
+                <div className="space-y-3">
                   {[0, 1, 2, 3].map((i) => (
-                    <Skeleton key={i} className="h-10 w-full" />
+                    <Skeleton key={i} className="h-12 w-full" />
                   ))}
                 </div>
               ) : !coe ? (
-                <p className="px-5 py-8 text-center text-sm text-muted-foreground">
+                <p className="rounded-[14px] bg-[#00b4d8]/10 px-4 py-6 text-center text-sm text-[#00729e] dark:text-[#90e0ef]">
                   Your closing date is not set yet. Reminders start once {builder} adds it.
                 </p>
               ) : (
-                <ol>
-                  {SCHEDULE.map((s) => {
+                <ol className="relative pl-[22px]">
+                  <span aria-hidden="true" className="absolute top-1.5 bottom-1.5 left-1.5 w-0.5 bg-border" />
+                  {SCHEDULE.map((s, i) => {
                     const when = addTime(coe, s.months, s.days);
                     const past = when <= today;
+                    // Design: the latest reminder that has come round shows as "Due", earlier ones as "Sent".
+                    const latest = past && !(SCHEDULE[i + 1] && addTime(coe, SCHEDULE[i + 1].months, SCHEDULE[i + 1].days) <= today);
+                    const state = latest ? "Due" : past ? "Sent" : "Upcoming";
                     return (
-                      <li key={s.title} className="flex gap-3 border-b px-5 py-3 last:border-0">
-                        {past ? (
-                          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-label="Sent" />
-                        ) : (
-                          <Circle className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-label="Upcoming" />
-                        )}
-                        <div className="min-w-0">
-                          <p className={cn("font-medium", past ? "text-muted-foreground" : "text-foreground")}>{s.title}</p>
-                          <p className="text-sm text-muted-foreground">{s.body}</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                            {past ? "Sent" : "Due"} {fmt(when)}
-                          </p>
+                      <li key={s.title} className="relative pb-[18px] last:pb-0">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "absolute top-1 -left-[21px] h-3 w-3 rounded-full border-2",
+                            state === "Sent" && "border-[#0f8a5f] bg-[#0f8a5f]",
+                            state === "Due" && "border-[#f59e0b] bg-[#f59e0b]",
+                            state === "Upcoming" && "border-[#00b4d8] bg-card",
+                          )}
+                        />
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="font-bold text-foreground">{s.title}</p>
+                          <span
+                            className={cn(
+                              "shrink-0 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap",
+                              state === "Sent" && "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+                              state === "Due" && "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300",
+                              state === "Upcoming" && "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
+                            )}
+                          >
+                            {state}
+                          </span>
                         </div>
+                        <p className="text-xs text-[#7890a3] tabular-nums">{fmt(when)}</p>
+                        <p className="mt-0.5 text-[13px] text-[#3d5468] dark:text-muted-foreground">{s.body}</p>
                       </li>
                     );
                   })}

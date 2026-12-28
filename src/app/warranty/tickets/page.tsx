@@ -49,15 +49,21 @@ import {
   Home,
   Send,
   CalendarClock,
+  Truck,
   UserCheck,
   ShieldAlert,
   SearchX,
   Inbox,
+  Wrench,
+  Clock,
+  ListFilter,
+  Calendar,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { motion, AnimatePresence } from "framer-motion";
+import { PageLoader } from "@/components/ui/page-loader";
 
 // Types
 type TicketStatus = "OPEN" | "DISPATCHED" | "RESOLVED";
@@ -202,6 +208,28 @@ const priorityStyles: Record<TicketPriority, { bg: string, text: string, border:
   },
 };
 
+// Homeowner list (design 09): pill colours and the one-line "where it stands" hint. Display only.
+const pill = "inline-flex items-center rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
+const PILL_TONE = {
+  info: "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
+  warn: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300",
+  ok: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+  bad: "bg-[#fdecea] text-[#b42318] dark:bg-rose-950/40 dark:text-rose-300",
+  mute: "bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground",
+};
+const PRIORITY_TONE: Record<TicketPriority, keyof typeof PILL_TONE> = { NORMAL: "mute", MEDIUM: "info", HIGH: "bad", URGENT: "bad" };
+const titleCase = (v: string) => v.charAt(0) + v.slice(1).toLowerCase();
+function homeownerStatus(t: Ticket): { label: string; tone: keyof typeof PILL_TONE; hint: string } {
+  if (t.status === "RESOLVED") return { label: "Resolved", tone: "ok", hint: "Resolved" };
+  if (t.status === "DISPATCHED" && !t.nextVisitAt) return { label: "Awaiting booking", tone: "info", hint: "Pick a visit time" };
+  if (t.status === "DISPATCHED") {
+    const when = new Date(t.nextVisitAt as string).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    return { label: "Dispatched", tone: "warn", hint: `Visit ${when}` };
+  }
+  return { label: "Open", tone: "info", hint: "Reviewing with the warranty team" };
+}
+const fmtDay = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
 const NO_HOMEOWNERS: HomeownerOption[] = [];
 const NO_PROPERTIES: PropertyOption[] = [];
 
@@ -244,7 +272,10 @@ function TicketsPageInner() {
     toast[type](text);
   };
 
+  const userReady = !!user;
   const fetchTickets = useCallback(async () => {
+    // Wait for the signed-in user: before that the role is unknown and the wrong list would load.
+    if (!userReady) return;
     const requestId = ++latestRequest.current;
     try {
       const params = new URLSearchParams({ page: String(page), pageSize: String(itemsPerPage) });
@@ -266,7 +297,7 @@ function TicketsPageInner() {
     } finally {
       setLoading(false);
     }
-  }, [isHomeowner, propertyFilter, page, debouncedSearch, status, priority, dateRange]);
+  }, [userReady, isHomeowner, propertyFilter, page, debouncedSearch, status, priority, dateRange]);
 
   // Load tickets
   useEffect(() => {
@@ -448,30 +479,133 @@ function TicketsPageInner() {
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
+  // Homeowner summary cards (design 09): read-only counts from the same tickets API.
+  const [claimCounts, setClaimCounts] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    if (!isHomeowner) return;
+    let alive = true;
+    api
+      .get<{ tickets: Ticket[] }>("/api/tickets?page=1&pageSize=100")
+      .then((data) => {
+        if (!alive) return;
+        const counts: Record<string, number> = { Open: 0, Dispatched: 0, "Awaiting booking": 0, Resolved: 0 };
+        for (const t of data.tickets) counts[homeownerStatus(t).label] += 1;
+        setClaimCounts(counts);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isHomeowner, tickets]);
+
+  // Filter row: its own card for staff, inside the claims card for homeowners (design 09).
+  const filterRow = (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative min-w-0 flex-1 basis-full sm:basis-60">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-[18px] w-[18px] -translate-y-1/2 text-[#7890a3]" />
+                  <Input
+                    aria-label="Search claims"
+                    placeholder={isHomeowner ? "Search claims" : "ID, homeowner, address, issue..."}
+                    className="h-11 rounded-[14px] bg-card pl-10 text-sm focus-visible:border-[#00b4d8] focus-visible:ring-[#00b4d8]/20"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+                <Select value={status} onValueChange={setStatus}>
+                  <SelectTrigger aria-label="Status" className="h-11 w-auto min-w-[150px] gap-2 rounded-xl bg-card text-[13.5px] font-semibold focus:ring-[#00b4d8]/25">
+                    <ListFilter className="h-4 w-4 text-[#7890a3]" />
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {isHomeowner && <SelectItem value="ACTIVE">Open &amp; in progress</SelectItem>}
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="OPEN">Open</SelectItem>
+                    <SelectItem value="DISPATCHED">Dispatched</SelectItem>
+                    <SelectItem value="RESOLVED">Resolved</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={priority} onValueChange={setPriority}>
+                  <SelectTrigger aria-label="Priority" className="h-11 w-auto min-w-[140px] rounded-xl bg-card text-[13.5px] font-semibold focus:ring-[#00b4d8]/25">
+                    <SelectValue placeholder="Priority" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Priorities</SelectItem>
+                    <SelectItem value="NORMAL">Normal</SelectItem>
+                    <SelectItem value="MEDIUM">Medium</SelectItem>
+                    <SelectItem value="HIGH">High</SelectItem>
+                    <SelectItem value="URGENT">Urgent</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={dateRange} onValueChange={setDateRange}>
+                  <SelectTrigger aria-label="Date" className="h-11 w-auto min-w-[130px] gap-2 rounded-xl bg-card text-[13.5px] font-semibold focus:ring-[#00b4d8]/25">
+                    <Calendar className="h-4 w-4 text-[#7890a3]" />
+                    <SelectValue placeholder="All Time" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Time</SelectItem>
+                    <SelectItem value="7d">Last 7 Days</SelectItem>
+                    <SelectItem value="30d">Last 30 Days</SelectItem>
+                    <SelectItem value="90d">Last 90 Days</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant="ghost"
+                  onClick={handleResetFilters}
+                  className="h-11 gap-2 rounded-xl px-3 text-[13px] font-medium text-[#00729e] hover:bg-[#00b4d8]/10 dark:text-[#90e0ef]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset
+                </Button>
+              </div>
+  );
+
   if (loading) {
     return (
       <ProtectedRoute allowedRoles={["admin", "staff", "homeowner"]}>
         <PortalLayout>
-          <div className="space-y-6 p-4 md:p-6">
-            <div className="animate-pulse">
-              <div className="h-8 w-48 bg-muted rounded mb-2"></div>
-              <div className="h-4 w-64 bg-muted rounded"></div>
+          {/* Loading skeleton in the same shape as the page (design 09). */}
+          <div className="mx-auto max-w-7xl animate-pulse space-y-6 p-4 sm:p-6 md:p-8" aria-busy="true">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <div className="h-8 w-64 rounded-lg bg-[#00b4d8]/10" />
+                <div className="mt-3 h-4 w-80 max-w-full rounded bg-[#00b4d8]/10" />
+              </div>
+              <div className="h-10 w-48 rounded-xl bg-[#00b4d8]/10" />
             </div>
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex flex-wrap gap-4 mb-6">
-                  <div className="h-10 flex-1 bg-muted rounded"></div>
-                  <div className="h-10 w-35 bg-muted rounded"></div>
-                  <div className="h-10 w-35 bg-muted rounded"></div>
-                  <div className="h-10 w-35 bg-muted rounded"></div>
-                </div>
-                <div className="space-y-3">
-                  {[...Array(5)].map((_, i) => (
-                    <div key={i} className="h-16 bg-muted rounded"></div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+            {isHomeowner && (
+              <div className="grid grid-cols-2 gap-3 md:gap-[22px] lg:grid-cols-4">
+                {[...Array(4)].map((_, i) => (
+                  <div key={i} className="flex items-center gap-3 rounded-[20px] border bg-card p-4 md:p-[22px]">
+                    <div className="h-[38px] w-[38px] rounded-xl bg-[#00b4d8]/10" />
+                    <div className="space-y-2">
+                      <div className="h-3 w-16 rounded bg-[#00b4d8]/10" />
+                      <div className="h-5 w-6 rounded bg-[#00b4d8]/10" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="rounded-[20px] border bg-card p-5 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)] md:p-[22px]">
+              <div className="mb-4 flex flex-wrap gap-2.5">
+                <div className="h-11 min-w-0 flex-1 basis-full rounded-[14px] bg-[#00b4d8]/10 sm:basis-60" />
+                <div className="h-11 w-36 rounded-xl bg-[#00b4d8]/10" />
+                <div className="h-11 w-32 rounded-xl bg-[#00b4d8]/10" />
+                <div className="h-11 w-28 rounded-xl bg-[#00b4d8]/10" />
+              </div>
+              <div className="divide-y">
+                {[...Array(4)].map((_, i) => (
+                  <div key={i} className="flex items-center gap-3 py-3.5">
+                    <div className="h-[38px] w-[38px] shrink-0 rounded-xl bg-[#00b4d8]/10" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-40 rounded bg-[#00b4d8]/10" />
+                      <div className="h-3 w-64 max-w-full rounded bg-[#00b4d8]/10" />
+                    </div>
+                    <div className="hidden h-6 w-16 rounded-full bg-[#00b4d8]/10 sm:block" />
+                    <div className="hidden h-6 w-20 rounded-full bg-[#00b4d8]/10 sm:block" />
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </PortalLayout>
       </ProtectedRoute>
@@ -491,28 +625,64 @@ function TicketsPageInner() {
           {/* Header */}
           <motion.div variants={fadeInUp} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
-                Warranty Tickets
+              <h1 className="text-[30px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
+                {isHomeowner ? "My Warranty Claims" : "Warranty Tickets"}
               </h1>
-              <p className="text-muted-foreground text-sm md:text-base mt-1">
+              <p className="mt-1.5 text-[15px] text-[#3d5468] dark:text-muted-foreground">
                 {isHomeowner
-                  ? "View your warranty claims"
+                  ? "View your warranty claims and where each one stands."
                   : "Manage and track all claims"}
               </p>
             </div>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={handleRefresh} disabled={isRefreshing} className="gap-2">
+            <div className="flex flex-wrap gap-2">
+              {isHomeowner && (
+                <Link
+                  href="/warranty/chat"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-br from-[#00729e] to-[#00b4d8] px-4 text-[13.5px] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8]"
+                >
+                  <Plus className="h-4 w-4" />
+                  New warranty request
+                </Link>
+              )}
+              <Button variant="outline" onClick={handleRefresh} disabled={isRefreshing} className="h-10 gap-2 rounded-xl">
                 <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
                 Refresh
               </Button>
               {canManage && (
-                <Button onClick={openCreateModal} className="gap-2">
+                <Button onClick={openCreateModal} className="h-10 gap-2 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
                   <Plus className="h-4 w-4" />
                   Create Ticket
                 </Button>
               )}
             </div>
           </motion.div>
+
+          {/* Claim summary (design 09) */}
+          {isHomeowner && (
+            <motion.div variants={fadeInUp} className="grid grid-cols-2 gap-3 md:gap-[22px] lg:grid-cols-4">
+              {([
+                { label: "Open", icon: Inbox, tone: "bg-[#00b4d8]/10 text-[#00729e] dark:text-[#90e0ef]" },
+                { label: "Dispatched", icon: Truck, tone: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300" },
+                { label: "Awaiting booking", icon: CalendarClock, tone: "bg-[#00b4d8]/10 text-[#00729e] dark:text-[#90e0ef]" },
+                { label: "Resolved", icon: CheckCircle2, tone: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300" },
+              ] as const).map(({ label, icon: Icon, tone }) => (
+                <div
+                  key={label}
+                  className="flex items-center gap-3 rounded-[20px] border bg-card p-4 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)] md:p-[22px]"
+                >
+                  <span className={cn("flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl", tone)}>
+                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs text-[#7890a3]">{label}</p>
+                    <p className="text-2xl leading-tight font-bold text-foreground tabular-nums">
+                      {claimCounts ? claimCounts[label] : "–"}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </motion.div>
+          )}
 
           {/* Scoped to one home, arrived at from the Properties list. Clearing
               it drops the query param, which re-fetches the full list. */}
@@ -533,96 +703,32 @@ function TicketsPageInner() {
             </motion.div>
           )}
 
-          {/* Filters Card */}
+          {/* Filters */}
+          {!isHomeowner && (
           <motion.div variants={cardVariants}>
-            <Card className="border border-border/80 bg-linear-to-b from-card/85 to-card/50 backdrop-blur-md shadow-xs">
-              <CardContent className="p-5 md:p-6">
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 items-end">
-                  <div className="sm:col-span-2 md:col-span-1 lg:col-span-1">
-                    <Label className="text-sm font-semibold text-foreground tracking-tight mb-1.5 block">Search</Label>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground/80" />
-                      <Input
-                        placeholder="ID, homeowner, address, issue..."
-                        className="pl-9 h-9 border-border/80 focus-visible:ring-1 focus-visible:ring-primary/45 rounded-lg text-sm bg-background/50"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-semibold text-foreground tracking-tight mb-1.5 block">Status</Label>
-                    <Select value={status} onValueChange={setStatus}>
-                      <SelectTrigger className="h-9 border-border/80 focus:ring-1 focus:ring-primary/45 rounded-lg text-sm bg-background/50">
-                        <SelectValue placeholder="Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {isHomeowner && <SelectItem value="ACTIVE">Open &amp; in progress</SelectItem>}
-                        <SelectItem value="all">All Statuses</SelectItem>
-                        <SelectItem value="OPEN">Open</SelectItem>
-                        <SelectItem value="DISPATCHED">Dispatched</SelectItem>
-                        <SelectItem value="RESOLVED">Resolved</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-semibold text-foreground tracking-tight mb-1.5 block">Priority</Label>
-                    <Select value={priority} onValueChange={setPriority}>
-                      <SelectTrigger className="h-9 border-border/80 focus:ring-1 focus:ring-primary/45 rounded-lg text-sm bg-background/50">
-                        <SelectValue placeholder="Priority" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Priorities</SelectItem>
-                        <SelectItem value="NORMAL">Normal</SelectItem>
-                        <SelectItem value="MEDIUM">Medium</SelectItem>
-                        <SelectItem value="HIGH">High</SelectItem>
-                        <SelectItem value="URGENT">Urgent</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-semibold text-foreground tracking-tight mb-1.5 block">Date</Label>
-                    <Select value={dateRange} onValueChange={setDateRange}>
-                      <SelectTrigger className="h-9 border-border/80 focus:ring-1 focus:ring-primary/45 rounded-lg text-sm bg-background/50">
-                        <SelectValue placeholder="All Time" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Time</SelectItem>
-                        <SelectItem value="7d">Last 7 Days</SelectItem>
-                        <SelectItem value="30d">Last 30 Days</SelectItem>
-                        <SelectItem value="90d">Last 90 Days</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="sm:col-span-2 md:col-span-1 lg:col-span-1">
-                    <Button
-                      variant="outline"
-                      onClick={handleResetFilters}
-                      className="w-full h-9 gap-2 text-xs font-medium text-muted-foreground hover:text-foreground border-border/80 hover:bg-muted/40 transition-all rounded-lg"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Reset Filters
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <div className="rounded-[20px] border bg-card p-4 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)] md:p-[18px]">
+              {filterRow}
+            </div>
           </motion.div>
+          )}
 
           {/* Tickets List */}
           <motion.div variants={cardVariants}>
-            <Card className="border border-border/70 bg-card shadow-xs rounded-xl overflow-hidden">
-              <CardHeader className="border-b border-border/50 bg-muted/15 px-6 py-4">
-                <CardTitle className="flex justify-between items-center text-lg font-semibold tracking-tight">
-                  <span className="bg-linear-to-r from-foreground to-foreground/80 bg-clip-text text-transparent">
-                    Active Claims
+            <Card className="overflow-hidden rounded-[20px] border bg-card py-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
+              {isHomeowner ? (
+                <div className="px-5 pt-5 pb-1 md:px-[22px] md:pt-[22px]">{filterRow}</div>
+              ) : (
+              <CardHeader className="border-b px-5 py-4 md:px-[22px]">
+                <CardTitle className="flex justify-between items-center text-lg font-bold tracking-tight">
+                  <span className="text-foreground">
+                    {isHomeowner ? "Your claims" : "Active Claims"}
                   </span>
-                  <span className="text-xs font-semibold px-2.5 py-1 bg-muted rounded-full text-muted-foreground">
+                  <span className="rounded-full bg-[#00b4d8]/10 px-2.5 py-1 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]">
                     {totalTickets} ticket{totalTickets !== 1 ? "s" : ""}
                   </span>
                 </CardTitle>
               </CardHeader>
+              )}
               <CardContent className="p-0">
                 {loadError && tickets.length === 0 ? (
                   <ErrorState error={loadError} title="Tickets couldn't be loaded" onRetry={fetchTickets} />
@@ -649,6 +755,39 @@ function TicketsPageInner() {
                       }
                     />
                   )
+                ) : isHomeowner ? (
+                  // Homeowner list (design 09): same tickets, shown as rows.
+                  <ul className="divide-y px-3 md:px-[18px]">
+                    {tickets.map((ticket) => {
+                      const st = homeownerStatus(ticket);
+                      return (
+                        <li key={ticket.id}>
+                          <Link
+                            href={`/warranty/tickets/${ticket.id}`}
+                            className="flex flex-wrap items-center gap-3 rounded-xl px-1 py-3.5 transition-colors hover:bg-[#f7fbfd] focus-visible:outline-2 focus-visible:outline-[#00b4d8] dark:hover:bg-muted/40"
+                          >
+                            <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                              <Wrench className="h-[18px] w-[18px]" aria-hidden="true" />
+                            </span>
+                            <div className="min-w-[200px] flex-1">
+                              <p className="font-bold text-foreground">{ticket.issueType}</p>
+                              <p className="text-[13px] text-[#3d5468] dark:text-muted-foreground">
+                                {[ticket.ticketType, ticket.property?.address].filter(Boolean).join(" · ") || "No property address linked"}
+                              </p>
+                              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#7890a3]">
+                                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                                {st.hint}
+                              </p>
+                            </div>
+                            <span className={cn(pill, PILL_TONE[PRIORITY_TONE[ticket.priority]])}>{titleCase(ticket.priority)}</span>
+                            <span className={cn(pill, PILL_TONE[st.tone])}>{st.label}</span>
+                            <span className="hidden w-[100px] text-right text-[13px] text-[#7890a3] tabular-nums md:inline">{fmtDay(ticket.createdAt)}</span>
+                            <span className="rounded-full border px-3 py-[5px] text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]">View</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 ) : isMobile ? (
                   // Mobile card view
                   <AnimatePresence mode="popLayout">
@@ -1085,9 +1224,7 @@ export default function TicketsPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
+        <PageLoader label="Loading tickets" />
       }
     >
       <TicketsPageInner />

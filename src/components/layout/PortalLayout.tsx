@@ -8,7 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "next-themes";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  LayoutDashboard,
+  LayoutGrid,
   Ticket,
   Plug,
   Bot,
@@ -18,7 +18,6 @@ import {
   Briefcase,
   BarChart3,
   Menu,
-  LogOut,
   User,
   Sun,
   Moon,
@@ -45,7 +44,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { BuilderHeader } from "@/components/layout/BuilderHeader";
 import { NotificationBell } from "@/components/warranty/NotificationBell";
 import { HelpMenu } from "@/components/layout/HelpMenu";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { SidebarAccount, SidebarBrand, SidebarSectionLabel, sidebarSectionFor } from "@/components/layout/SidebarParts";
 import { Separator } from "@/components/ui/separator";
 import {
   DropdownMenu,
@@ -55,7 +54,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { BookOpen, CalendarCheck, Circle, FileText, GraduationCap, Package, Lock, MapPin, MapPinned, Wrench } from "lucide-react";
+import { BookOpen, CalendarCheck, FileText, GraduationCap, Package, Lock, MapPin, MapPinned, Wrench } from "lucide-react";
 import FeatureLocked from "@/components/layout/FeatureLocked";
 import type { LucideIcon } from "lucide-react";
 import { SALES_PERMISSION, hasSalesPermission, type SalesPermission } from "@/lib/sales-permissions";
@@ -71,7 +70,7 @@ type NavItem = {
 };
 
 const warrantyNavItems: NavItem[] = [
-  { name: "Dashboard", href: "/warranty/dashboard", icon: LayoutDashboard, roles: ["admin", "staff", "homeowner"] },
+  { name: "Dashboard", href: "/warranty/dashboard", icon: LayoutGrid, roles: ["admin", "staff", "homeowner"] },
   { name: "AI Assistant", href: "/warranty/chat", icon: Bot, roles: ["admin", "staff", "homeowner"], feature: "warranty.aiAgent" },
   { name: "Maintenance", href: "/warranty/properties", icon: Building2, roles: ["admin", "staff"], feature: "warranty.properties" },
   // Homeowners get their maintenance schedule instead of the properties list.
@@ -95,7 +94,7 @@ const warrantyNavItems: NavItem[] = [
 ];
 
 const salesNavItems: NavItem[] = [
-  { name: "Dashboard", href: "/sales/dashboard", icon: LayoutDashboard, roles: ["admin", "staff", "homeowner"] },
+  { name: "Dashboard", href: "/sales/dashboard", icon: LayoutGrid, roles: ["admin", "staff", "homeowner"] },
   { name: "AI Assistant", href: "/sales/chat", icon: Bot, roles: ["admin", "staff", "homeowner"], feature: "sales.aiAgent" },
   { name: "Leads", href: "/sales/leads", icon: Users, roles: ["admin", "staff", "homeowner"] },
   { name: "Homes", href: "/sales/homes", icon: Home, roles: ["admin", "staff"], feature: "sales.homes" },
@@ -114,7 +113,7 @@ const salesNavItems: NavItem[] = [
 ];
 
 const tradeNavItems: NavItem[] = [
-  { name: "Overview", href: "/trade", icon: LayoutDashboard, roles: ["trade"] },
+  { name: "Overview", href: "/trade", icon: LayoutGrid, roles: ["trade"] },
   { name: "My Jobs", href: "/trade/jobs", icon: Wrench, roles: ["trade"] },
   { name: "Settings", href: "/trade/settings", icon: Settings, roles: ["trade"] },
 ];
@@ -225,6 +224,8 @@ export default function PortalLayout({
   const notificationsApi = workspace === "warranty" ? "/api/notifications" : "/api/sales/notifications";
   const workspaceLabel = workspace === "warranty" ? "Warranty Care" : "Sales Hub";
   const WorkspaceIcon = workspace === "warranty" ? Bot : Layers;
+  const sidebarSubtitle =
+    user?.role === "trade" ? "Trade portal" : user?.role === "homeowner" ? "Homeowner portal" : workspaceLabel;
 
   const handleWorkspaceSwitch = (ws: "warranty" | "sales") => {
     updateProfile({ lastActiveWorkspace: ws }).catch((err) =>
@@ -257,21 +258,14 @@ export default function PortalLayout({
       >
         <div className="flex h-full flex-col">
           {/* Header with logo and toggle */}
-          <div className={`flex h-16 items-center ${sidebarExpanded ? "justify-between px-4" : "justify-center px-0"}`}>
+          <div className={`flex h-20 items-center ${sidebarExpanded ? "justify-between px-4" : "justify-center px-0"}`}>
             {sidebarExpanded ? (
               <button
                 onClick={() => router.push(WORKSPACE_HOME[workspace])}
-                className="flex min-w-0 items-center gap-3.5 hover:opacity-80 transition"
+                className="flex min-w-0 items-center hover:opacity-90 transition"
                 title={companyName}
               >
-                {user?.companyLogo ? (
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/95 p-1 ring-1 ring-white/15">
-                    <img src={user.companyLogo} alt="Logo" className="h-full w-full object-contain" />
-                  </span>
-                ) : (
-                  <BrandLogo onDark alt="AI4HB" className="h-9 w-auto shrink-0 object-contain" />
-                )}
-                <span className="min-w-0 truncate text-xl font-bold tracking-tight">{sidebarCompanyName}</span>
+                <SidebarBrand logoSrc={user?.companyLogo} name={sidebarCompanyName} subtitle={sidebarSubtitle} />
               </button>
             ) : (
               null
@@ -326,10 +320,13 @@ export default function PortalLayout({
 
           {/* Navigation */}
           <nav className="no-scrollbar flex-1 space-y-1 overflow-y-auto p-3">
-            {filteredNav.map((item) => {
+            {filteredNav.map((item, index) => {
               const isActive = isNavActive(pathname, item.href);
+              const section = sidebarSectionFor(item.href, filteredNav[index - 1]?.href, user?.role);
               return (
-                <Link key={item.name} data-menu-path={item.href} href={item.locked && upgradeLabel(item) && upgradeHref ? upgradeHref : item.href} className="block rounded-md focus-visible:outline-2 focus-visible:outline-white" aria-label={item.locked && upgradeLabel(item) ? `${item.name}: Upgrade to ${upgradeLabel(item)}` : item.name}>
+                <div key={item.name}>
+                {section && <SidebarSectionLabel label={section} expanded={sidebarExpanded} first={index === 0} />}
+                <Link data-menu-path={item.href} href={item.locked && upgradeLabel(item) && upgradeHref ? upgradeHref : item.href} className="block rounded-md focus-visible:outline-2 focus-visible:outline-white" aria-label={item.locked && upgradeLabel(item) ? `${item.name}: Upgrade to ${upgradeLabel(item)}` : item.name}>
                   <motion.div
                     whileHover={{ x: 4 }}
                     transition={{ duration: 0.2 }}
@@ -344,6 +341,7 @@ export default function PortalLayout({
                     {sidebarExpanded && item.locked && <Lock className="h-3.5 w-3.5 shrink-0 opacity-60" aria-label="Not included" />}
                   </motion.div>
                 </Link>
+                </div>
               );
             })}
           </nav>
@@ -377,66 +375,14 @@ export default function PortalLayout({
               {sidebarExpanded && (theme === "dark" ? "Light Mode" : "Dark Mode")}
             </Button>
 
-            {user?.role === "admin" ? (
-              // ADMIN: show company logo + company name + logout icon
-              <div className={`w-full flex items-center rounded-md py-2 text-sm font-medium text-white/80 transition-all ${
-                sidebarExpanded ? "justify-between gap-3 px-3" : "justify-center px-0"
-              }`}>
-                <div className={`flex items-center ${sidebarExpanded ? "gap-3" : "justify-center"}`}>
-                  <div className="relative">
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage src={user?.avatar} />
-                      <AvatarFallback className="bg-secondary text-primary text-xs">
-                        {user ? getInitials(user.companyName || user.name) : "C"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <Circle className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ${user?.online ? "bg-green-500 ring-1 ring-white" : "bg-gray-400"}`} />
-                  </div>
-                  {sidebarExpanded && (
-                    <div className="flex-1 text-left overflow-hidden">
-                      <p className="text-sm font-medium text-white truncate">
-                        {sidebarCompanyName || user?.name}
-                      </p>
-                      <p className="text-xs text-white/60 capitalize">{user?.role}</p>
-                    </div>
-                  )}
-                </div>
-                {sidebarExpanded && (
-                  <Button variant="ghost" size="icon" onClick={logout} className="h-8 w-8 text-white/80 hover:text-white hover:bg-white/10 shrink-0" title="Logout">
-                    <LogOut className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <div className={`w-full flex items-center rounded-md py-2 text-sm font-medium text-white/80 transition-all ${
-                sidebarExpanded ? "justify-between gap-3 px-3" : "justify-center px-0"
-              }`}>
-                <div className={`flex items-center ${sidebarExpanded ? "gap-3" : "justify-center"}`}>
-                  <div className="relative">
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage src={user?.avatar} />
-                      <AvatarFallback className="bg-secondary text-primary text-xs">
-                        {user ? getInitials(user.name) : "U"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <Circle className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ${user?.online ? "bg-green-500 ring-1 ring-white" : "bg-gray-400"}`} />
-                  </div>
-                  {sidebarExpanded && (
-                    <div className="flex-1 text-left overflow-hidden">
-                      <p className="text-sm font-medium text-white truncate">
-                        {user?.name}
-                      </p>
-                      <p className="text-xs text-white/60 capitalize">{user?.role}</p>
-                    </div>
-                  )}
-                </div>
-                {sidebarExpanded && (
-                  <Button variant="ghost" size="icon" onClick={logout} className="h-8 w-8 text-white/80 hover:text-white hover:bg-white/10 shrink-0" title="Logout">
-                    <LogOut className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-            )}
+            <SidebarAccount
+              avatar={user?.avatar}
+              initials={user ? getInitials(user.role === "admin" ? user.companyName || user.name : user.name) : "U"}
+              name={(user?.role === "admin" ? sidebarCompanyName || user?.name : user?.name) || ""}
+              online={user?.online}
+              expanded={sidebarExpanded}
+              onSignOut={logout}
+            />
           </div>
         </div>
       </motion.aside>
@@ -482,11 +428,8 @@ export default function PortalLayout({
                 className="fixed top-0 left-0 z-50 h-full w-64 bg-sidebar text-white shadow-xl md:hidden"
               >
                 <div className="flex h-full flex-col">
-                  <div className="flex h-16 items-center justify-between px-4">
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <BrandLogo src={user?.companyLogo} onDark className="h-9 w-auto shrink-0 object-contain rounded-md" />
-                      <span className="truncate text-xl font-bold">{user?.companyName || "Aiforhomebuilder"}</span>
-                    </div>
+                  <div className="flex h-20 items-center justify-between px-4">
+                    <SidebarBrand logoSrc={user?.companyLogo} name={user?.companyName || "Aiforhomebuilder"} subtitle={sidebarSubtitle} />
                     <Button variant="ghost" size="icon" aria-label="Close navigation menu" onClick={closeMobileSidebar} className="shrink-0 text-white hover:bg-white/10">
                       <X className="h-5 w-5" />
                     </Button>
@@ -529,8 +472,12 @@ export default function PortalLayout({
                   )}
 
                   <nav className="no-scrollbar flex-1 space-y-1 overflow-y-auto p-3">
-                    {filteredNav.map((item) => (
-                      <Link key={item.name} data-menu-path={item.href} href={item.locked && upgradeLabel(item) && upgradeHref ? upgradeHref : item.href} onClick={closeMobileSidebar} className="block rounded-md focus-visible:outline-2 focus-visible:outline-white">
+                    {filteredNav.map((item, index) => {
+                      const section = sidebarSectionFor(item.href, filteredNav[index - 1]?.href, user?.role);
+                      return (
+                      <div key={item.name}>
+                      {section && <SidebarSectionLabel label={section} first={index === 0} />}
+                      <Link data-menu-path={item.href} href={item.locked && upgradeLabel(item) && upgradeHref ? upgradeHref : item.href} onClick={closeMobileSidebar} className="block rounded-md focus-visible:outline-2 focus-visible:outline-white">
                         <div className={`flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium transition-all ${isNavActive(pathname, item.href)
                           ? "bg-white/10 text-white font-semibold"
                           : "text-white/80 hover:bg-white/10 hover:text-white"
@@ -540,31 +487,11 @@ export default function PortalLayout({
                           {item.locked && <Lock className="h-3.5 w-3.5 opacity-60" aria-label="Not included" />}
                         </div>
                       </Link>
-                    ))}
+                      </div>
+                      );
+                    })}
                   </nav>
                   <div className="space-y-3 border-t border-white/10 p-4">
-                    <div className="flex min-w-0 items-center gap-3 px-1">
-                      <Avatar className="h-8 w-8 shrink-0">
-                        <AvatarImage src={user?.avatar} />
-                        <AvatarFallback className="bg-secondary text-primary text-xs">
-                          {user
-                            ? getInitials(
-                                user.role === "admin"
-                                  ? user.companyName || user.name
-                                  : user.name,
-                              )
-                            : "U"}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1 text-left">
-                        <p className="truncate text-sm font-medium text-white">
-                          {user?.role === "admin"
-                            ? sidebarCompanyName || user?.name
-                            : user?.name}
-                        </p>
-                        <p className="text-xs capitalize text-white/60">{user?.role}</p>
-                      </div>
-                    </div>
                     {user?.role !== "homeowner" && user?.role !== "trade" && <HelpMenu />}
                     <Button
                       variant="ghost"
@@ -574,14 +501,13 @@ export default function PortalLayout({
                       {theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}
                       {theme === "dark" ? "Light Mode" : "Dark Mode"}
                     </Button>
-                    <Button
-                      variant="ghost"
-                      className="w-full justify-start text-white/80 hover:bg-white/10 hover:text-white"
-                      onClick={logout}
-                    >
-                      <LogOut className="h-4 w-4 mr-2" />
-                      Logout
-                    </Button>
+                    <SidebarAccount
+                      avatar={user?.avatar}
+                      initials={user ? getInitials(user.role === "admin" ? user.companyName || user.name : user.name) : "U"}
+                      name={(user?.role === "admin" ? sidebarCompanyName || user?.name : user?.name) || ""}
+                      online={user?.online}
+                      onSignOut={logout}
+                    />
                   </div>
                 </div>
               </motion.aside>

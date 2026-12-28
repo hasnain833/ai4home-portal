@@ -54,6 +54,7 @@ import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { tourDone } from "@/lib/onboarding";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
+import { PageLoader } from "@/components/ui/page-loader";
 
 interface ConnectionStatus {
   connected: boolean;
@@ -1266,9 +1267,7 @@ function SettingsPageContent() {
 export default function SettingsPage() {
   return (
     <Suspense fallback={
-      <div className="flex items-center justify-center min-h-screen bg-slate-900/50">
-        <Loader2 className="w-8 h-8 animate-spin text-[#b48c3c]" />
-      </div>
+      <PageLoader label="Loading settings" />
     }>
       <SettingsPageContent />
     </Suspense>

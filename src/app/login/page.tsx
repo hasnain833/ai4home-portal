@@ -9,24 +9,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import Image from "next/image";
+import loginHome from "@/assets/images/login-home.jpg";
 import {
   Mail,
   Lock,
   Eye,
   EyeOff,
   CheckCircle,
-  Sparkles,
-  Wrench,
+  AlertCircle,
   Home,
   ArrowRight,
-  Activity,
-  UserCheck,
   Building,
   Phone
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { BrandLogo } from "@/components/BrandLogo";
 import { api, errorMessage } from "@/lib/api";
+import { PageLoader } from "@/components/ui/page-loader";
 
 const getPasswordStrength = (password: string) => {
   let score = 0;
@@ -42,6 +42,7 @@ function AuthContainer() {
   const { login, verifySuperadminCode, refreshUser } = useAuth();
   const router = useRouter();
   const verifying = useRef(false);
+  const reduceMotion = useReducedMotion();
   const searchParams = useSearchParams();
 
   // Mode: login, signup, verify, forgot, code (Super Admin's emailed sign-in code)
@@ -259,558 +260,503 @@ function AuthContainer() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-background">
-      {/* Left Side: Clean, High-Contrast Minimalist Landing Experience */}
-      <div className="hidden md:flex md:w-[48%] lg:w-[55%] relative overflow-hidden bg-[#04060a] flex-col justify-between p-8 lg:p-12 [@media(max-height:960px)]:py-6 text-white border-r border-white/5">
-        {/* Subtle radial-gradient glow */}
-        <div className="absolute top-[30%] left-[-10%] w-100 h-100 bg-[#c59b4c]/10 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-[20%] right-[-10%] w-112.5 h-112.5 bg-emerald-500/10 rounded-full blur-[140px] pointer-events-none" />
+    <div className="relative isolate flex h-dvh flex-col overflow-hidden bg-[#050f1b] px-5 py-5 text-white sm:px-10 sm:py-7">
+      {/* Background photo with a slow drift */}
+      <motion.div
+        aria-hidden="true"
+        className="absolute inset-0 -z-20"
+        initial={{ scale: 1.04 }}
+        animate={reduceMotion ? { scale: 1.04 } : { scale: 1.1, x: "-1%", y: "-1%" }}
+        transition={reduceMotion ? { duration: 0 } : { duration: 28, ease: "easeInOut", repeat: Infinity, repeatType: "reverse" }}
+      >
+        <Image
+          src={loginHome}
+          placeholder="blur"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover"
+          style={{ objectPosition: "center 62%" }}
+        />
+      </motion.div>
+      {/* Brand overlay, like the aiforhomebuilders.com hero: navy tint and cyan glow top-right */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            "radial-gradient(60% 80% at 85% 20%, rgba(0,180,216,.22), rgba(0,180,216,0) 70%), radial-gradient(50% 60% at 10% 90%, rgba(0,114,158,.22), rgba(0,114,158,0) 70%), linear-gradient(180deg, rgba(8,26,44,.86) 0%, rgba(16,46,74,.82) 35%, rgba(16,46,74,.82) 70%, rgba(8,26,44,.92) 100%)",
+        }}
+      />
 
-        {/* Branding header */}
-        <div className="relative z-10 flex items-center gap-3">
-          <BrandLogo onDark alt="AI4HB — AI For Home Builders" className="h-12 w-auto shrink-0 object-contain" />
-          <span className="text-lg font-bold tracking-tight text-zinc-100 font-serif">
-            Aiforhomebuilder
-          </span>
-        </div>
+      {/* Branding */}
+      <header className="flex shrink-0 items-center gap-3 [text-shadow:0_1px_12px_rgba(0,0,0,.45)]">
+        <BrandLogo onDark alt="AI4HB — AI For Home Builders" className="h-12 w-auto shrink-0 object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,.35)] sm:h-14 [@media(max-height:820px)]:sm:h-11" />
+        <span className="font-serif text-xl font-bold tracking-tight sm:text-[22px]">Aiforhomebuilder</span>
+      </header>
 
-        {/* Core Deck - Clean & Minimalist */}
-        <div className="relative z-10 my-auto max-w-lg space-y-10 [@media(max-height:960px)]:space-y-6">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#c59b4c]/10 border border-[#c59b4c]/20 px-3 py-0.5 text-[10px] font-bold tracking-wider text-[#c59b4c] uppercase">
-              <Sparkles className="h-3 w-3" /> Homeowner & Builder Portal
-            </div>
-            <h2 className="text-4xl lg:text-5xl [@media(max-height:960px)]:lg:text-4xl font-bold tracking-tight leading-[1.15] text-zinc-100 font-serif">
-              Your home system health, <span className="text-[#c59b4c]">digitally secured.</span>
-            </h2>
-            <p className="text-zinc-400 text-sm leading-relaxed max-w-md">
-              Aiforhomebuilder coordinates real-time diagnostics, homeowner claims, and builder maintenance workflows. Track system faults, access step-by-step DIY guidance, or trigger direct developer support instantly.
-            </p>
-          </div>
-
-          {/* Key Portal Features - Spacious & Clean */}
-          <div className="space-y-6 pt-2 [@media(max-height:960px)]:space-y-4">
-            {/* Feature 1 */}
-            <div className="flex gap-4 items-start">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/2 border border-white/10 text-[#c59b4c] shadow-sm">
-                <Activity className="h-5 w-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-semibold text-zinc-200">Real-Time Diagnostics</h4>
-                <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                  Monitor utility health and identify anomalies before they escalate.
-                </p>
-              </div>
-            </div>
-
-            {/* Feature 2 */}
-            <div className="flex gap-4 items-start">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/2 border border-white/10 text-emerald-400 shadow-sm">
-                <Wrench className="h-5 w-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-semibold text-zinc-200">Intelligent DIY Support</h4>
-                <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                  Access step-by-step automated guidance to resolve minor claims fast.
-                </p>
-              </div>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="flex gap-4 items-start">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/2 border border-white/10 text-sky-400 shadow-sm">
-                <UserCheck className="h-5 w-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-semibold text-zinc-200">Synchronized CRM Integration</h4>
-                <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                  Seamlessly push unresolved issues to Builtopia CRM for automated builder dispatch.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer info */}
-        <div className="relative z-10 flex items-center justify-between text-xs text-zinc-500 pt-4 border-t border-white/5">
-          <span>© 2026 Aiforhomebuilder Technologies Inc.</span>
-          <span className="flex items-center gap-1.5 text-zinc-400">
-            <Building className="h-3.5 w-3.5 text-zinc-500" /> Core Warranty System Active
-          </span>
-        </div>
-      </div>
-
-      {/* Right Side: Dynamic Glowing Auth Center */}
-      <div className="flex-1 flex items-center justify-center p-6 md:p-12 lg:p-16 [@media(max-height:960px)]:md:py-6 bg-[#06080d] relative overflow-hidden">
-        {/* Soft, beautiful ambient glowing radial blurs */}
-        <div className="absolute top-[-10%] right-[-10%] w-125 h-125 bg-[#c59b4c]/10 rounded-full blur-[140px] pointer-events-none" />
-        <div className="absolute bottom-[-10%] left-[-10%] w-125 h-125 bg-emerald-500/5 rounded-full blur-[140px] pointer-events-none" />
-
+      {/* Glass sign-in card */}
+      <main className="flex min-h-0 flex-1 items-center justify-center py-4">
         <motion.div
           layout
-          transition={{ type: "spring", stiffness: 320, damping: 28 }}
-          className="w-full max-w-lg relative z-10"
+          initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.15, ease: [0.23, 1, 0.32, 1] }}
+          className={`max-h-full w-full overflow-y-auto rounded-[30px] border border-[#90e0ef]/30 bg-[#102e4a]/30 px-6 shadow-[0_30px_80px_-30px_rgba(0,0,0,.7)] backdrop-blur-[7px] backdrop-saturate-125 [scrollbar-width:none] [text-shadow:0_1px_12px_rgba(0,0,0,.55)] sm:px-[38px] [&::-webkit-scrollbar]:hidden ${mode === "signup" ? "max-w-[640px] py-7 [@media(max-height:820px)]:py-5" : "max-w-[440px] py-8 sm:pt-10 sm:pb-8"}`}
+          style={{
+            background: "linear-gradient(160deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,.07) 45%, rgba(5,15,27,.18) 100%)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(255,255,255,.08), 0 40px 90px -30px rgba(0,0,0,.7)",
+          }}
         >
-          {/* Mobile-only branding */}
-          <div className="text-center mb-8 md:hidden">
-            <BrandLogo onDark alt="AI4HB — AI For Home Builders" className="mx-auto mb-4 h-20 w-auto object-contain" />
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-50 font-serif">
-              Aiforhomebuilder
-            </h1>
-            <p className="text-zinc-400 text-xs mt-1">
-              Secure home systems management portal
+          <div>
+            <h3 className={`font-serif leading-[1.05] font-bold tracking-tight ${mode === "signup" ? "text-3xl sm:text-[38px] [@media(max-height:820px)]:sm:text-[32px]" : "text-4xl sm:text-[44px]"}`}>
+              {mode === "login" && "Welcome back"}
+              {mode === "signup" && "Create Account"}
+              {mode === "verify" && "Verify Your Email"}
+              {mode === "forgot" && "Forgot Password"}
+              {mode === "code" && "Enter Your Code"}
+            </h3>
+            <p className="mt-2 text-[14.5px] leading-relaxed text-white/90">
+              {mode === "login" && "Enter your credentials to access your account"}
+              {mode === "signup" && "Register your company profile to access the admin portal"}
+              {mode === "verify" && `Enter the 6-digit validation code dispatched to ${companyEmail}`}
+              {mode === "forgot" && "Enter your email address to receive a secure password reset link"}
+              {mode === "code" && `We emailed a 6-digit sign-in code to ${loginEmail}. It works for 10 minutes.`}
             </p>
           </div>
 
-          <div className="border border-white/10 shadow-[0_0_80px_rgba(0,0,0,0.85)] bg-[#0c101b]/70 backdrop-blur-3xl rounded-[32px] overflow-hidden transition-all duration-300">
-            <div className="space-y-2.5 p-8 lg:p-10 pb-6 border-b border-white/10">
-              <h3 className="text-3xl font-extrabold tracking-tight text-zinc-100 font-serif leading-none">
-                {mode === "login" && "Welcome back"}
-                {mode === "signup" && "Create Account"}
-                {mode === "verify" && "Verify Your Email"}
-                {mode === "forgot" && "Forgot Password"}
-                {mode === "code" && "Enter Your Code"}
-              </h3>
-              <p className="text-[13px] text-zinc-400 leading-relaxed font-sans mt-2">
-                {mode === "login" && "Enter your credentials to access your account"}
-                {mode === "signup" && "Register your company profile to access the admin portal"}
-                {mode === "verify" && `Enter the 6-digit validation code dispatched to ${companyEmail}`}
-                {mode === "forgot" && "Enter your email address to receive a secure password reset link"}
-                {mode === "code" && `We emailed a 6-digit sign-in code to ${loginEmail}. It works for 10 minutes.`}
-              </p>
+          {error && (
+            <div role="alert" className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-300/50 bg-red-900/55 p-3 text-sm font-medium text-white backdrop-blur-md [text-shadow:none] animate-in fade-in duration-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              {error}
             </div>
+          )}
+          {success && (
+            <div role="status" className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-300/50 bg-emerald-900/55 p-3 text-sm font-medium text-white backdrop-blur-md [text-shadow:none] animate-in fade-in duration-200">
+              <CheckCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              {success}
+            </div>
+          )}
 
-            <div className="p-8 lg:p-10 pt-6 pb-6">
-              {error && (
-                <div className="mb-5 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl p-3 text-xs font-semibold flex items-center gap-2 animate-in fade-in duration-200">
-                  <span className="h-1.5 w-1.5 rounded-full bg-red-500 shrink-0" />
-                  {error}
-                </div>
+          <div className="mt-6 [@media(max-height:820px)]:mt-4">
+            <AnimatePresence mode="wait">
+              {mode === "login" && (
+                <motion.form
+                  key="login-form"
+                  initial={{ opacity: 0, x: -15 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 15 }}
+                  transition={{ duration: 0.2 }}
+                  onSubmit={handleLogin}
+                  className="space-y-4"
+                >
+                  <div className="space-y-2">
+                    <Label htmlFor="email" className={labelClass}>Email Address</Label>
+                    <div className="group relative">
+                      <Mail className={iconClass} />
+                      <Input
+                        id="email"
+                        type="email"
+                        placeholder="you@example.com"
+                        className={`${inputClass} pr-4`}
+                        value={loginEmail}
+                        onChange={(e) => setLoginEmail(e.target.value)}
+                        disabled={isLoading}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="password" className={labelClass}>Password</Label>
+                    <div className="group relative">
+                      <Lock className={iconClass} />
+                      <Input
+                        id="password"
+                        type={showPassword ? "text" : "password"}
+                        placeholder="••••••••"
+                        className={`${inputClass} pr-12`}
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        disabled={isLoading}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className={eyeClass}
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <div className="flex items-center gap-2.5">
+                      <Checkbox
+                        id="remember"
+                        checked={rememberMe}
+                        onCheckedChange={(checked) => setRememberMe(checked === true)}
+                        className={checkboxClass}
+                      />
+                      <Label htmlFor="remember" className="cursor-pointer text-sm font-medium text-white">
+                        Remember email
+                      </Label>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode("forgot");
+                        setError("");
+                        setSuccess("");
+                      }}
+                      className={linkClass}
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+
+                  <Button type="submit" className={buttonClass} disabled={isLoading}>
+                    {isLoading ? (
+                      <span className="flex items-center justify-center gap-2">
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#050f1b] border-t-transparent" />
+                        Logging in...
+                      </span>
+                    ) : (
+                      "Sign In"
+                    )}
+                  </Button>
+                </motion.form>
               )}
-              {success && (
-                <div className="mb-5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-xl p-3 text-xs font-semibold flex items-center gap-2 animate-in fade-in duration-200">
-                  <CheckCircle className="h-4 w-4 shrink-0 text-emerald-400" />
-                  {success}
-                </div>
-              )}
 
-              {/* Dynamic form content transitions */}
-              <div className="overflow-hidden">
-                <AnimatePresence mode="wait">
-                  {mode === "login" && (
-                    <motion.form
-                      key="login-form"
-                      initial={{ opacity: 0, x: -15 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 15 }}
-                      transition={{ duration: 0.2 }}
-                      onSubmit={handleLogin}
-                      className="space-y-5"
-                    >
-                      <div className="space-y-2">
-                        <Label htmlFor="email" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Email Address</Label>
-                        <div className="relative group">
-                          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 transition-colors group-focus-within:text-[#c59b4c]" />
-                          <Input
-                            id="email"
-                            type="email"
-                            placeholder="you@example.com"
-                            className="pl-12 pr-4 h-12 w-full bg-white/2 border border-white/10 hover:bg-white/10 text-zinc-100 placeholder-zinc-600 rounded-xl focus:border-[#c59b4c]/60 focus:ring-1 focus:ring-[#c59b4c]/20 focus:bg-white/20 transition-all duration-200 focus:outline-none text-sm"
-                            value={loginEmail}
-                            onChange={(e) => setLoginEmail(e.target.value)}
-                            disabled={isLoading}
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="password" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Password</Label>
-                        <div className="relative group">
-                          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 transition-colors group-focus-within:text-[#c59b4c]" />
-                          <Input
-                            id="password"
-                            type={showPassword ? "text" : "password"}
-                            placeholder="••••••••"
-                            className="pl-12 pr-12 h-12 w-full bg-white/2 border border-white/10 hover:bg-white/10 text-zinc-100 placeholder-zinc-600 rounded-xl focus:border-[#c59b4c]/60 focus:ring-1 focus:ring-[#c59b4c]/20 focus:bg-white/20 transition-all duration-200 focus:outline-none text-sm"
-                            value={loginPassword}
-                            onChange={(e) => setLoginPassword(e.target.value)}
-                            disabled={isLoading}
-                            required
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword(!showPassword)}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors focus:outline-none"
-                          >
-                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-1">
-                        <div className="flex items-center space-x-2">
-                          <Checkbox
-                            id="remember"
-                            checked={rememberMe}
-                            onCheckedChange={(checked) => setRememberMe(checked === true)}
-                            className="border-white/20 data-[state=checked]:bg-[#c59b4c] data-[state=checked]:text-zinc-950 data-[state=checked]:border-[#c59b4c] bg-white/2"
-                          />
-                          <Label htmlFor="remember" className="text-xs font-semibold leading-none cursor-pointer text-zinc-400 hover:text-zinc-300 transition-colors">
-                            Remember email
-                          </Label>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMode("forgot");
-                            setError("");
-                            setSuccess("");
-                          }}
-                          className="text-xs font-bold text-[#c59b4c] hover:text-[#d4ae62] hover:underline transition-all bg-transparent border-none p-0 cursor-pointer focus:outline-none"
-                        >
-                          Forgot password?
-                        </button>
-                      </div>
-
-                      <Button
-                        type="submit"
-                        className="w-full h-12 text-sm font-bold tracking-wide rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 mt-2 bg-[#c59b4c] hover:bg-[#d4ae62] text-zinc-950 hover:scale-[1.01] active:scale-[0.99] border-0 cursor-pointer flex items-center justify-center"
+              {mode === "signup" && (
+                <motion.form
+                  key="signup-form"
+                  initial={{ opacity: 0, x: 15 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -15 }}
+                  transition={{ duration: 0.2 }}
+                  onSubmit={handleSignup}
+                  className="space-y-3"
+                >
+                  <div className="space-y-1.5">
+                    <Label htmlFor="companyName" className={labelClass}>Company Name *</Label>
+                    <div className="group relative">
+                      <Building className={iconClass} />
+                      <Input
+                        id="companyName"
+                        type="text"
+                        placeholder="Acme Construction"
+                        className={`${inputClass} pr-4`}
+                        value={companyName}
+                        onChange={(e) => setCompanyName(e.target.value)}
                         disabled={isLoading}
-                      >
-                        {isLoading ? (
-                          <span className="flex items-center gap-2 justify-center">
-                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-950 border-t-transparent" />
-                            Logging in...
-                          </span>
-                        ) : (
-                          "Sign In"
-                        )}
-                      </Button>
-                    </motion.form>
-                  )}
+                        required
+                      />
+                    </div>
+                  </div>
 
-                  {mode === "signup" && (
-                    <motion.form
-                      key="signup-form"
-                      initial={{ opacity: 0, x: 15 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -15 }}
-                      transition={{ duration: 0.2 }}
-                      onSubmit={handleSignup}
-                      className="space-y-4"
-                    >
-                      <div className="space-y-1.5">
-                        <Label htmlFor="companyName" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Company Name *</Label>
-                        <div className="relative group">
-                          <Building className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 transition-colors group-focus-within:text-[#c59b4c]" />
-                          <Input
-                            id="companyName"
-                            type="text"
-                            placeholder="Acme Construction"
-                            className="pl-12 pr-4 h-12 w-full bg-white/2 border border-white/10 hover:bg-white/10 text-zinc-100 placeholder-zinc-600 rounded-xl focus:border-[#c59b4c]/60 focus:ring-1 focus:ring-[#c59b4c]/20 focus:bg-white/20 transition-all duration-200 focus:outline-none text-sm"
-                            value={companyName}
-                            onChange={(e) => setCompanyName(e.target.value)}
-                            disabled={isLoading}
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="companyEmail" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Company Email *</Label>
-                          <div className="relative group">
-                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 transition-colors group-focus-within:text-[#c59b4c]" />
-                            <Input
-                              id="companyEmail"
-                              type="email"
-                              placeholder="info@acme.com"
-                              className="pl-12 pr-4 h-12 w-full bg-white/2 border border-white/10 hover:bg-white/10 text-zinc-100 placeholder-zinc-600 rounded-xl focus:border-[#c59b4c]/60 focus:ring-1 focus:ring-[#c59b4c]/20 focus:bg-white/20 transition-all duration-200 focus:outline-none text-sm"
-                              value={companyEmail}
-                              onChange={(e) => setCompanyEmail(e.target.value)}
-                              disabled={isLoading}
-                              required
-                            />
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <Label htmlFor="companyPhone" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Company Phone</Label>
-                          <div className="relative group">
-                            <Phone className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 transition-colors group-focus-within:text-[#c59b4c]" />
-                            <Input
-                              id="companyPhone"
-                              type="text"
-                              placeholder="(555) 123-4567"
-                              className="pl-12 pr-4 h-12 w-full bg-white/2 border border-white/10 hover:bg-white/10 text-zinc-100 placeholder-zinc-600 rounded-xl focus:border-[#c59b4c]/60 focus:ring-1 focus:ring-[#c59b4c]/20 focus:bg-white/20 transition-all duration-200 focus:outline-none text-sm"
-                              value={companyPhone}
-                              onChange={(e) => {
-                                const sanitized = e.target.value.replace(/[^0-9+\-()\s]/g, "");
-                                setCompanyPhone(sanitized);
-                              }}
-                              disabled={isLoading}
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="companyAddress" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Company Address</Label>
-                        <div className="relative group">
-                          <Home className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 transition-colors group-focus-within:text-[#c59b4c]" />
-                          <Input
-                            id="companyAddress"
-                            type="text"
-                            placeholder="123 Main St, City, State"
-                            className="pl-12 pr-4 h-12 w-full bg-white/2 border border-white/10 hover:bg-white/10 text-zinc-100 placeholder-zinc-600 rounded-xl focus:border-[#c59b4c]/60 focus:ring-1 focus:ring-[#c59b4c]/20 focus:bg-white/20 transition-all duration-200 focus:outline-none text-sm"
-                            value={companyAddress}
-                            onChange={(e) => setCompanyAddress(e.target.value)}
-                            disabled={isLoading}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="signup-password" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Password *</Label>
-                        <div className="relative group">
-                          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 transition-colors group-focus-within:text-[#c59b4c]" />
-                          <Input
-                            id="signup-password"
-                            type={showPassword ? "text" : "password"}
-                            placeholder="At least 8 characters"
-                            className="pl-12 pr-12 h-12 w-full bg-white/2 border border-white/10 hover:bg-white/10 text-zinc-100 placeholder-zinc-600 rounded-xl focus:border-[#c59b4c]/60 focus:ring-1 focus:ring-[#c59b4c]/20 focus:bg-white/20 transition-all duration-200 focus:outline-none text-sm"
-                            value={signupPassword}
-                            onChange={(e) => updatePassword(e.target.value)}
-                            disabled={isLoading}
-                            required
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword(!showPassword)}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors focus:outline-none"
-                          >
-                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                          </button>
-                        </div>
-                        {signupPassword && (
-                          <div className="flex items-center gap-2 mt-1.5">
-                            <div className="h-1 flex-1 bg-zinc-800 rounded-full overflow-hidden">
-                              <div
-                                className={`h-full transition-all duration-500 ${passwordStrength.label === "Strong" ? "w-full bg-emerald-500" :
-                                  passwordStrength.label === "Good" ? "w-3/4 bg-blue-500" :
-                                    passwordStrength.label === "Fair" ? "w-1/2 bg-amber-500" : "w-1/4 bg-red-500"
-                                  }`}
-                              />
-                            </div>
-                            <span className="text-[10px] font-bold text-zinc-500 shrink-0">{passwordStrength.label || "Very Weak"}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="confirm-password" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Confirm Password *</Label>
-                        <div className="relative group">
-                          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 transition-colors group-focus-within:text-[#c59b4c]" />
-                          <Input
-                            id="confirm-password"
-                            type={showConfirmPassword ? "text" : "password"}
-                            placeholder="Confirm your password"
-                            className="pl-12 pr-12 h-12 w-full bg-white/2 border border-white/10 hover:bg-white/10 text-zinc-100 placeholder-zinc-600 rounded-xl focus:border-[#c59b4c]/60 focus:ring-1 focus:ring-[#c59b4c]/20 focus:bg-white/20 transition-all duration-200 focus:outline-none text-sm"
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            disabled={isLoading}
-                            required
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors focus:outline-none"
-                          >
-                            {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-start space-x-2 pt-1">
-                        <Checkbox
-                          id="terms"
-                          checked={agreeTerms}
-                          onCheckedChange={(c) => setAgreeTerms(c === true)}
-                          className="border-white/20 data-[state=checked]:bg-[#c59b4c] data-[state=checked]:text-zinc-950 data-[state=checked]:border-[#c59b4c] bg-white/2 mt-0.5"
-                        />
-                        <Label htmlFor="terms" className="text-xs text-zinc-400 cursor-pointer leading-normal">
-                          I consent to the{" "}
-                          <Link href="/terms" className="text-[#c59b4c] font-bold hover:underline">Terms</Link>
-                          {" "}and{" "}
-                          <Link href="/privacy" className="text-[#c59b4c] font-bold hover:underline">Privacy Policy</Link>
-                        </Label>
-                      </div>
-
-                      <Button
-                        type="submit"
-                        className="w-full h-12 text-sm font-bold tracking-wide rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 mt-2 bg-[#c59b4c] hover:bg-[#d4ae62] text-zinc-950 hover:scale-[1.01] active:scale-[0.99] border-0 cursor-pointer flex items-center justify-center gap-2"
-                        disabled={isLoading}
-                      >
-                        {isLoading ? (
-                          <span className="flex items-center gap-2 justify-center">
-                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-950 border-t-transparent" />
-                            Creating Account...
-                          </span>
-                        ) : (
-                          <span className="flex items-center justify-center gap-2">
-                            Create Account <ArrowRight className="h-4 w-4" />
-                          </span>
-                        )}
-                      </Button>
-                    </motion.form>
-                  )}
-
-                  {mode === "forgot" && (
-                    <motion.form
-                      key="forgot-form"
-                      initial={{ opacity: 0, x: 15 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -15 }}
-                      transition={{ duration: 0.2 }}
-                      onSubmit={handleForgotPassword}
-                      className="space-y-5"
-                    >
-                      <div className="space-y-2">
-                        <Label htmlFor="forgot-email" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Email Address</Label>
-                        <div className="relative group">
-                          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 transition-colors group-focus-within:text-[#c59b4c]" />
-                          <Input
-                            id="forgot-email"
-                            type="email"
-                            placeholder="you@example.com"
-                            className="pl-12 pr-4 h-12 w-full bg-white/2 border border-white/10 hover:bg-white/10 text-zinc-100 placeholder-zinc-600 rounded-xl focus:border-[#c59b4c]/60 focus:ring-1 focus:ring-[#c59b4c]/20 focus:bg-white/20 transition-all duration-200 focus:outline-none text-sm"
-                            value={forgotEmail}
-                            onChange={(e) => setForgotEmail(e.target.value)}
-                            disabled={isLoading}
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      <Button
-                        type="submit"
-                        className="w-full h-12 text-sm font-bold tracking-wide rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 mt-2 bg-[#c59b4c] hover:bg-[#d4ae62] text-zinc-950 hover:scale-[1.01] active:scale-[0.99] border-0 cursor-pointer flex items-center justify-center"
-                        disabled={isLoading}
-                      >
-                        {isLoading ? (
-                          <span className="flex items-center gap-2 justify-center">
-                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-950 border-t-transparent" />
-                            Sending link...
-                          </span>
-                        ) : (
-                          "Send Reset Link"
-                        )}
-                      </Button>
-                    </motion.form>
-                  )}
-
-                  {mode === "code" && (
-                    <motion.form
-                      key="code-form"
-                      initial={{ opacity: 0, x: 15 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -15 }}
-                      transition={{ duration: 0.2 }}
-                      onSubmit={handleMfaCode}
-                      className="space-y-5"
-                    >
-                      <div className="space-y-2">
-                        <Label htmlFor="mfa-code" className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Sign-in Code</Label>
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="companyEmail" className={labelClass}>Company Email *</Label>
+                      <div className="group relative">
+                        <Mail className={iconClass} />
                         <Input
-                          id="mfa-code"
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete="one-time-code"
-                          maxLength={6}
-                          placeholder="123456"
-                          className="px-4 h-12 w-full bg-white/2 border border-white/10 hover:bg-white/10 text-zinc-100 placeholder-zinc-600 rounded-xl focus:border-[#c59b4c]/60 focus:ring-1 focus:ring-[#c59b4c]/20 focus:bg-white/20 transition-all duration-200 focus:outline-none text-sm tracking-widest"
-                          value={mfaCode}
-                          onChange={(e) => setMfaCode(e.target.value)}
+                          id="companyEmail"
+                          type="email"
+                          placeholder="info@acme.com"
+                          className={`${inputClass} pr-4`}
+                          value={companyEmail}
+                          onChange={(e) => setCompanyEmail(e.target.value)}
                           disabled={isLoading}
                           required
-                          autoFocus
                         />
                       </div>
+                    </div>
 
-                      <Button
-                        type="submit"
-                        className="w-full h-12 text-sm font-bold tracking-wide rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 mt-2 bg-[#c59b4c] hover:bg-[#d4ae62] text-zinc-950 hover:scale-[1.01] active:scale-[0.99] border-0 cursor-pointer flex items-center justify-center"
+                    <div className="space-y-1.5">
+                      <Label htmlFor="companyPhone" className={labelClass}>Company Phone</Label>
+                      <div className="group relative">
+                        <Phone className={iconClass} />
+                        <Input
+                          id="companyPhone"
+                          type="text"
+                          placeholder="(555) 123-4567"
+                          className={`${inputClass} pr-4`}
+                          value={companyPhone}
+                          onChange={(e) => {
+                            const sanitized = e.target.value.replace(/[^0-9+\-()\s]/g, "");
+                            setCompanyPhone(sanitized);
+                          }}
+                          disabled={isLoading}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="companyAddress" className={labelClass}>Company Address</Label>
+                    <div className="group relative">
+                      <Home className={iconClass} />
+                      <Input
+                        id="companyAddress"
+                        type="text"
+                        placeholder="123 Main St, City, State"
+                        className={`${inputClass} pr-4`}
+                        value={companyAddress}
+                        onChange={(e) => setCompanyAddress(e.target.value)}
                         disabled={isLoading}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="signup-password" className={labelClass}>Password *</Label>
+                    <div className="group relative">
+                      <Lock className={iconClass} />
+                      <Input
+                        id="signup-password"
+                        type={showPassword ? "text" : "password"}
+                        placeholder="At least 8 characters"
+                        className={`${inputClass} pr-12`}
+                        value={signupPassword}
+                        onChange={(e) => updatePassword(e.target.value)}
+                        disabled={isLoading}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className={eyeClass}
                       >
-                        {isLoading ? "Checking..." : "Verify and Sign In"}
-                      </Button>
-                    </motion.form>
-                  )}
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    {signupPassword && (
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/20">
+                          <div
+                            className={`h-full transition-all duration-500 ${passwordStrength.label === "Strong" ? "w-full bg-emerald-400" :
+                              passwordStrength.label === "Good" ? "w-3/4 bg-sky-400" :
+                                passwordStrength.label === "Fair" ? "w-1/2 bg-amber-400" : "w-1/4 bg-red-400"
+                              }`}
+                          />
+                        </div>
+                        <span className="shrink-0 text-[11px] font-semibold text-white/85">{passwordStrength.label || "Very Weak"}</span>
+                      </div>
+                    )}
+                  </div>
 
-                </AnimatePresence>
-              </div>
-            </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="confirm-password" className={labelClass}>Confirm Password *</Label>
+                    <div className="group relative">
+                      <Lock className={iconClass} />
+                      <Input
+                        id="confirm-password"
+                        type={showConfirmPassword ? "text" : "password"}
+                        placeholder="Confirm your password"
+                        className={`${inputClass} pr-12`}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        disabled={isLoading}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        className={eyeClass}
+                      >
+                        {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
 
-            <div className="flex justify-center border-t border-white/10 bg-white/2 pt-6 pb-6 rounded-b-3xl">
-              <p className="text-xs text-zinc-400">
-                {mode === "login" ? (
-                  <>
-                    New company?{" "}
-                    <button
-                      onClick={() => {
-                        setMode("signup");
-                        setError("");
-                        setSuccess("");
-                      }}
-                      className="font-bold text-[#c59b4c] hover:text-[#d4ae62] hover:underline ml-1.5 cursor-pointer bg-transparent border-none p-0 inline-flex items-center transition-colors focus:outline-none"
-                    >
-                      Create account
-                    </button>
-                    <span className="mx-2 text-zinc-600">·</span>
-                    <Link href="/pricing" className="font-bold text-[#c59b4c] hover:text-[#d4ae62] hover:underline">Plans &amp; pricing</Link>
-                  </>
-                ) : mode === "forgot" || mode === "code" ? (
-                  <button
-                    onClick={() => {
-                      setMode("login");
-                      setError("");
-                      setSuccess("");
-                    }}
-                    className="font-bold text-[#c59b4c] hover:text-[#d4ae62] hover:underline cursor-pointer bg-transparent border-none p-0 inline-flex items-center transition-colors focus:outline-none"
-                  >
-                    Back to Sign In
-                  </button>
-                ) : (
-                  <>
-                    Already registered?{" "}
-                    <button
-                      onClick={() => {
-                        setMode("login");
-                        setError("");
-                        setSuccess("");
-                      }}
-                      className="font-bold text-[#c59b4c] hover:text-[#d4ae62] hover:underline ml-1.5 cursor-pointer bg-transparent border-none p-0 inline-flex items-center transition-colors focus:outline-none"
-                    >
-                      Sign In
-                    </button>
-                  </>
-                )}
+                  </div>
+
+                  <div className="flex items-start gap-2.5 pt-1">
+                    <Checkbox
+                      id="terms"
+                      checked={agreeTerms}
+                      onCheckedChange={(c) => setAgreeTerms(c === true)}
+                      className={`${checkboxClass} mt-0.5`}
+                    />
+                    <Label htmlFor="terms" className="cursor-pointer text-sm leading-normal font-medium text-white">
+                      <span>
+                        I consent to the{" "}
+                        <Link href="/terms" className={linkClass}>Terms</Link>
+                        {" "}and{" "}
+                        <Link href="/privacy" className={linkClass}>Privacy Policy</Link>
+                      </span>
+                    </Label>
+                  </div>
+
+                  <Button type="submit" className={buttonClass} disabled={isLoading}>
+                    {isLoading ? (
+                      <span className="flex items-center justify-center gap-2">
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#050f1b] border-t-transparent" />
+                        Creating Account...
+                      </span>
+                    ) : (
+                      <span className="flex items-center justify-center gap-2">
+                        Create Account <ArrowRight className="h-4 w-4" />
+                      </span>
+                    )}
+                  </Button>
+                </motion.form>
+              )}
+
+              {mode === "forgot" && (
+                <motion.form
+                  key="forgot-form"
+                  initial={{ opacity: 0, x: 15 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -15 }}
+                  transition={{ duration: 0.2 }}
+                  onSubmit={handleForgotPassword}
+                  className="space-y-4"
+                >
+                  <div className="space-y-2">
+                    <Label htmlFor="forgot-email" className={labelClass}>Email Address</Label>
+                    <div className="group relative">
+                      <Mail className={iconClass} />
+                      <Input
+                        id="forgot-email"
+                        type="email"
+                        placeholder="you@example.com"
+                        className={`${inputClass} pr-4`}
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                        disabled={isLoading}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <Button type="submit" className={buttonClass} disabled={isLoading}>
+                    {isLoading ? (
+                      <span className="flex items-center justify-center gap-2">
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#050f1b] border-t-transparent" />
+                        Sending link...
+                      </span>
+                    ) : (
+                      "Send Reset Link"
+                    )}
+                  </Button>
+                </motion.form>
+              )}
+
+              {mode === "code" && (
+                <motion.form
+                  key="code-form"
+                  initial={{ opacity: 0, x: 15 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -15 }}
+                  transition={{ duration: 0.2 }}
+                  onSubmit={handleMfaCode}
+                  className="space-y-4"
+                >
+                  <div className="space-y-2">
+                    <Label htmlFor="mfa-code" className={labelClass}>Sign-in Code</Label>
+                    <Input
+                      id="mfa-code"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      placeholder="123456"
+                      className={`${inputClass} px-4 tracking-widest`}
+                      value={mfaCode}
+                      onChange={(e) => setMfaCode(e.target.value)}
+                      disabled={isLoading}
+                      required
+                      autoFocus
+                    />
+                  </div>
+
+                  <Button type="submit" className={buttonClass} disabled={isLoading}>
+                    {isLoading ? "Checking..." : "Verify and Sign In"}
+                  </Button>
+                </motion.form>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <div className="mt-6 border-t border-white/25 pt-5 text-center text-sm text-white/90 [@media(max-height:820px)]:mt-4 [@media(max-height:820px)]:pt-3">
+            {mode === "login" ? (
+              <p>
+                New company?{" "}
+                <button
+                  onClick={() => {
+                    setMode("signup");
+                    setError("");
+                    setSuccess("");
+                  }}
+                  className={linkClass}
+                >
+                  Create account
+                </button>
+                <span className="mx-2.5 text-white/50">·</span>
+                <Link href="/pricing" className={linkClass}>Plans &amp; pricing</Link>
               </p>
-            </div>
+            ) : mode === "forgot" || mode === "code" ? (
+              <button
+                onClick={() => {
+                  setMode("login");
+                  setError("");
+                  setSuccess("");
+                }}
+                className={linkClass}
+              >
+                Back to Sign In
+              </button>
+            ) : (
+              <p>
+                Already registered?{" "}
+                <button
+                  onClick={() => {
+                    setMode("login");
+                    setError("");
+                    setSuccess("");
+                  }}
+                  className={linkClass}
+                >
+                  Sign In
+                </button>
+              </p>
+            )}
           </div>
         </motion.div>
-      </div>
+      </main>
+
+      <footer className="shrink-0 text-center text-xs text-white/85 [text-shadow:0_1px_8px_rgba(0,0,0,.6)] sm:text-[13px]">
+        © 2026 Aiforhomebuilder Technologies Inc.
+      </footer>
     </div>
   );
 }
 
+// Shared styles for the glass sign-in card
+const labelClass = "block text-sm font-semibold text-white";
+const iconClass =
+  "pointer-events-none absolute left-4 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-[#90e0ef]/80 transition-colors group-focus-within:text-[#00b4d8]";
+const inputClass =
+  "h-12 [@media(max-height:820px)]:h-11 w-full rounded-xl border-[#90e0ef]/25 bg-[#050f1b]/55 pl-11 text-[15px] text-white [text-shadow:none] placeholder:text-white/55 hover:border-[#90e0ef]/50 focus-visible:border-[#00b4d8] focus-visible:bg-[#050f1b]/65 focus-visible:ring-4 focus-visible:ring-[#00b4d8]/25 md:text-[15px] dark:bg-[#050f1b]/55 [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_#18283a] [&:-webkit-autofill]:[-webkit-text-fill-color:#ffffff] [&:-webkit-autofill]:[caret-color:#ffffff] [&:-webkit-autofill]:[transition:background-color_9999s]";
+const eyeClass =
+  "absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-white/75 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-white";
+const checkboxClass =
+  "size-[18px] border-white/70 bg-white/10 dark:bg-white/10 data-checked:border-[#00b4d8] data-checked:bg-[#00b4d8] data-checked:text-[#050f1b] dark:data-checked:bg-[#00b4d8]";
+const linkClass =
+  "inline-flex cursor-pointer items-center border-none bg-transparent p-0 text-sm font-semibold text-[#90e0ef] hover:text-white hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+const buttonClass =
+  "mt-2 flex h-12 [@media(max-height:820px)]:h-11 w-full cursor-pointer items-center justify-center rounded-xl border-0 bg-[#00b4d8] text-[15px] font-bold text-[#050f1b] shadow-[0_10px_28px_-10px_rgba(0,180,216,.75)] transition-all duration-200 [text-shadow:none] hover:bg-[#2cc4e3] hover:shadow-[0_14px_34px_-10px_rgba(0,180,216,.9)] active:scale-[0.985] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-white/70";
+
+
 export default function LoginPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-background dark:bg-zinc-950 p-4">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#c59b4c] border-t-transparent" />
-      </div>
+      <PageLoader label="Loading" />
     }>
       <AuthContainer />
     </Suspense>

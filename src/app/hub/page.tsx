@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Bot, Layers, Sun, Moon, LogOut, CheckCircle2, Lock } from "lucide-react";
 import { motion } from "framer-motion";
+import { PageLoader } from "@/components/ui/page-loader";
 
 export default function HubPage() {
   const { user, logout, isLoading, updateProfile } = useAuth();
@@ -35,9 +36,7 @@ export default function HubPage() {
 
   if (!mounted || isLoading || !user) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#b48c3c]"></div>
-      </div>
+      <PageLoader />
     );
   }
 

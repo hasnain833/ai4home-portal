@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useRef, ReactNode } from "react";
 import { hasSalesPermission, SALES_PERMISSION_LABELS, type SalesPermission } from "@/lib/sales-permissions";
 import { PermissionDenied } from "@/components/auth/PermissionDenied";
+import { PageLoader } from "@/components/ui/page-loader";
 
 /** ["admin","staff"] -> "an admin or staff account". */
 function roleNeeded(roles: string[]) {
@@ -42,6 +43,13 @@ export function ProtectedRoute({
     if (!user) routerRef.current.push(`/login?redirect=${encodeURIComponent(pathnameRef.current)}`);
   }, [user, isLoading]);
 
+  // While the signed-in user is still loading (e.g. after a page reload), show a spinner instead of
+  // rendering the page without a user, which briefly showed the wrong layout and dashboard.
+  if (isLoading && !user) {
+    return (
+      <PageLoader />
+    );
+  }
   if (!isLoading && !user) return null;
   // Signed in but not allowed: say what's missing and who can grant it, instead of bouncing them.
   if (!isLoading && user && allowedKey && !allowedKey.split(",").includes(user.role.toLowerCase())) {

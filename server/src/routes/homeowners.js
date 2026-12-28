@@ -20,7 +20,8 @@ router.get("/:id", requireAuth, requireRoles(["ADMIN", "STAFF"]), getHomeowner);
 router.post("/", requireAuth, requireRoles(["ADMIN", "STAFF"]), createHomeowner);
 router.patch("/:id", requireAuth, requireRoles(["ADMIN", "STAFF"]), updateHomeowner);
 router.delete("/", requireAuth, requireRoles(["ADMIN"]), deleteHomeowner);
-router.post("/:id/house-photo", requireAuth, requireRoles(["ADMIN", "STAFF"]), handleUploadErrors(upload.single("file")), uploadHousePhoto);
-router.delete("/:id/house-photo", requireAuth, requireRoles(["ADMIN", "STAFF"]), deleteHousePhoto);
+// Homeowners may set their own house photo too (checked in findHomeownerProperty).
+router.post("/:id/house-photo", requireAuth, requireRoles(["ADMIN", "STAFF", "HOMEOWNER"]), handleUploadErrors(upload.single("file")), uploadHousePhoto);
+router.delete("/:id/house-photo", requireAuth, requireRoles(["ADMIN", "STAFF", "HOMEOWNER"]), deleteHousePhoto);
 
 export default router;

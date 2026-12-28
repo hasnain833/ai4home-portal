@@ -10,7 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { BookOpen, Download, Search } from "lucide-react";
+import { Bookmark, ChevronRight, Download, Search, SearchX } from "lucide-react";
 
 type Category = "Maintenance" | "Systems" | "Interior" | "Exterior" | "Warranty";
 interface Section {
@@ -21,9 +21,40 @@ interface Section {
   points: string[];
 }
 
-const CATEGORIES: ("All" | Category)[] = ["All", "Maintenance", "Systems", "Interior", "Exterior", "Warranty"];
+// Coverage tiles shown on the warranty section (design 04).
+const WARRANTY_TERMS = [
+  { label: "Workmanship", value: "1 year" },
+  { label: "Systems", value: "2 years" },
+  { label: "Structural", value: "10 years", highlight: true },
+];
+
+const card = "rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+
+// Colour of each topic's label (design only).
+const CATEGORY_STYLE: Record<Category, string> = {
+  Maintenance: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+  Systems: "bg-[#00729e]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
+  Interior: "bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300",
+  Exterior: "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
+  Warranty: "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/20 dark:text-[#90e0ef]",
+};
+
+const CATEGORIES: ("All" | Category)[] = ["All", "Warranty", "Maintenance", "Interior", "Exterior", "Systems"];
 
 const SECTIONS: Section[] = [
+  {
+    id: "warranty",
+    title: "Your builder warranty",
+    category: "Warranty",
+    intro:
+      "Your home is covered by the builder warranty for one year from your closing date. Workmanship and materials on the items listed below are repaired or replaced at no cost to you. Send requests through the Warranty Assistant so the team can schedule a visit.",
+    points: [
+      "Report issues through the Warranty Assistant or the Tickets page.",
+      "Normal wear, homeowner damage and items listed as homeowner maintenance in this manual are not covered.",
+      "Appliances and some systems carry their own manufacturer warranty. See Products.",
+      "In an emergency (no heat in winter, major water leak, gas smell), call the emergency number on your dashboard.",
+    ],
+  },
   {
     id: "monthly",
     title: "Monthly checklist",
@@ -61,6 +92,50 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    id: "drywall",
+    title: "Drywall and paint",
+    category: "Interior",
+    intro: "New homes settle as the lumber dries, so small cracks and nail pops are normal.",
+    points: [
+      "Hairline cracks at corners and over doors are cosmetic.",
+      "Touch up with the paint left at closing. Colors are listed in your closing packet.",
+      "Clean flat paint gently with a damp sponge. Do not scrub.",
+    ],
+  },
+  {
+    id: "electrical",
+    title: "Electrical",
+    category: "Systems",
+    intro: "Breakers trip to protect the circuit. Find the cause before you reset one.",
+    points: [
+      "Unplug the last item added if a breaker trips, then reset it once.",
+      "GFCI outlets in kitchens, baths and outside can protect other outlets on the same circuit.",
+      "Call an electrician for warm outlets, burning smells or breakers that keep tripping.",
+    ],
+  },
+  {
+    id: "flooring",
+    title: "Flooring",
+    category: "Interior",
+    intro: "Each floor type needs different care. Check the product sheet in Products.",
+    points: [
+      "Use felt pads under furniture on wood and vinyl floors.",
+      "Wipe spills right away. Standing water damages wood and laminate.",
+      "Vacuum carpet weekly and spot-clean stains from the outside in.",
+    ],
+  },
+  {
+    id: "grading",
+    title: "Grading and drainage",
+    category: "Exterior",
+    intro: "The ground around your home slopes so water runs away from the foundation.",
+    points: [
+      "Do not build up soil or mulch against the siding.",
+      "Keep splash blocks under downspouts.",
+      "Water can stand in the yard for up to 24 hours after heavy rain.",
+    ],
+  },
+  {
     id: "hvac",
     title: "Heating and cooling (HVAC)",
     category: "Systems",
@@ -85,39 +160,6 @@ const SECTIONS: Section[] = [
     ],
   },
   {
-    id: "electrical",
-    title: "Electrical",
-    category: "Systems",
-    intro: "Breakers trip to protect the circuit. Find the cause before you reset one.",
-    points: [
-      "Unplug the last item added if a breaker trips, then reset it once.",
-      "GFCI outlets in kitchens, baths and outside can protect other outlets on the same circuit.",
-      "Call an electrician for warm outlets, burning smells or breakers that keep tripping.",
-    ],
-  },
-  {
-    id: "drywall",
-    title: "Drywall and paint",
-    category: "Interior",
-    intro: "New homes settle as the lumber dries, so small cracks and nail pops are normal.",
-    points: [
-      "Hairline cracks at corners and over doors are cosmetic.",
-      "Touch up with the paint left at closing. Colors are listed in your closing packet.",
-      "Clean flat paint gently with a damp sponge. Do not scrub.",
-    ],
-  },
-  {
-    id: "flooring",
-    title: "Flooring",
-    category: "Interior",
-    intro: "Each floor type needs different care. Check the product sheet in Products.",
-    points: [
-      "Use felt pads under furniture on wood and vinyl floors.",
-      "Wipe spills right away. Standing water damages wood and laminate.",
-      "Vacuum carpet weekly and spot-clean stains from the outside in.",
-    ],
-  },
-  {
     id: "roof",
     title: "Roof and gutters",
     category: "Exterior",
@@ -126,29 +168,6 @@ const SECTIONS: Section[] = [
       "Look for missing or lifted shingles after storms, from the ground.",
       "Keep gutters clear so water does not back up under the roof edge.",
       "Trim tree branches that touch the roof.",
-    ],
-  },
-  {
-    id: "grading",
-    title: "Grading and drainage",
-    category: "Exterior",
-    intro: "The ground around your home slopes so water runs away from the foundation.",
-    points: [
-      "Do not build up soil or mulch against the siding.",
-      "Keep splash blocks under downspouts.",
-      "Water can stand in the yard for up to 24 hours after heavy rain.",
-    ],
-  },
-  {
-    id: "warranty",
-    title: "Your builder warranty",
-    category: "Warranty",
-    intro: "Your home is covered for one year from closing for defects in materials and workmanship.",
-    points: [
-      "Report issues through the Warranty Assistant or the Tickets page.",
-      "Normal wear, homeowner damage and items listed as homeowner maintenance in this manual are not covered.",
-      "Appliances and some systems carry their own manufacturer warranty. See Products.",
-      "In an emergency (no heat in winter, major water leak, gas smell), call the emergency number on your dashboard.",
     ],
   },
 ];
@@ -188,86 +207,113 @@ export default function ManualPage() {
         <div className="space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-4 print:hidden">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">Home Manual</h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                How to care for your home, and what your warranty covers.
-              </p>
+              <h1 className="text-[30px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">Home Manual</h1>
+              <p className="mt-1.5 text-[15px] text-[#3d5468] dark:text-muted-foreground">Care, maintenance and warranty for your home.</p>
             </div>
-            {/* Demo: the browser's print dialog saves the manual as a PDF. */}
-            <Button onClick={() => window.print()} className="gap-2">
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Download PDF
-            </Button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 print:hidden">
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search the manual"
-                aria-label="Search the manual"
-                className="pl-9"
-              />
-            </div>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by topic">
-              {CATEGORIES.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setCategory(c)}
-                  aria-pressed={category === c}
-                  className={cn(
-                    "rounded-full border px-3 py-1 text-sm font-medium transition-colors",
-                    category === c ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground hover:bg-muted",
-                  )}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
-            <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-              {/* Manual cover. Demo: generated from the builder's name until the builder uploads one. */}
-              <div className="flex aspect-[3/4] flex-col justify-between rounded-xl bg-primary p-5 text-primary-foreground shadow-xs">
-                <BookOpen className="h-8 w-8 opacity-80" aria-hidden="true" />
-                <div>
-                  <p className="text-xs tracking-wide opacity-70">{builder}</p>
-                  <p className="mt-1 font-serif text-3xl leading-tight font-semibold">Homeowner Manual</p>
-                  <p className="mt-2 text-xs opacity-70">Care, maintenance and warranty</p>
-                </div>
+            <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+              <div className="relative w-full sm:w-[280px]">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-[18px] w-[18px] -translate-y-1/2 text-[#7890a3]" aria-hidden="true" />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search the manual"
+                  aria-label="Search the manual"
+                  className="h-11 rounded-[14px] bg-card pl-10 focus-visible:border-[#00b4d8] focus-visible:ring-[#00b4d8]/20"
+                />
               </div>
-              <nav aria-label="Manual sections" className="hidden rounded-xl border bg-card p-3 lg:block print:hidden">
-                <ul className="space-y-0.5 text-sm">
-                  {visible.map((s) => (
+              {/* Demo: the browser's print dialog saves the manual as a PDF. */}
+              <Button onClick={() => window.print()} variant="outline" className="h-11 gap-2 rounded-xl px-4 font-semibold text-[#00729e] dark:text-[#90e0ef]">
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Download PDF
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 print:hidden" role="group" aria-label="Filter by topic">
+            {CATEGORIES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCategory(c)}
+                aria-pressed={category === c}
+                className={cn(
+                  "rounded-full border px-3.5 py-[7px] text-[13px] font-medium transition-colors",
+                  category === c
+                    ? "border-[#0e2438] bg-[#0e2438] text-white dark:border-[#00b4d8] dark:bg-[#00b4d8] dark:text-[#050f1b]"
+                    : "bg-card text-[#3d5468] hover:border-[#00b4d8]/60 hover:text-foreground dark:text-muted-foreground",
+                )}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid gap-[22px] lg:grid-cols-[260px_1fr]">
+            <nav aria-label="Manual sections" className={cn(card, "hidden self-start p-3.5 lg:sticky lg:top-6 lg:block print:hidden")}>
+              <p className="px-2 pt-1 pb-2 text-[10.5px] font-semibold tracking-[0.12em] text-[#7890a3] uppercase">Manual sections</p>
+              <ul className="text-sm">
+                {visible.map((s) => {
+                  const on = target === s.id;
+                  const Icon = on ? Bookmark : ChevronRight;
+                  return (
                     <li key={s.id}>
-                      <a href={`#${s.id}`} onClick={() => setTarget(s.id)} className="block rounded-md px-2 py-1.5 text-foreground hover:bg-muted">
-                        {s.title}
+                      <a
+                        href={`#${s.id}`}
+                        onClick={() => setTarget(s.id)}
+                        className={cn(
+                          "flex items-center gap-3 rounded-[10px] px-2.5 py-[9px] transition-colors",
+                          on
+                            ? "bg-[#00b4d8]/10 font-semibold text-[#00729e] dark:text-[#90e0ef]"
+                            : "text-[#3d5468] hover:bg-muted hover:text-foreground dark:text-muted-foreground",
+                        )}
+                      >
+                        <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                        <span className="truncate">{s.title}</span>
                       </a>
                     </li>
-                  ))}
-                </ul>
-              </nav>
-            </aside>
+                  );
+                })}
+              </ul>
+            </nav>
 
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               {visible.map((s) => (
-                <section key={s.id} id={s.id} className={cn("scroll-mt-6 rounded-xl border bg-card p-5 shadow-xs", target === s.id && "ring-2 ring-primary")}>
-                  <p className="text-xs font-medium text-muted-foreground">{s.category}</p>
-                  <h2 className="mt-0.5 text-lg font-bold text-foreground">{s.title}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{s.intro}</p>
-                  <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-foreground">
+                <section key={s.id} id={s.id} className={cn(card, "scroll-mt-6 p-5 md:p-[22px]", target === s.id && "border-[#00b4d8] ring-4 ring-[#00b4d8]/15")}>
+                  <div className="mb-2.5 flex flex-wrap items-center gap-3">
+                    <span className={cn("inline-flex rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold", CATEGORY_STYLE[s.category])}>{s.category}</span>
+                    {s.category === "Warranty" && <span className="text-[12.5px] text-[#7890a3]">From {builder}</span>}
+                  </div>
+                  <h2 className={cn("font-bold tracking-tight text-foreground", s.category === "Warranty" ? "text-[22px]" : "text-xl")}>{s.title}</h2>
+                  <p className="mt-2 text-sm leading-[1.65] text-[#3d5468] dark:text-muted-foreground">{s.intro}</p>
+                  {s.id === "warranty" && (
+                    <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+                      {WARRANTY_TERMS.map((t) => (
+                        <div
+                          key={t.label}
+                          className={cn(
+                            "rounded-[14px] border px-3 py-2.5",
+                            t.highlight ? "border-[#00b4d8]/40 bg-[#00b4d8]/10" : "bg-[#f7fbfd] dark:bg-muted/30",
+                          )}
+                        >
+                          <p className="text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">{t.label}</p>
+                          <p className={cn("text-sm font-semibold", t.highlight ? "text-[#00729e] dark:text-[#90e0ef]" : "text-foreground")}>{t.value}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <ul className="mt-3 divide-y text-sm text-foreground">
                     {s.points.map((p) => (
-                      <li key={p}>{p}</li>
+                      <li key={p} className="flex items-start gap-3 py-2.5 leading-relaxed">
+                        <span className="mt-0.5 h-5 w-5 shrink-0 rounded-md border-[1.5px]" aria-hidden="true" />
+                        {p}
+                      </li>
                     ))}
                   </ul>
                 </section>
               ))}
               {visible.length === 0 && (
-                <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
+                <div className={cn(card, "flex flex-col items-center gap-3 p-10 text-center text-sm text-muted-foreground")}>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted"><SearchX className="h-5 w-5" aria-hidden="true" /></span>
                   Nothing in the manual matches your search.
                 </div>
               )}

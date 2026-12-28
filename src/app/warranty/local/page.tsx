@@ -4,70 +4,62 @@
 // for the demo; this section is optional). Later the builder fills it in per community.
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { Building2, Flame, GraduationCap, HeartPulse, Recycle, Zap } from "lucide-react";
+import { GraduationCap, Landmark, PlugZap, Recycle, Siren } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+// value: a phone number (shown as a call link) or plain text such as a pickup day or distance.
 interface Place {
   name: string;
-  detail: string;
-  phone?: string;
+  value: string;
 }
 
 const GROUPS: { title: string; icon: LucideIcon; places: Place[] }[] = [
   {
+    title: "Emergency",
+    icon: Siren,
+    places: [
+      { name: "Police and fire", value: "911" },
+      { name: "Hospitals and urgent care", value: "(562) 555-0110" },
+    ],
+  },
+  {
     title: "Utilities",
-    icon: Zap,
+    icon: PlugZap,
     places: [
-      { name: "City Power & Light", detail: "Electric service. Start or move service online.", phone: "(800) 555-0177" },
-      { name: "Metro Gas", detail: "Natural gas service and leak line", phone: "(800) 555-0142" },
-      { name: "City Water Department", detail: "Water and sewer billing", phone: "(800) 555-0123" },
-      { name: "FiberNet", detail: "Internet and TV providers serving the community", phone: "(800) 555-0166" },
-    ],
-  },
-  {
-    title: "Schools",
-    icon: GraduationCap,
-    places: [
-      { name: "Maple Ridge Elementary", detail: "Grades K–5 · 1.2 miles", phone: "(555) 555-0110" },
-      { name: "Cedar Valley Middle School", detail: "Grades 6–8 · 2.8 miles", phone: "(555) 555-0111" },
-      { name: "Lakeview High School", detail: "Grades 9–12 · 4.1 miles", phone: "(555) 555-0112" },
-    ],
-  },
-  {
-    title: "Hospitals and urgent care",
-    icon: HeartPulse,
-    places: [
-      { name: "St. Mary's Regional Hospital", detail: "24-hour emergency room · 6.3 miles", phone: "(555) 555-0150" },
-      { name: "QuickCare Urgent Care", detail: "Open daily 8 am – 8 pm · 1.9 miles", phone: "(555) 555-0151" },
-    ],
-  },
-  {
-    title: "Police and fire",
-    icon: Flame,
-    places: [
-      { name: "Emergency", detail: "Police, fire, medical", phone: "911" },
-      { name: "County Sheriff, non-emergency", detail: "Noise, parking, reports", phone: "(555) 555-0130" },
-      { name: "Fire Station 12", detail: "Closest station · 1.5 miles", phone: "(555) 555-0131" },
+      { name: "Metro Gas", value: "(800) 555-0142" },
+      { name: "City Water Department", value: "(562) 555-0190" },
+      { name: "Electric utility", value: "(800) 555-0177" },
     ],
   },
   {
     title: "Trash and recycling",
     icon: Recycle,
     places: [
-      { name: "Trash pickup", detail: "Mondays. Carts at the curb by 7 am." },
-      { name: "Recycling pickup", detail: "Every other Thursday. No plastic bags in the blue cart." },
-      { name: "County Recycling Center", detail: "Paint, batteries, electronics · Sat 9 am – 3 pm", phone: "(555) 555-0140" },
+      { name: "Trash pickup", value: "Mondays" },
+      { name: "Recycling pickup", value: "Every other Thursday" },
+      { name: "County Recycling Center", value: "(562) 555-0133" },
+    ],
+  },
+  {
+    title: "Schools",
+    icon: GraduationCap,
+    places: [
+      { name: "Maple Ridge Elementary", value: "1.2 mi" },
+      { name: "Cedar Valley Middle School", value: "2.4 mi" },
+      { name: "Lakeview High School", value: "3.1 mi" },
     ],
   },
   {
     title: "City and county",
-    icon: Building2,
+    icon: Landmark,
     places: [
-      { name: "City Hall", detail: "Permits, property tax, voter registration", phone: "(555) 555-0100" },
-      { name: "DMV", detail: "Update your address within 30 days of moving", phone: "(555) 555-0101" },
+      { name: "City Hall", value: "(562) 555-0100" },
+      { name: "Water and sewer billing", value: "(562) 555-0191" },
     ],
   },
 ];
+
+const isPhone = (v: string) => /^\(?\d[\d\s().-]*$/.test(v);
 
 export default function LocalInfoPage() {
   return (
@@ -75,31 +67,38 @@ export default function LocalInfoPage() {
       <PortalLayout>
         <div className="space-y-6">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">Local Information</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Utilities, schools and services near your new home.</p>
+            <h1 className="text-[30px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">Local Information</h1>
+            <p className="mt-1.5 text-[15px] text-[#3d5468] dark:text-muted-foreground">Utilities, schools and services near your new home.</p>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid gap-[22px] md:grid-cols-2 xl:grid-cols-3">
             {GROUPS.map((g) => (
-              <section key={g.title} className="self-start rounded-xl border bg-card shadow-xs">
-                <div className="flex items-center gap-2 border-b px-5 py-4">
-                  <g.icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                  <h2 className="text-lg font-bold text-foreground">{g.title}</h2>
+              <section
+                key={g.title}
+                className="self-start rounded-[20px] border bg-card p-5 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)] md:p-[22px]"
+              >
+                <div className="mb-4 flex items-start gap-3">
+                  <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                    <g.icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">{g.title}</h2>
+                    <p className="mt-0.5 text-[13px] text-[#7890a3]">{g.places.length} places</p>
+                  </div>
                 </div>
-                <ul>
+                <ul className="divide-y">
                   {g.places.map((p) => (
-                    <li key={p.name} className="flex items-start justify-between gap-4 border-b px-5 py-3 last:border-0">
-                      <div className="min-w-0">
-                        <p className="font-medium text-foreground">{p.name}</p>
-                        <p className="text-sm text-muted-foreground">{p.detail}</p>
-                      </div>
-                      {p.phone && (
+                    <li key={p.name} className="flex items-center justify-between gap-3 py-[11px]">
+                      <p className="min-w-0 font-medium text-foreground">{p.name}</p>
+                      {isPhone(p.value) ? (
                         <a
-                          href={`tel:${p.phone.replace(/[^\d]/g, "")}`}
-                          className="shrink-0 text-sm font-medium whitespace-nowrap text-primary tabular-nums hover:underline dark:text-foreground"
+                          href={`tel:${p.value.replace(/[^\d]/g, "")}`}
+                          className="shrink-0 font-semibold whitespace-nowrap text-[#00729e] tabular-nums hover:underline dark:text-[#90e0ef]"
                         >
-                          {p.phone}
+                          {p.value}
                         </a>
+                      ) : (
+                        <span className="shrink-0 text-right font-semibold text-[#00729e] dark:text-[#90e0ef]">{p.value}</span>
                       )}
                     </li>
                   ))}

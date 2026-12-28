@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { api } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { Bot, BookOpen, FileText, Home, Phone, Plus } from "lucide-react";
+import { Bot, BookOpen, CalendarClock, Camera, ChevronRight, ClipboardList, FileText, Home, Loader2, Phone, Plus, Sparkles } from "lucide-react";
 
 type TicketStatus = "OPEN" | "DISPATCHED" | "RESOLVED";
 type TicketPriority = "NORMAL" | "MEDIUM" | "HIGH" | "URGENT";
@@ -68,7 +68,21 @@ function upcomingMaintenance(today: Date) {
   return items.sort((a, b) => a.due.getTime() - b.due.getTime());
 }
 
-const card = "rounded-xl border bg-card p-5 shadow-xs";
+const card = "rounded-2xl border bg-card p-5 md:p-6";
+const iconTile = "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/12 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const pillLink = "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold text-[#00729e] transition-colors hover:border-[#00b4d8] hover:bg-[#00b4d8]/10 dark:text-[#90e0ef]";
+
+function SectionTitle({ id, icon: Icon, title, hint }: { id?: string; icon: typeof Home; title: string; hint: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className={iconTile}><Icon className="h-4.5 w-4.5" aria-hidden="true" /></span>
+      <div className="min-w-0">
+        <h2 id={id} className="text-lg font-bold leading-tight text-foreground sm:text-xl">{title}</h2>
+        <p className="text-sm text-muted-foreground">{hint}</p>
+      </div>
+    </div>
+  );
+}
 
 export function HomeownerDashboard() {
   const { user } = useAuth();
@@ -87,6 +101,29 @@ export function HomeownerDashboard() {
       .finally(() => setLoading(false));
   }, []);
 
+  // The homeowner can add or change their own house photo (same upload the builder's team uses).
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+
+  const uploadPhoto = async (file: File) => {
+    if (!user) return;
+    setPhotoError("");
+    if (!file.type.startsWith("image/")) return setPhotoError("Choose a photo (JPG, PNG or HEIC).");
+    if (file.size > 10 * 1024 * 1024) return setPhotoError("That photo is over 10 MB. Choose a smaller one.");
+    setPhotoBusy(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const updated = await api.post<{ photoUrl: string | null }>(`/api/homeowners/${user.id}/house-photo`, body);
+      setSummary((prev) => (prev?.home ? { ...prev, home: { ...prev.home, photoUrl: updated.photoUrl } } : prev));
+    } catch (e) {
+      setPhotoError(errorMessage(e));
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
   const home = summary?.home;
   const firstName = (user?.name || "").trim().split(/\s+/)[0];
   const today = new Date();
@@ -104,37 +141,65 @@ export function HomeownerDashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl md:text-4xl">
           Welcome{firstName ? `, ${firstName}` : ""}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1.5 text-sm text-muted-foreground sm:text-[15px]">
           See your home, your warranty requests, and upcoming maintenance in one place.
         </p>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-5">
         {/* Your home */}
-        <section aria-label="Your home" className={cn(card, "flex flex-col gap-5 xl:col-span-3")}>
+        <section aria-label="Your home" className={cn(card, "flex flex-col overflow-hidden p-0 md:p-0 xl:col-span-3")}>
           {loading ? (
-            <Skeleton className="h-36 w-full" />
+            <div className="p-5 md:p-6"><Skeleton className="h-44 w-full" /></div>
           ) : home ? (
-            <div className="flex flex-col gap-5 sm:flex-row">
-              <div className="relative h-40 w-full shrink-0 overflow-hidden rounded-lg bg-muted sm:h-36 sm:w-52">
+            <>
+              {/* Photo banner with the address on top */}
+              <div className="relative h-48 w-full overflow-hidden bg-gradient-to-br from-[#0e3a57] via-[#0b4a68] to-[#00729e] sm:h-52">
                 {home.photoUrl ? (
                   <img src={home.photoUrl} alt={`Your home at ${home.address}`} className="h-full w-full object-cover" />
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground">
-                    <Home className="h-8 w-8" aria-hidden="true" />
-                    <span className="text-xs">No photo yet</span>
+                  <div className="flex h-full w-full items-center justify-center pb-10 text-white/35">
+                    <Home className="h-12 w-12" strokeWidth={1.4} aria-hidden="true" />
                   </div>
                 )}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-[#050f1b]/20 to-[#050f1b]/85" />
+                <input
+                  ref={photoInput}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void uploadPhoto(file);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => photoInput.current?.click()}
+                  disabled={photoBusy}
+                  className="absolute top-3 right-3 inline-flex h-9 items-center gap-2 rounded-full border border-white/25 bg-[#050f1b]/45 px-3.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-[#050f1b]/65 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-80"
+                >
+                  {photoBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Camera className="h-4 w-4" aria-hidden="true" />}
+                  {photoBusy ? "Uploading…" : home.photoUrl ? "Change photo" : "Add a photo"}
+                </button>
+                {photoError && (
+                  <p role="alert" className="absolute top-14 right-3 left-3 rounded-xl bg-red-600/90 px-3 py-2 text-xs font-medium text-white sm:left-auto sm:max-w-xs">
+                    {photoError}
+                  </p>
+                )}
+                <div className="absolute inset-x-5 bottom-4 text-white">
+                  <h2 className="text-xl font-bold leading-tight sm:text-2xl md:text-[1.7rem]">{home.address}</h2>
+                  <p className="text-sm text-white/85">
+                    {[home.city, [home.state, home.zipCode].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <h2 className="text-xl font-bold leading-tight text-foreground">{home.address}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {[home.city, [home.state, home.zipCode].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
-                </p>
-                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <div className={cn("px-5 pt-5 md:px-6", !summary?.builderPhone && "pb-5 md:pb-6")}>
+                <dl className="grid grid-cols-1 gap-2.5 text-sm min-[420px]:grid-cols-2 2xl:grid-cols-4">
                   {[
                     ["Builder", home.builder],
                     ["Community", home.community],
@@ -143,53 +208,66 @@ export function HomeownerDashboard() {
                   ]
                     .filter(([, value]) => value)
                     .map(([label, value]) => (
-                      <div key={label} className="contents">
-                        <dt className="text-muted-foreground">{label}</dt>
-                        <dd className="text-foreground">{value}</dd>
+                      <div
+                        key={label}
+                        className={cn(
+                          "rounded-xl border px-3 py-2.5",
+                          label === "Warranty until"
+                            ? "border-[#00b4d8]/40 bg-[#00b4d8]/10"
+                            : "bg-muted/40",
+                        )}
+                      >
+                        <dt className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</dt>
+                        <dd className={cn("mt-0.5 font-semibold text-foreground", label === "Warranty until" && "text-[#00729e] dark:text-[#90e0ef]")}>{value}</dd>
                       </div>
                     ))}
                 </dl>
               </div>
-            </div>
+            </>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="p-5 text-sm text-muted-foreground md:p-6">
               {failed ? "Could not load your home. Refresh the page to try again." : "Your builder hasn't added your home yet."}
             </p>
           )}
 
           {summary?.builderPhone && (
+            <div className="mt-auto px-5 pb-5 pt-4 md:px-6 md:pb-6">
             <a
               href={`tel:${summary.builderPhone.replace(/[^\d+]/g, "")}`}
-              className="mt-auto flex items-center justify-between rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800 transition-colors hover:bg-rose-100 dark:bg-rose-950/30 dark:text-rose-200 dark:hover:bg-rose-950/50"
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-[#00b4d8]/30 bg-gradient-to-r from-[#00b4d8]/12 to-transparent px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-[#00b4d8]/60 hover:from-[#00b4d8]/20"
             >
-              <span className="flex items-center gap-2">
-                <Phone className="h-4 w-4" aria-hidden="true" />
+              <span className="flex items-center gap-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#00729e] text-white dark:bg-[#00b4d8] dark:text-[#050f1b]">
+                  <Phone className="h-4 w-4" aria-hidden="true" />
+                </span>
                 Call your builder
               </span>
-              <span className="font-semibold tabular-nums">{summary.builderPhone}</span>
+              <span className="font-semibold tabular-nums text-[#00729e] dark:text-[#90e0ef]">{summary.builderPhone}</span>
             </a>
+            </div>
           )}
         </section>
 
         {/* Quick actions */}
         <section aria-labelledby="quick-actions" className={cn(card, "xl:col-span-2")}>
-          <h2 id="quick-actions" className="text-lg font-bold text-foreground">Quick actions</h2>
-          <p className="text-sm text-muted-foreground">What would you like to do?</p>
-          <div className="mt-4 grid grid-cols-2 gap-3">
+          <SectionTitle id="quick-actions" icon={Sparkles} title="Quick actions" hint="What would you like to do?" />
+          <div className="mt-4 grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
             {actions.map(({ label, hint, href, icon: Icon, primary }) => (
               <Link
                 key={label}
                 href={href}
                 className={cn(
-                  "flex flex-col gap-2 rounded-lg border p-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                  "group flex flex-col gap-2 rounded-xl border p-4 text-sm transition-all hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                   primary
-                    ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
-                    : "bg-muted/40 text-foreground hover:bg-muted",
+                    ? "border-transparent bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_24px_-14px_rgba(0,114,158,0.9)]"
+                    : "bg-muted/30 text-foreground hover:border-[#00b4d8]/60 hover:bg-[#00b4d8]/5",
                 )}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span className={cn("mb-1 flex h-9 w-9 items-center justify-center rounded-xl", primary ? "bg-white/20 text-white" : iconTile)}>
+                  <Icon className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
                 <span className="font-semibold leading-tight">{label}</span>
-                <span className={cn("text-xs", primary ? "text-primary-foreground/75" : "text-muted-foreground")}>{hint}</span>
+                <span className={cn("text-xs", primary ? "text-white/80" : "text-muted-foreground")}>{hint}</span>
               </Link>
             ))}
           </div>
@@ -199,39 +277,38 @@ export function HomeownerDashboard() {
       <div className="grid gap-6 xl:grid-cols-5">
         {/* Open warranty requests */}
         <section aria-labelledby="open-requests" className={cn(card, "xl:col-span-3")}>
-          <h2 id="open-requests" className="text-lg font-bold text-foreground">Open Warranty Requests</h2>
-          <p className="text-sm text-muted-foreground">Where each request stands right now</p>
+          <SectionTitle id="open-requests" icon={ClipboardList} title="Open Warranty Requests" hint="Where each request stands right now" />
           {loading ? (
             <Skeleton className="mt-4 h-28 w-full" />
           ) : summary?.openTickets.length ? (
-            <div className="mt-3 overflow-x-auto">
+            <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-120 text-sm">
                 <thead>
-                  <tr className="border-b text-left text-xs text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Home</th>
-                    <th className="py-2 pr-3 font-medium">Issue</th>
-                    <th className="py-2 pr-3 font-medium">Priority</th>
-                    <th className="py-2 pr-3 font-medium">Status</th>
+                  <tr className="border-b text-left text-[10.5px] uppercase tracking-wider text-muted-foreground">
+                    <th className="py-2 pr-3 font-semibold">Home</th>
+                    <th className="py-2 pr-3 font-semibold">Issue</th>
+                    <th className="py-2 pr-3 font-semibold">Priority</th>
+                    <th className="py-2 pr-3 font-semibold">Status</th>
                     <th className="py-2"><span className="sr-only">Open</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {summary.openTickets.map((ticket) => (
-                    <tr key={ticket.id} className="border-b last:border-0">
-                      <td className="max-w-48 truncate py-2.5 pr-3 text-foreground">{ticket.property?.address ?? "—"}</td>
-                      <td className="py-2.5 pr-3 text-foreground">{ticket.issueType || "Warranty request"}</td>
-                      <td className="py-2.5 pr-3">
+                    <tr key={ticket.id} className="border-b transition-colors last:border-0 hover:bg-muted/40">
+                      <td className="max-w-48 truncate py-3 pr-3 font-medium text-foreground">{ticket.property?.address ?? "—"}</td>
+                      <td className="py-3 pr-3 text-foreground">{ticket.issueType || "Warranty request"}</td>
+                      <td className="py-3 pr-3">
                         <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium ring-1", PRIORITY_STYLE[ticket.priority])}>
                           {titleCase(ticket.priority)}
                         </span>
                       </td>
-                      <td className="py-2.5 pr-3">
+                      <td className="py-3 pr-3">
                         <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium ring-1", STATUS_STYLE[ticket.status])}>
                           {titleCase(ticket.status)}
                         </span>
                       </td>
-                      <td className="py-2.5 text-right">
-                        <Link href={`/warranty/tickets/${ticket.id}`} className="font-medium text-primary hover:underline dark:text-foreground">
+                      <td className="py-3 text-right">
+                        <Link href={`/warranty/tickets/${ticket.id}`} className={pillLink}>
                           View
                         </Link>
                       </td>
@@ -246,23 +323,26 @@ export function HomeownerDashboard() {
               <Link href="/warranty/chat" className="font-medium text-primary underline dark:text-foreground">Start a warranty request</Link>
             </p>
           )}
-          <Link href="/warranty/tickets" className="mt-4 inline-block text-sm font-medium text-primary hover:underline dark:text-foreground">
+          <Link href="/warranty/tickets" className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-[#00729e] hover:underline dark:text-[#90e0ef]">
             See all warranty claims
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </section>
 
         {/* Coming up */}
         <section aria-labelledby="coming-up" className={cn(card, "xl:col-span-2")}>
-          <h2 id="coming-up" className="text-lg font-bold text-foreground">Coming up</h2>
-          <p className="text-sm text-muted-foreground">
-            {dueThisMonth} maintenance {dueThisMonth === 1 ? "task" : "tasks"} due in {monthName}
-          </p>
-          <ul className="mt-3 divide-y">
+          <SectionTitle
+            id="coming-up"
+            icon={CalendarClock}
+            title="Coming up"
+            hint={`${dueThisMonth} maintenance ${dueThisMonth === 1 ? "task" : "tasks"} due in ${monthName}`}
+          />
+          <ul className="mt-4 divide-y">
             {maintenance.map((item) => (
-              <li key={`${item.name}-${item.due.toISOString()}`} className="flex items-center gap-3 py-2.5">
-                <span className="flex w-11 shrink-0 flex-col items-center rounded-md bg-muted py-1 leading-none">
-                  <span className="text-base font-bold tabular-nums text-foreground">{item.due.getDate()}</span>
-                  <span className="text-[11px] text-muted-foreground">
+              <li key={`${item.name}-${item.due.toISOString()}`} className="flex items-center gap-3 py-3">
+                <span className="flex w-12 shrink-0 flex-col items-center gap-0.5 rounded-xl bg-[#00b4d8]/12 py-1.5 leading-none dark:bg-[#00b4d8]/15">
+                  <span className="text-lg font-bold tabular-nums text-[#00729e] dark:text-[#90e0ef]">{item.due.getDate()}</span>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {item.due.toLocaleDateString("en-US", { month: "short" })}
                   </span>
                 </span>
@@ -270,7 +350,7 @@ export function HomeownerDashboard() {
                   <span className="block truncate text-sm font-medium text-foreground">{item.name}</span>
                   <span className="block text-xs text-muted-foreground">Home care checklist</span>
                 </span>
-                <Link href={`/warranty/manual#${item.anchor}`} className="text-sm font-medium text-primary hover:underline dark:text-foreground">
+                <Link href={`/warranty/manual#${item.anchor}`} className={pillLink}>
                   View
                 </Link>
               </li>

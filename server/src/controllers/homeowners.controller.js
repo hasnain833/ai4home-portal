@@ -277,6 +277,8 @@ export const updateHomeowner = async (req, res) => {
 };
 
 async function findHomeownerProperty(session, homeownerId) {
+  // A homeowner can only reach their own home, never another homeowner's.
+  if (session.role === "HOMEOWNER" && homeownerId !== session.id) return null;
   return prisma.property.findFirst({
     where: { homeownerId, homeowner: { companyId: session.companyId, role: "HOMEOWNER" } },
     select: { id: true, photoUrl: true },

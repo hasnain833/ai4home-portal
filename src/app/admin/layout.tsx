@@ -7,14 +7,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "next-themes";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  LayoutDashboard,
+  LayoutGrid,
   Building2,
-  LogOut,
   Sun,
   Moon,
   Menu,
   X,
-  Loader2,
   LifeBuoy,
   CalendarRange,
   PanelLeftClose,
@@ -34,12 +32,14 @@ import { canAdmin, isPlatformUser, type AdminPermission } from "@/lib/admin-perm
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { BrandLogo } from "@/components/BrandLogo";
+import { SidebarAccount, SidebarBrand, SidebarSectionLabel, sidebarSectionFor } from "@/components/layout/SidebarParts";
 import { PermissionDenied } from "@/components/auth/PermissionDenied";
+import { PageLoader } from "@/components/ui/page-loader";
 
 // `perm`: the Super Staff areas that open the page (any one is enough);
 // null means Super Admin only. The server enforces the same areas.
 const adminNavItems: { name: string; href: string; icon: LucideIcon; perm: AdminPermission[] | null }[] = [
-  { name: "Overview", href: "/admin", icon: LayoutDashboard, perm: ["companies.view"] },
+  { name: "Overview", href: "/admin", icon: LayoutGrid, perm: ["companies.view"] },
   { name: "Companies", href: "/admin/companies", icon: Building2, perm: ["companies.view"] },
   { name: "Business Leads", href: "/admin/leads", icon: Target, perm: ["b2b"] },
   { name: "Nurture", href: "/admin/nurture", icon: Route, perm: ["b2b"] },
@@ -113,9 +113,7 @@ export default function AdminLayout({
 
   if (!mounted || isLoading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-[#b48c3c]" />
-      </div>
+      <PageLoader />
     );
   }
 
@@ -138,23 +136,7 @@ export default function AdminLayout({
             className={`flex h-16 items-center mt-2 ${
               sidebarExpanded ? "justify-between px-4" : "justify-center px-2"
             }`}>
-            <div className="flex min-w-0 items-center gap-3">
-              <BrandLogo
-                onDark
-                alt="AI4HB — AI For Home Builders"
-                className="h-11 w-auto shrink-0 object-contain"
-              />
-              {sidebarExpanded && (
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold tracking-tight text-zinc-100">
-                    Aiforhomebuilder
-                  </p>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#b48c3c]">
-                    Super Admin
-                  </span>
-                </div>
-              )}
-            </div>
+            <SidebarBrand name="Aiforhomebuilder" subtitle={user?.isSuperAdmin ? "Super Admin" : "Super Staff"} expanded={sidebarExpanded} />
             {sidebarExpanded && (
               <Button
                 variant="ghost"
@@ -185,11 +167,14 @@ export default function AdminLayout({
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 space-y-2 p-3 overflow-y-auto no-scrollbar">
-            {navItems.map((item) => {
+          <nav className="flex-1 space-y-1 p-3 overflow-y-auto no-scrollbar">
+            {navItems.map((item, index) => {
               const isActive = pathname === item.href;
+              const section = sidebarSectionFor(item.href, navItems[index - 1]?.href);
               return (
-                <Link key={item.name} href={item.href}>
+                <div key={item.name}>
+                {section && <SidebarSectionLabel label={section} expanded={sidebarExpanded} first={index === 0} />}
+                <Link href={item.href} className="block">
                   <motion.div
                     whileHover={{ x: 4 }}
                     transition={{ duration: 0.2 }}
@@ -205,6 +190,7 @@ export default function AdminLayout({
                     {sidebarExpanded && <span className="truncate">{item.name}</span>}
                   </motion.div>
                 </Link>
+                </div>
               );
             })}
           </nav>
@@ -228,36 +214,13 @@ export default function AdminLayout({
                 (theme === "dark" ? "Light Mode" : "Dark Mode")}
             </Button>
 
-            <div
-              className={`w-full flex items-center rounded-xl bg-white/5 border border-white/5 py-2.5 text-sm transition-all ${
-                sidebarExpanded ? "justify-between gap-3 px-3" : "justify-center px-0"
-              }`}>
-              <div className="flex items-center gap-3 overflow-hidden">
-                <div className="h-8 w-8 rounded-full bg-zinc-800 flex items-center justify-center shrink-0 border border-white/10">
-                  <span className="text-xs font-bold text-zinc-300">SA</span>
-                </div>
-                {sidebarExpanded && (
-                  <div className="flex-1 text-left overflow-hidden">
-                    <p className="text-xs font-semibold text-white truncate">
-                      {user?.name || "System Admin"}
-                    </p>
-                    <p className="text-[10px] text-white/60 uppercase tracking-wider">
-                      {user?.isSuperAdmin ? "Root Access" : "Staff"}
-                    </p>
-                  </div>
-                )}
-              </div>
-              {sidebarExpanded && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={logout}
-                  className="h-8 w-8 text-white/80 hover:text-white hover:bg-white/10 shrink-0"
-                  title="Logout">
-                  <LogOut className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
+            <SidebarAccount
+              initials={(user?.name || "SA").split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
+              name={user?.name || "System Admin"}
+              online
+              expanded={sidebarExpanded}
+              onSignOut={logout}
+            />
           </div>
         </div>
       </motion.aside>
@@ -301,18 +264,7 @@ export default function AdminLayout({
                 className="fixed top-0 left-0 z-50 h-full w-72 bg-sidebar text-white shadow-2xl md:hidden">
                 <div className="flex h-full flex-col">
                   <div className="flex h-16 items-center justify-between px-4 mt-2">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <BrandLogo
-                        onDark
-                        alt="AI4HB — AI For Home Builders"
-                        className="h-11 w-auto shrink-0 object-contain"
-                      />
-                      <div className="flex min-w-0 flex-col leading-tight">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#b48c3c]">
-                          Super Admin
-                        </span>
-                      </div>
-                    </div>
+                    <SidebarBrand name="Aiforhomebuilder" subtitle={user?.isSuperAdmin ? "Super Admin" : "Super Staff"} />
                     <Button
                       variant="ghost"
                       size="icon"
@@ -326,13 +278,16 @@ export default function AdminLayout({
                     <Separator className="bg-white/10" />
                   </div>
 
-                  <nav className="flex-1 space-y-2 p-3">
-                    {navItems.map((item) => {
+                  <nav className="flex-1 space-y-1 overflow-y-auto p-3 no-scrollbar">
+                    {navItems.map((item, index) => {
                       const isActive = pathname === item.href;
+                      const section = sidebarSectionFor(item.href, navItems[index - 1]?.href);
                       return (
+                        <div key={item.name}>
+                        {section && <SidebarSectionLabel label={section} first={index === 0} />}
                         <Link
-                          key={item.name}
                           href={item.href}
+                          className="block"
                           onClick={closeMobileSidebar}>
                           <div
                             className={`flex items-center space-x-3 rounded-md px-3 py-2 text-sm font-medium transition-all ${
@@ -344,6 +299,7 @@ export default function AdminLayout({
                             <span>{item.name}</span>
                           </div>
                         </Link>
+                        </div>
                       );
                     })}
                   </nav>
@@ -362,13 +318,12 @@ export default function AdminLayout({
                       )}
                       {theme === "dark" ? "Light Mode" : "Dark Mode"}
                     </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={logout}
-                      className="w-full justify-start text-white/80 hover:bg-white/10 hover:text-white">
-                      <LogOut className="h-4 w-4 mr-3" />
-                      Logout
-                    </Button>
+                    <SidebarAccount
+                      initials={(user?.name || "SA").split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
+                      name={user?.name || "System Admin"}
+                      online
+                      onSignOut={logout}
+                    />
                   </div>
                 </div>
               </motion.aside>
