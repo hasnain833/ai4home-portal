@@ -55,8 +55,8 @@ export async function deleteDocument(companyId, documentId) {
 
 const CANDIDATES = 20;
 const RRF_K = 50;
-// About 15k tokens: a library this small is read whole, so no passage can be missed.
-export const WHOLE_LIBRARY_CHARS = 60_000;
+// Up to about 80k tokens or 90 pages: a library this small is read whole, so no passage can be missed.
+export const WHOLE_LIBRARY_CHARS = 200_000;
 
 /** Reciprocal rank fusion: a passage high in either list comes first. */
 export function fuseRanks(lists, k, idOf = (r) => r.id) {

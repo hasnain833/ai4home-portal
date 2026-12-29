@@ -3,6 +3,7 @@ import prisma from "../../lib/prisma.js";
 import { upsertChunks } from "../../services/warranty-vector.service.js";
 import { deadLetterJob } from "../../lib/dead-letter.js";
 import { resolveDownloadUrl } from "../../lib/storage.js";
+import { pageReader } from "../../lib/document-text.js";
 import { buildChunks } from "./kb-ingest.js";
 import { clearCardCache } from "../../lib/warranty-cards.js";
 
@@ -20,7 +21,7 @@ export async function runWarrantyKbIngestion(documentId, companyId) {
     if (!sourceUrl) {
       throw new Error("Document file is missing from storage.");
     }
-    const chunks = await buildChunks(sourceUrl, doc.name);
+    const chunks = await buildChunks(sourceUrl, doc.name, pageReader(companyId));
 
     if (!chunks.length) {
       await prisma.warrantyKB.update({

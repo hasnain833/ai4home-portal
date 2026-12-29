@@ -1,4 +1,4 @@
-import { toAnthropicMessages, toolCall } from "./llm.js";
+import { meterAtEnd, toAnthropicMessages, toolCall } from "./llm.js";
 import { countConversationPhotos, MAX_PHOTOS_PER_CLAIM } from "../services/warranty-photos.service.js";
 import { effortForPhase } from "./ai-config.js";
 import prisma from "./prisma.js";
@@ -11,6 +11,7 @@ import { ticketRef } from "./ticket-number.js";
 import {
   SEVERITY,
   detectHazard,
+  mayLeakUnlitGas,
   homeownerText,
   safetyLine,
   mentionsSafetyAction,
@@ -239,7 +240,7 @@ async function retrieveContext({ companyId, question, warrantyQuestion = null, c
         status: "ok",
         whole,
         context:
-          `${results.length} passage(s) from the builder's warranty documents are in the reference block of the homeowner's latest turn. ` +
+          `${results.length} passage(s) from the builder's warranty documents are in the reference block ${whole ? "at the top" : "of the homeowner's latest turn"}. ` +
           `List the numbers of any you rely on in "sources".`,
         results,
       };
@@ -276,7 +277,7 @@ function withReferences(messages, results) {
 }
 
 // Homeowner free text lives in the conversation, not the system prompt.
-const UNTRUSTED_STATE_KEYS = ["issueSummary", "pendingSummary", "symptom", "location", "lookupFailed", "kbRefs", "pendingFiling", "attemptedSteps", "verify", "codeSentTo", "codesSent"];
+const UNTRUSTED_STATE_KEYS = ["askedOnly", "issueSummary", "pendingSummary", "symptom", "location", "lookupFailed", "kbRefs", "pendingFiling", "attemptedSteps", "verify", "codeSentTo", "codesSent"];
 
 export function promptState(issueState = {}) {
   const safe = { ...issueState };
@@ -559,7 +560,9 @@ async function newIssueConversation({ company, convo, noWrites }) {
   return noWrites ? { ...data, id: convo.id, ticketId: null } : prisma.warrantyConversation.create({ data });
 }
 
-export async function processWarrantyTurn(turn) {
+export const processWarrantyTurn = (turn) => meterAtEnd(() => runWarrantyTurn(turn));
+
+async function runWarrantyTurn(turn) {
   const { company, convo, newMsg, sandboxMode = false, draftPrompts = null, sandboxCommunityId = null, photoStepDone = false, portalHomeowner = false, signedIn = false, visitor = null } = turn;
   const noWrites = sandboxMode || Boolean(visitor);
   const transcript = [...(convo.transcript || []), { role: "user", content: newMsg, at: new Date().toISOString() }];
@@ -627,7 +630,7 @@ export async function processWarrantyTurn(turn) {
 
   // A new problem after filing gets its own conversation.
   if (issueFiled && reading?.newIssue) {
-    return processWarrantyTurn({ ...turn, convo: await newIssueConversation({ company, convo, noWrites }) });
+    return runWarrantyTurn({ ...turn, convo: await newIssueConversation({ company, convo, noWrites }) });
   }
 
   if (reading?.language) issueState.language = reading.language;
@@ -645,8 +648,17 @@ export async function processWarrantyTurn(turn) {
     issueState.issueSummary = withoutEmail.slice(0, 600);
   }
 
-  const hazard = detectHazard(said);
+  // "Are leaks covered?" is not a leak. Life-safety words always count.
+  if (reading?.warrantyQuestion && !reading.describesIssue && detectHazard(newMsg)?.severity === SEVERITY.CONTAINMENT) {
+    issueState.askedOnly = [...(issueState.askedOnly || []), newMsg.trim()].slice(-20);
+  }
+  const hazard = detectHazard((issueState.askedOnly || []).reduce((text, q) => text.replace(q, () => ""), said));
+  // A question about cover is not a problem to fix or log.
+  const onlyAsking = !hazard && !issueFiled && Boolean(reading?.warrantyQuestion || reading?.nothingWrong) && !reading.describesIssue && !reading.wantsTicket;
+  if (onlyAsking && reading.nothingWrong) delete issueState.issueSummary;
+  const noIssue = onlyAsking && !issueState.issueSummary;
   const oddFlame = !hazard && /\bflames?\b/i.test(said);
+  const askGas = !hazard && !issueState.gasAsked && mayLeakUnlitGas(said);
   // Advice is per hazard: a new or worse one (a leak, then sparking) gets its own step.
   const advisedFor = (h) => Boolean(h && issueState.safetyAdvised && issueState.hazardKey === h.key);
 
@@ -852,7 +864,7 @@ export async function processWarrantyTurn(turn) {
     }
   }
 
-  if (propertyId && issueState.issueSummary && (currentPhase === "INTAKE" || currentPhase === "IDENTIFY")) {
+  if (propertyId && (issueState.issueSummary || reading?.warrantyQuestion) && (currentPhase === "INTAKE" || currentPhase === "IDENTIFY")) {
     currentPhase = "DIAGNOSE";
   }
 
@@ -860,6 +872,10 @@ export async function processWarrantyTurn(turn) {
   let photoPending = false;
   let answerToo = false;
   if (issueState.photoStep === "REQUESTED" && !ticketId && !sandboxMode) {
+    if (noIssue && reading.nothingWrong) {
+      for (const key of Object.keys(issueState)) if (!IDENTITY_KEYS.includes(key) && key !== "askedOnly") delete issueState[key];
+      return finish("No problem, I haven't logged anything. If something needs fixing later, just tell me here.", "INTAKE");
+    }
     const newEmergency = hazard?.severity === SEVERITY.EMERGENCY && !advisedFor(hazard);
     // Fixed after all: nothing to log.
     if (!newEmergency && signals.fixed && !signals.still && !issueState.confirmFixed) {
@@ -968,7 +984,7 @@ export async function processWarrantyTurn(turn) {
       : [];
     const issueCard = cardSet.cards.get(issueState.topicId);
     if (issueCard) limits = { ...limits, turns: questionLimit(limits.turns, questionsFor(issueCard, cardSet.questionChunks).length) };
-    const safeToGuide = !oddFlame && hazard?.severity !== SEVERITY.EMERGENCY && issueState.statedPriority !== "URGENT";
+    const safeToGuide = !oddFlame && !askGas && hazard?.severity !== SEVERITY.EMERGENCY && issueState.statedPriority !== "URGENT";
     if (currentPhase === "DIAGNOSE" && safeToGuide && turnCard === issueCard && canSelfFix(turnCard)) {
       const steps = guideSteps(turnCard, cardSet.guide);
       const tried = issueState.guide?.tried || [];
@@ -1055,7 +1071,7 @@ export async function processWarrantyTurn(turn) {
   const { still: problemStillPresent, fixed: problemFixed } = signals;
   // Checked before counting this turn, so the last question is still sent.
   const awaitingOutcome = stepCompleted && !problemStillPresent && (issueState.diagnoseTurns || 0) < limits.turns + 2;
-  const mustHandOff = currentPhase === "DIAGNOSE" && !problemFixed && (
+  const mustHandOff = currentPhase === "DIAGNOSE" && !problemFixed && !noIssue && (
     guide.logging ||
     (diagnosisStuck(issueState, limits) && !awaitingOutcome) ||
     // Every step tried and nothing left to ask.
@@ -1100,6 +1116,15 @@ export async function processWarrantyTurn(turn) {
   if (needsCode && currentPhase !== "DIAGNOSE" && !issueState.propertyChoices) {
     system += "\n\nTo find their file, ask only for the email address on it, never the street address. The system then emails a 6-digit code to check it is them.";
   }
+  if (reading?.warrantyQuestion && !issueState.issueSummary) {
+    system += "\n\nThey only asked about the warranty and reported no problem. Answer that, do not assume anything is broken, and offer help if something is wrong.";
+  }
+  if (askGas && currentPhase === "DIAGNOSE") {
+    issueState.gasAsked = true;
+    system += "\n\nA burner that will not light can let out gas. In this reply use action respond and do only two things: tell them to turn the control off and stop trying to light it, and ask whether they smell gas. Give no other step or question yet.";
+  } else if (issueState.gasAsked && !hazard) {
+    system += "\n\nThey were asked whether they smell gas. If they say yes or are not sure, use action escalate_emergency: everyone out first, then call from outside. If they say no, carry on and do not ask again. If they did not answer it, ask it again before anything else.";
+  }
   if (oddFlame && currentPhase !== "INTAKE") {
     system += "\n\nThey describe an odd burner or appliance flame. Give no repair or cleaning steps for it: ask once whether they smell gas or feel unwell, tell them to keep it switched off, and move to logging it.";
   }
@@ -1135,8 +1160,11 @@ export async function processWarrantyTurn(turn) {
 
   const input = await toolCall({
     companyId: company.id,
-    system,
-    messages: withReferences(messages, kbHits),
+    // The whole library goes first and is cached, so follow-up questions cost about a tenth.
+    system: readWhole
+      ? [{ type: "text", text: referenceBlock(kbHits), cache_control: { type: "ephemeral" } }, { type: "text", text: system }]
+      : system,
+    messages: readWhole ? messages : withReferences(messages, kbHits),
     tool,
     maxTokens: 900,
     effort: effortForPhase(currentPhase),
@@ -1171,11 +1199,15 @@ export async function processWarrantyTurn(turn) {
   const nextStep = guide.left.find((s) => !stepsDone.includes(s)) || null;
   // They had done every step before asking us.
   const askedOutcome = String(transcript.findLast((t) => t.role === "agent")?.content || "").includes(OUTCOME_QUESTION);
-  const forceHandoff = mustHandOff || (guide.left.length > 0 && !nextStep && !problemFixed) ||
+  if (noIssue && currentPhase === "DIAGNOSE" && input.action !== "escalate_emergency") {
+    input.action = "respond";
+    input.transition_phase = "STAY";
+  }
+  const forceHandoff = mustHandOff || (guide.left.length > 0 && !nextStep && !problemFixed && !noIssue) ||
     // Asked once and still not clearly fixed (a leak held by a shut valve): log it, never ask again.
     (askedOutcome && !problemFixed && (input.action === "mark_resolved" || (input.transition_phase === "RESOLVE" && !nextStep)));
   // The turn that finds the home does not count.
-  if (currentPhase === "DIAGNOSE" && !issueState.justIdentified) issueState.diagnoseTurns = (issueState.diagnoseTurns || 0) + 1;
+  if (currentPhase === "DIAGNOSE" && !issueState.justIdentified && !onlyAsking) issueState.diagnoseTurns = (issueState.diagnoseTurns || 0) + 1;
   if (currentPhase === "DIAGNOSE" && input.action !== "escalate_emergency") {
     // Neither completing a step nor failing it is proof of a fixed problem.
     if (input.action === "mark_resolved" && !problemFixed && (problemStillPresent || stepBlocked || stepCompleted)) {
@@ -1289,6 +1321,9 @@ export async function processWarrantyTurn(turn) {
       replyText = await escalate(reason, input.message || "");
       if (ticketId || filedThisTurn) nextPhase = "RESOLVE";
       else if (!homeownerId) nextPhase = "IDENTIFY";
+    } else if (askGas && input.message) {
+      // The gas question goes out alone: photos or a ticket wait for the answer.
+      replyText = input.message;
     } else if (input.transition_phase === "RESOLVE") {
       nextPhase = "RESOLVE";
       if (!ticketId && !sandboxMode && propertyId && !issueState.photoStep) {

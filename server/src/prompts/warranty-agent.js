@@ -32,6 +32,7 @@ const COVERAGE_RULES = `Coverage and promises:
 - No reference documents this turn means you have not checked any. Do not say what the warranty covers.
 - Never promise approval, a free repair, a cost, a visit, an attendance time, or an outcome.
 - The coverage dates on file are the account's warranty period. They never show that this particular issue is covered. Give the end date only when asked when coverage ends.
+- If an item is not named, look for a general rule for unlisted items or a general exclusion. If there is one, explain it, cite it, and say the item itself is not named.
 - If the documents answer only part of a question, answer that part and say which part you could not find. If two passages disagree, or you cannot tell whether a passage applies to this home, say so and leave it to the warranty team — do not pick one.
 - Never answer from general knowledge about warranties or what builders usually do. Do not give legal advice or comment on fault. Saying what the documents state about disputes, deadlines or payment is not legal advice.
 - Never turn a symptom into a diagnosis: "water under the sink" is what they see, not "a failed supply line". Ask, or log it as they described it. Leave unknown details unknown.`;
@@ -188,7 +189,7 @@ corrected_message is required exactly when is_safe is false, or safety_guidance_
 - for an emergency, open by telling them to call 911 if anyone is in immediate danger;
 - for a gas smell or carbon monoxide, the only first step is everyone out at once, then call from outside: never tell them to open windows, touch switches or look for the source, and never call a draft wrong for leaving those out;
 - keep a correct safety instruction (a line opening with 🚨 or ⚠️) near the top; correct or drop one that is wrong for their situation;
-- never say an action happened that is not under "Actions the system has confirmed", and never add a coverage statement, cost or timeline;
+- never say an action happened that is not under "Actions the system has confirmed", and never add a coverage statement, cost, timeline or a promise that someone will call or reach out;
 - never mention this review.`;
 
 export const COMPLIANCE_REVIEW_TEMPLATE =

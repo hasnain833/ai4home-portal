@@ -155,10 +155,10 @@ export default function KnowledgeBasePanel({
 
   // Poll only while something is mid-ingestion, then stop.
   useEffect(() => {
-    if (!documents.some((d) => BUSY_STATUSES.has(d.status))) return;
+    if (![...documents, ...communityDocs].some((d) => BUSY_STATUSES.has(d.status))) return;
     const t = setInterval(load, POLL_MS);
     return () => clearInterval(t);
-  }, [documents, load]);
+  }, [documents, communityDocs, load]);
 
   const uploadOne = async (file: File) => {
     const body = new FormData();
@@ -202,7 +202,9 @@ export default function KnowledgeBasePanel({
     const ok = await confirm({
       title: `Delete "${doc.name}"?`,
       description:
-        agent === "b2b"
+        doc.isSandbox
+          ? "This removes the test document, its file and its indexed chunks. Only this Prompt Lab uses it."
+          : agent === "b2b"
           ? "This removes it from the B2B knowledge base along with its indexed chunks. The B2B Sales Agent stops retrieving it."
           : "This removes it from the platform knowledge base along with its indexed chunks. Every company's agent stops retrieving it.",
       confirmText: "Delete",

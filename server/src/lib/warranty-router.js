@@ -34,6 +34,7 @@ function systemPrompt(cards, currentTopicId, questions, issueFiled, steps, photo
       ? "new_issue: a ticket is already filed for the problem in this chat. True ONLY if the latest message reports a clearly different, unrelated problem. " +
         "More detail, a follow-up question, or the same problem getting worse or coming back is false. When unsure, false."
       : "new_issue: always false.",
+    "nothing_wrong: true ONLY if the latest message says there is no problem to report, for example they were only asking. A problem that is now fixed is false.",
     "wants_ticket: true ONLY if the latest message says in words that they want it logged, a ticket, a person or a visit, or that they refuse to try more. " +
       "Saying a step did not help, does not apply, cannot be done, or that it is still broken is false.",
     questions.length
@@ -88,6 +89,7 @@ export async function routeTopic({ companyId, cards, recent = "", newMsg = "", c
             problem: { type: "string", enum: ["unknown", "fixed", "still_happening", "back"] },
             describes_issue: { type: "boolean" },
             new_issue: { type: "boolean" },
+            nothing_wrong: { type: "boolean" },
             wants_ticket: { type: "boolean" },
             worked_step: { type: "integer" },
             photos_done: { type: "boolean" },
@@ -112,6 +114,7 @@ export async function routeTopic({ companyId, cards, recent = "", newMsg = "", c
     problem: input.problem ?? "unknown",
     describesIssue: input.describes_issue === true,
     newIssue: issueFiled && input.new_issue === true,
+    nothingWrong: input.nothing_wrong === true && input.describes_issue !== true,
     wantsTicket: input.wants_ticket === true,
     workedStep: steps[input.worked_step] ?? null,
     photosDone: photosAsked && input.photos_done === true,

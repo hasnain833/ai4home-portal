@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  experimental: { proxyTimeout: 120_000 },
+  // The saved dev cache kept going bad: existing pages returned 404 until .next was deleted.
+  experimental: { proxyTimeout: 120_000, turbopackFileSystemCacheForDev: false },
   async rewrites() {
     return process.env.NODE_ENV === "development" && process.env.BACKEND_URL
       ? [

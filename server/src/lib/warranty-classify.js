@@ -23,7 +23,6 @@ const EMERGENCY_PATTERNS = [
   /\bon\s+fire\b/i,
   /\bcaught\s+fire\b/i,
   /\bsmoke\s*(is\s*)?(coming|filling|pouring|billowing)\b/i,
-  /\b(sparks?|sparking|arcing)\b/i,
   /\bactive(ly)?\s*flood/i,
   /\bflooding\b/i,
   /\bburst\s*pipe\b/i,
@@ -95,7 +94,7 @@ const CLASSIFY_TOOL = {
       is_emergency: {
         type: "boolean",
         description:
-          "True only for a life-safety emergency happening right now: gas leak, carbon monoxide, fire, smoke, sparks, active flooding, sewage backup, exposed live wiring, or structural collapse. " +
+          "True only for a life-safety emergency happening right now: gas leak, carbon monoxide, fire, smoke, sparks (not a gas burner's own igniter), active flooding, sewage backup, exposed live wiring, or structural collapse. " +
           "False for a water stain, a drip, a leak that is slow or shut off, rain coming through a roof with nobody in danger, a breaker that keeps tripping, or a dead light or outlet.",
       },
       summary: {

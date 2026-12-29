@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { hasCredits } from "../lib/credits.js";
 import { dailyLimitReached } from "../lib/plan-limits.js";
 import {
@@ -58,16 +59,39 @@ async function requestWithRetry(cfg, payload, startedAt) {
   }
 }
 
+const turnMetering = new AsyncLocalStorage();
+
+/** AI calls made inside `work` don't wait for their usage to be saved; all of it is saved before this returns. */
+export async function meterAtEnd(work) {
+  const pending = [];
+  try {
+    return await turnMetering.run(pending, work);
+  } finally {
+    await Promise.all(pending);
+  }
+}
+
+function meter(...args) {
+  const saved = recordAiUsage(...args);
+  const pending = turnMetering.getStore();
+  return pending ? void pending.push(saved) : saved;
+}
+
+async function aiAllowed(companyId) {
+  const [credits, capped] = await Promise.all([hasCredits(companyId), dailyLimitReached(companyId, "AI")]);
+  return credits && !capped;
+}
+
 async function requestComplete({ cfg, companyId, payload, source }) {
   const startedAt = Date.now();
   let data = await requestWithRetry(cfg, payload, startedAt);
-  await recordAiUsage(companyId, cfg, data?.usage, source);
+  await meter(companyId, cfg, data?.usage, source);
   if (data?.stop_reason !== "max_tokens") return data;
 
   const label = payload.tools ? `tool call "${payload.tools[0].name}"` : "reply";
   console.warn(`[LLM] Anthropic ${label} was cut off at ${payload.max_tokens} tokens; asking again with twice the room.`);
   data = await requestWithRetry(cfg, { ...payload, max_tokens: payload.max_tokens * 2 }, startedAt);
-  await recordAiUsage(companyId, cfg, data?.usage, source);
+  await meter(companyId, cfg, data?.usage, source);
   if (data?.stop_reason !== "max_tokens") return data;
   console.error(`[LLM] Anthropic ${label} was cut off again; not using it.`);
   return null;
@@ -90,16 +114,16 @@ async function callAnthropic({ cfg, companyId, system, user, messages, maxTokens
   return text;
 }
 
-export async function chat({ companyId, system, user, messages, maxTokens = 700, source = null }) {
+export async function chat({ companyId, system, user, messages, maxTokens = 700, fast = false, source = null }) {
   // Same as "no provider": callers already handle null. Customer chats send their own holding reply.
-  if (!(await hasCredits(companyId)) || (await dailyLimitReached(companyId, "AI"))) return null;
+  if (!(await aiAllowed(companyId))) return null;
   const cfg = await resolveAiConfig();
   if (!cfg.provider) {
     console.warn(`[LLM] No AI provider available for company=${companyId} (${cfg.reason}).`);
     return null;
   }
   try {
-    return await callAnthropic({ cfg, companyId, system, user, messages, maxTokens, source });
+    return await callAnthropic({ cfg: fast ? toFastTier(cfg) : cfg, companyId, system, user, messages, maxTokens, source });
   } catch (err) {
     console.error("[LLM] Anthropic exception:", err.message);
     return null;
@@ -134,7 +158,7 @@ export async function toolCall({
   effort,
   source = null,
 }) {
-  if (!(await hasCredits(companyId)) || (await dailyLimitReached(companyId, "AI"))) return null;
+  if (!(await aiAllowed(companyId))) return null;
   let cfg = await resolveAiConfig();
   if (!cfg.provider) {
     console.warn(`[LLM] No AI provider available for company=${companyId} (${cfg.reason}).`);

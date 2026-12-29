@@ -53,8 +53,12 @@ interface Document {
   size: string;
   sizeBytes: number;
   uploaded: string;
+  status: string;
+  error?: string | null;
   community?: { id: string; name: string; color: string } | null;
 }
+
+const BUSY = ["PENDING", "INDEXING"];
 
 export default function KnowledgeBasePage() {
   const { user } = useAuth();
@@ -78,7 +82,7 @@ export default function KnowledgeBasePage() {
     try {
       // Each list loads on its own, so one failing still shows the other.
       const [data, payload] = await Promise.all([
-        api.get<{ id: string; name: string; size: string; createdAt: string; community?: Document["community"] }[]>("/api/knowledge-base").catch(() => null),
+        api.get<{ id: string; name: string; size: string; createdAt: string; status: string; error?: string | null; community?: Document["community"] }[]>("/api/knowledge-base").catch(() => null),
         api.get<Community[] | { communities?: Community[] }>("/api/communities").catch(() => null),
       ]);
 
@@ -90,6 +94,8 @@ export default function KnowledgeBasePage() {
             size: d.size,
             sizeBytes: 0,
             uploaded: new Date(d.createdAt).toLocaleDateString(),
+            status: d.status,
+            error: d.error,
             community: d.community,
           })),
         );
@@ -107,6 +113,14 @@ export default function KnowledgeBasePage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load data on mount/change
     fetchData();
   }, []);
+
+  // Refresh only while a document is still being read.
+  const reading = documents.some((d) => BUSY.includes(d.status));
+  useEffect(() => {
+    if (!reading) return;
+    const timer = setInterval(fetchData, 4000);
+    return () => clearInterval(timer);
+  }, [reading]);
 
   const filteredDocuments = documents.filter(
     (doc) =>
@@ -150,6 +164,8 @@ export default function KnowledgeBasePage() {
               size: d.size,
               sizeBytes: file.size,
               uploaded: new Date(d.createdAt).toLocaleDateString(),
+              status: d.status,
+              error: d.error,
               community: d.community,
             },
             ...prev,
@@ -338,6 +354,11 @@ export default function KnowledgeBasePage() {
                                 <span className="truncate max-w-50">
                                   {doc.name}
                                 </span>
+                                {doc.status !== "READY" && (
+                                  <Badge variant={doc.status === "FAILED" ? "destructive" : "secondary"} title={doc.error || undefined}>
+                                    {doc.status === "FAILED" ? "Could not be read" : "Reading…"}
+                                  </Badge>
+                                )}
                               </div>
                             </TableCell>
                             <TableCell>

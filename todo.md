@@ -1,6 +1,6 @@
 # TODO: AI4HB portal
 
-Open work, plus a short "Done" list of work waiting for commit and testing. Last checked against the code: Dec 21, 2026. What is deployed, and the live Stripe, Brevo and Telnyx settings, can't be seen from the code and were not checked.
+Open work only: finished work is in the git history. Last checked against the code: Dec 29, 2026. What is deployed, and the live Stripe, Brevo and Telnyx settings, can't be seen from the code and were not checked.
 
 Each item has 3 tags:
 - **Priority:** `High` (fix soon, real risk to users or revenue), `Medium` (should do), `Low` (later or optional)
@@ -17,7 +17,7 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Now: staging works. A separate Salesforce org installed our test package and connected (Dec 21). That app, its keys and its package are for staging only and will not be released. Production will use the client's Salesforce org and keys.
   - Effect: until the client's org has the same setup, builders on production can't connect from their own Salesforce org.
   - Fix, in this order:
-    1. Commit and deploy the refresh token fix (see Done, Dec 21). Without it, a connection stops working within hours.
+    1. Deploy the refresh token fix (committed). Without it, a connection stops working within hours. A connection that already fails must be reconnected once.
     2. Check the client's app: type (External Client App or older Connected App), Distribution State, and whether another org can already sign in with it. If it can, skip steps 3 and 4.
     3. In the client's org: set the app to Packaged, turn on Dev Hub, and link a namespace from a second Developer Edition org. `ai4hb` is already used by staging, so plan on another name.
     4. Build the package from the client's app, test it from a separate org, then release it. A released version can't be deleted.
@@ -30,42 +30,44 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Now: one Telnyx number and one brand text for AI4HB (B2B) and every builder.
   - Effect: carriers may filter or suspend the number. Then SMS stops for every builder and for B2B at the same time.
   - Fix: ask Telnyx how the 10DLC registration is classed, and what is needed for one brand sending for many builders.
+  - Also check the campaign's daily carrier limit (often about 2,000 a day to T-Mobile). All builders' daily SMS limits together must fit inside it. If not, lower the per-builder limit or add a second shared number.
 
-- [ ] **Production database: add `Company.limits` before deploying** `High` `Ops` `Minor change`
-  - Now: the Super Admin billing controls (Dec 21) read a new nullable JSON column, `Company.limits`. It is on staging only.
-  - Need: run `prisma db push` on the production database before the new code goes live. It only adds one empty column.
-- [x] **Production database: add `User.alertPrefs` before deploying** `High` `Ops` `Minor change`
-  - Now: the column was added to staging on Dec 14 (`prisma db push`) for the homeowner alert settings. Production does not have it.
-  - Effect: Prisma reads every `User` column by default, so if this code reaches production first, sign-in and most pages fail.
-  - Fix: run `prisma db push` against production right before the deploy (the column is nullable, so no data is touched).
+- [ ] **Production database: add `Company.limits` and the `CreditGrant` table before deploying** `High` `Ops` `Minor change`
+  - Now: the code reads a nullable JSON column, `Company.limits` (Super Admin billing controls), and the `CreditGrant` table (credits that expire). Newer code also needs `User.alertPrefs` and the `WarrantyGuideStep` table. All of them are on staging. Production was not checked.
+  - Fix, in this order: run `prisma db push` on production and stop if it warns about data loss; turn each company's credit balance into grants (next item); deploy; restart the API so the new routes and the daily credit-expiry job load.
+  - After the deploy: companies that signed up before Dec 21 may still have Sales off (switch it on in Super Admin > Companies). Nurture messages due at that moment can go out up to 45 minutes late, once.
 
-- [x] **Warranty topic cards: deploy, then upload `cards.csv` to the platform** `High` `Feature` `Minor change`
-  - Now: the card router code was committed on Dec 17 (`96e5517`: `warranty-cards.js`, `warranty-router.js`, plus changes in `warranty-orchestrator.js`, `warranty-hazards.js`, `warranty-classify.js`, `kb-chunking.js`) but is not deployed. `kb/warranty/cards.csv` (56 cards) is uploaded only as a sandbox document under "Test new community" (checked in the staging database on Dec 21).
-  - Effect: if `cards.csv` is uploaded under "Platform (no community)" before the code is deployed, every company's live agent gets the cards as loose search text with no router.
-  - Fix: deploy the code first. Then upload `kb/warranty/cards.csv` in Prompt Lab under "Platform (no community)" and delete the sandbox copy. Never upload `kb/warranty/eval.csv`: it is the answer key.
+- [ ] **Production credits: turn each company's balance into grants** `High` `Ops` `Minor change`
+  - Now: credits are tracked as grants that expire. Staging's balances were converted on Dec 22 by a one-time script, now saved as `server/scripts/convert-credits.js`.
+  - Effect: without it, credits that production companies already hold have no expiry date.
+  - Fix: right after `prisma db push`, run `node --env-file=<env file> server/scripts/convert-credits.js`. It only shows what it would do; add `--apply` to write. It skips companies that already have grants. `creditBalanceMicros − creditPurchasedMicros` becomes a monthly grant (90 days) and `creditPurchasedMicros` a purchased grant (12 months), both counted from that day. A trial company's credits end with its trial. Then decide whether to reset companies to the new plan amounts (staging did this for Olson Homes: 42,000).
 
-- [x] **Stripe test account: $199 Basic prices, refund and dispute events** `High` `Ops` `Minor change`
-  - Done Dec 21 with `scripts/stripe-setup.js`.
+- [ ] **Warranty Agent: production setup** `High` `Ops` `Medium change`
+  - Now: the self-help guide (`kb/warranty/cards.csv`, 73 cards) is live on staging. The file is not in git, so it exists only on this computer and in staging.
+  - Effect: without the guide, the production agent can't walk homeowners through fixes. A wrong electrical or gas step could hurt someone.
+  - Fix, in this order: back up `cards.csv`; have a tradesperson review the steps; set `SESSION_SECRET` (at least 16 characters; the email code in the public chat needs it); update the database and deploy (see above); upload `cards.csv` in Prompt Lab under "Platform (no community)". Never upload `eval.csv`: it is the answer key.
+  - Then test the email code in the public chat, and upload one real builder warranty (ideally scanned or Word) and ask about it.
 
 - [ ] **Stripe live account: run the setup script** `High` `Ops` `Minor change`
   - Now: the **test** account is done (Dec 21): Basic is $199/$1,990, the billing portal offers the new prices, and the `https://app.ai4hb.com/api/billing/webhook` endpoint gets refund and dispute events. The live account was not checked.
   - Effect: if live has the old setup, Basic charges $99 and builders keep their credits after a refund.
   - Fix: deploy the Dec 21 code first, or a subscriber on the old $99 price is not recognised after the change. Create the live `/api/billing/webhook` endpoint if there is none. Then, with the live key and the live `STRIPE_PORTAL_CONFIGURATION_ID` (empty if there is none) in the env file, run `node --env-file=<env file> server/scripts/stripe-setup.js --live`. It can be run again safely.
+  - The same script also adds the `payment_intent.succeeded` event, which auto-recharge needs. Run it again on the **test** account too, after the deploy.
+  - Then set these in the live Stripe Dashboard (no code): Smart Retries, failed-payment and card-expiring emails, reminders for unpaid and overdue invoices, and cancel a subscription after a set number of days unpaid (the company then goes read-only, and an unpaid deal is lost).
 
-- [x] **Test the Dec 17 fixes in the browser** `High` `Test` `Medium change`
-  - Now: everything under "Done (Dec 17)" below was committed on Dec 17 (`96e5517`), but it is not tested in the browser and not deployed.
+- [ ] **Enterprise deals: test the full flow with Stripe** `High` `Test` `Minor change`
+  - Now: on Dec 25 (Stripe test mode, Olson Homes) the quote was sent and accepted, but the older code on app.ai4hb.com cancelled the new subscription as a "duplicate".
+  - Effect: a real Enterprise customer could lose their subscription right after accepting.
+  - Fix: deploy the latest code, then test again: accept a quote, pay the first invoice, and check the switch to Enterprise, the credit for unused card days and the setup fee line. Also create an account from a deal.
+
+- [ ] **Legal and tax before onboarding builders** `High` `Client` `Medium change`
+  - Now: the Terms and Privacy pages exist and are linked at sign-up. There is no data processing addendum (DPA), and no sales tax handling.
+  - Fix: add a DPA and link it at sign-up. Decide between Stripe Tax (`automatic_tax`) and "prices exclude tax". Collect the billing address and tax ID on Enterprise invoices.
+
+- [ ] **Test the Dec 21 fixes in the browser** `High` `Test` `Medium change`
+  - Now: the fixes are committed and their automated tests pass (run again Dec 29). Only the Salesforce token fix was tried live.
   - Effect: a broken flow reaches production with the next deploy.
-  - Fix: test the main flows on staging: a refund, a STOP reply, an announcement, a sales self-booking, a Salesforce sync, a warranty chat that says "it's back", and a repeat signup with an unconfirmed email. Then deploy.
-
-- [x] **Test the Dec 18 fixes in the browser** `High` `Test` `Minor change`
-  - Now: everything under "Done (Dec 18)" below was committed on Dec 18 (`efcc4db`), but it is not tested in the browser.
-  - Effect: a broken flow reaches production with the next deploy.
-  - Fix: on staging, switch off a warranty KB document and check the agent no longer quotes it; open the warranty dashboard for 7/30/90 days and check the cards agree; send an announcement by SMS to a phone another sender texted in the last 24 h and check it waits; as a homeowner, turn off "Service request replies" texts, have staff resolve a ticket, and check no text arrives (the email still does); open a lead whose phone is on the platform-wide suppression list and check the "Opted out on the shared number" line; as a homeowner with a leak, at the photo step type "skip, it's spraying now" and check the ticket is filed URGENT (filing sends real notifications: use a test homeowner); send 3 marketing texts to one test phone within 24 h and check the third is skipped with "Daily marketing text limit reached for this phone". Then deploy.
-
-- [ ] **Commit and test the Dec 21 fixes** `High` `Test` `Medium change`
-  - Now: everything under "Done (Dec 21)" below is on this computer only, not committed. The automated tests pass; nothing was tried in the browser, and only the Salesforce token fix was tried live.
-  - Effect: none of it reaches production until it is committed and deployed.
-  - Fix: commit, then on staging: sign up a new company and check Sales is on; refund a plan payment in Stripe test mode and check the credits go down (on localhost, run `stripe listen --forward-to` your local `/api/billing/webhook` first and use the secret it prints: Stripe's test webhook goes to app.ai4hb.com, not to localhost); send two warranty chat messages quickly and check both get an answer; tell the Sales Agent "don't contact me" and check both email and SMS are off for that lead. Nurture and rule changes need Inngest running, which sends real messages: use only a test lead.
+  - Fix: on staging: sign up a new company and check Sales is on; refund a plan payment in Stripe test mode and check the credits go down (on localhost, run `stripe listen --forward-to` your local `/api/billing/webhook` first and use the secret it prints: Stripe's test webhook goes to app.ai4hb.com, not to localhost); send two warranty chat messages quickly and check both get an answer; tell the Sales Agent "don't contact me" and check both email and SMS are off for that lead. Nurture and rule changes need Inngest running, which sends real messages: use only a test lead.
 
 ---
 
@@ -77,7 +79,7 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Fix: decide the data source per page (Knowledge Base, uploads per community/home), then let builders fill it in. Announcements also need a screen for the builder to post them.
 
 - [ ] **Homeowner alert settings are saved but not used** `Medium` `Feature` `Medium change`
-  - Now: Profile → Alert settings saves Email/Text choices (`User.alertPrefs`). Since Dec 18 "Service request replies" is applied (see "Done (Dec 18)"). Announcements, Notification schedule and Item maintenance have no homeowner sender yet, and the COE-based schedule is not sent.
+  - Now: Profile → Alert settings saves Email/Text choices (`User.alertPrefs`). Only "Service request replies" is applied. Announcements, Notification schedule and Item maintenance have no homeowner sender yet, and the COE-based schedule is not sent.
   - Effect: the other three switches do nothing until those messages exist.
   - Fix: when the homeowner announcement, COE schedule (daily job) and maintenance senders are built, check `homeownerWants(homeowner, key, channel)` from `lib/alert-prefs.js` in each.
 
@@ -118,15 +120,26 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Fix: tell the client that replies and bookings are the reliable numbers.
 
 - [ ] **Warranty topic cards: run the eval pack in Prompt Lab** `Medium` `Test` `Minor change`
-  - Now: `kb/warranty/eval.csv` has 18 cases (WR-2026-1001 to 1018). Only 1001, 1002, 1008 and 1014 have been run, plus the AC "not cooling" chat. Filing in the sandbox needs a homeowner email from the test community.
+  - Now: `kb/warranty/eval.csv` has 18 cases (WR-2026-1001 to 1018). Only 1001, 1002, 1008 and 1014 have been run, plus the AC "not cooling" chat. The guide has changed a lot since (self-help first, ticket last), so some expected answers may be out of date.
   - Effect: a card or router mistake on the other topics shows up only with a real homeowner.
-  - Fix: run all 18 cases in Prompt Lab under "Test new community"; check priority, trade, the first line (⚠️ for water or sewage, 🚨 for gas, fire, CO, electrical or structural) and that no ticket is filed on a guess.
+  - Fix: update the expected answers, then run all 18 cases in Prompt Lab under a test community ("Test new community" was deleted). Filing there needs a homeowner email from that community. Check priority, trade, the first line (⚠️ for water or sewage, 🚨 for gas, fire, CO, electrical or structural) and that no ticket is filed on a guess.
 
-- [ ] **Warranty topic cards: review leftovers** `Medium` `Bug` `Minor change`
-  - Now (the XLSX `Sheet:` prefix, row splitting, question de-duplication and card order were fixed on Dec 17; the card cache reset and photo-step routing on Dec 18, see "Done (Dec 18)"):
-    - When the homeowner goes vague mid-chat, the old card's priority and trade can carry over. A stated escalation ("it's spraying") is kept on purpose, even when the topic changes.
-  - Effect: a small edge case; not seen in the tests so far.
-  - Fix: decide whether an "unclear" route should clear `cardPriority`/`cardTrade` (keeping `statedPriority`); otherwise close this item.
+- [ ] **SaaS numbers: check real costs and limits** `Medium` `Ops` `Minor change`
+  - Now: prices and limits aim to keep our real cost at 30% of the plan price or less. Some inputs are estimates.
+  - Effect: if they are wrong, a plan earns less than planned.
+  - Fix: check that Brevo's monthly send limit covers all builders' email limits together; confirm Claude prices (`AI_RATES` in `usage.js`, last checked Dec 21) and the models in use; measure the average cost of one AI reply from `MessageUsage`; confirm the fixed cost of about $10 per company per month.
+
+- [ ] **Enterprise: final default numbers** `Medium` `Client` `Minor change`
+  - Now: the Enterprise price ($4,000), credits (357,000 a month) and daily limits in `plans.js` are placeholders. Each deal sets its own numbers on top.
+  - Fix: agree them with the client (see "Questions for the client"), then update `plans.js`.
+
+- [ ] **Enterprise: private email per builder** `Medium` `Feature` `Major change`
+  - Now: every builder sends from the shared email. "Email domain" on the Enterprise tab is only a manual tick.
+  - Fix: the builder's own sending domain (SPF, DKIM, DMARC), its own Brevo sender or sub-account, a warm-up, and a higher daily email limit. Buy a domain only if the builder has none.
+
+- [ ] **Enterprise: private texting number per builder** `Medium` `Feature` `Medium change`
+  - Now: sending from an approved own number already works, and the registration flow exists (`sms-registration.js`). The builder's "Your texting number" card is hidden unless the company already has a registration.
+  - Fix: register the builder's own 10DLC brand and campaign, charge the setup and monthly number fees, show the card to Enterprise builders, and raise their daily SMS limit.
 
 - [ ] **SaaS plans: two Premium/Enterprise features are labels only** `Medium` `Feature` `Major change`
   - Now: the SaaS Scope doc lists a collaborative custom knowledge base and prompt for Premium (`warranty.customPrompts`) and multiple divisions for Enterprise (`account.multipleDivisions`). Both are switches with no feature behind them.
@@ -134,13 +147,24 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Fix: agree the scope with the client, then build them.
 
 - [ ] **Warranty topic cards: router adds about 3 seconds a turn** `Medium` `Feature` `Minor change`
-  - Now: one extra fast-model call picks the card on every DIAGNOSE and RESOLVE turn (measured 3.0–3.5 s; time limit 10 s, then the current card is kept). Since Dec 18 the KB search runs at the same time (see "Done (Dec 18)"), so a turn waits for the slower of the two, not both. Not measured again yet.
+  - Now: one extra fast-model call picks the card on every DIAGNOSE and RESOLVE turn (measured 3.0–3.5 s; time limit 10 s, then the current card is kept). The document search runs at the same time. A full reply to a warranty question took about 6 seconds in simulated chats on Dec 29.
   - Effect: troubleshooting replies are still slower than without cards.
-  - Fix: measure a DIAGNOSE turn in Prompt Lab; if still slow, skip the router when the homeowner's message is only an answer to the card's question.
+  - Fix: if replies feel slow, skip the router when the homeowner's message is only an answer to the card's question.
 
 ---
 
 ## Low priority
+
+- [ ] **In-app low-credit notifications** `Low` `Feature` `Minor change`
+  - Now: low-credit alerts go out by email only (50%, 80%, 100%).
+  - Fix: show the same alerts inside the portal.
+
+- [ ] **Enterprise extras** `Low` `Feature` `Major change` (add each one when a deal needs it)
+  - Sign-in with Google or Microsoft (SAML later), and MFA for builder admins (today Super Admin only).
+  - Audit log builders can see: who changed settings, exported data or changed users.
+  - Written SLA in the Enterprise quote terms: uptime, support hours, response times.
+  - Full data export for a builder (leads, homes, tickets), and data deletion on cancel. Today only one person's data can be exported.
+  - Public status page.
 
 - [ ] **Guided "add community" flow** `Low` `Feature` `Major change`
   - Now: a community is added by name only (Sales → Homes), one at a time or by CSV: a file with only a Community column adds communities, and a homes file creates the missing ones. Warranty terms, trades, contacts, pricing and the rest are set in different places.
@@ -153,7 +177,7 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Fix: forward calls to a recorded message or to the AI4Home office.
 
 - [ ] **One email design system** `Low` `Feature` `Major change`
-  - Now: 38 emails use 3 base layouts and 4 header colours (`server/src/services/templates.js`).
+  - Now: most of the 39 emails share one layout, a few have their own, and there are 5 header colours (`server/src/services/templates.js`).
   - Effect: emails look inconsistent. Each new email gets styled by hand.
   - Fix: 2 layouts (notification card + letter), each with an AI4HB and a builder version. A mockup was shown on Dec 14.
 
@@ -199,7 +223,7 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Fix: a permission list like Sales (manage KB, manage trades, view reports, edit homeowners).
 
 - [ ] **Clear the Next.js dev cache** `Low` `Ops` `Minor change`
-  - Now: the dev server logs "Persisting failed / Compaction failed: Another write batch or compaction is already active", probably since drive D: filled up on Dec 14. On Dec 21 `.next` was 1.2 GB and D: had 3.7 GB free (95% full).
+  - Now: the dev server logs "Persisting failed / Compaction failed: Another write batch or compaction is already active", probably since drive D: filled up on Dec 14. On Dec 29 `.next` was 3 GB and D: had 12 GB free.
   - Fix: stop `npm run dev`, delete `.next`, start it again.
 
 - [ ] **Warranty cards: "NORMAL if …" escalation lines do nothing** `Low` `Bug` `Minor change`
@@ -209,106 +233,6 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
 - [ ] **Sales Agent: topic cards like the Warranty Agent** `Low` `Feature` `Major change` (only if the warranty cards work well)
   - Now: the Sales Agent answers from loose knowledge-base search only.
   - Fix: the same card + router pattern, with sales topics (pricing, availability, booking, financing).
-
----
-
-## Done (Dec 21): not committed, not tested in the browser
-
-- [x] **New signups get Sales:** `auth.controller.js` creates the company with both workspaces on. Companies that signed up before this still have Sales off; switch it on in Super Admin > Companies. Staging has none left (checked Dec 21); check production.
-- [x] **Quiet hours for every builder:** nurture, announcement and automation texts go out only 8am-9pm in the lead's local time (11am-8pm Eastern when the location is unknown). The builder's own quiet hours can only narrow that. Nurture and announcement texts wait for the next allowed time; automation texts are skipped. Replies and appointment messages follow only the builder's setting (`compliance-service.js`).
-- [x] **Nurture with no credits:** when credits are spent or the trial has ended, the step is held, not lost. The 15-minute sweep resumes it once the company can spend again (`nurture.js`, `canSpendWhere()` in `lib/billing.js`).
-- [x] **Plan refunds and disputes:** they now take back the plan's monthly credits, in proportion (only credit packs did before, because current Stripe versions have no `charge.invoice`). Purchased credits and a newer month's credits are never taken (`billing.controller.js`, `credits.js`). A refund does not cancel the subscription; cancel it in Stripe too.
-- [x] **AI calls:** 30-second timeout (longer for long documents) and up to 2 retries on overloads, rate limits, timeouts and dropped connections; no new attempt after a minute. An answer cut off at the token limit is asked for once more with twice the room, then dropped (`llm.js`).
-- [x] **"Don't contact me" to the Sales Agent** now stops both texts and email from that builder (`optOutEverywhere()` in `compliance-service.js`). The STOP keyword and the unsubscribe link still cover their own channel only.
-- [x] **Warranty chat, one turn at a time:** a second message waits for the first to finish (up to a minute). The lock is stored in `issueState`, so no database change is needed (`routes/warranty-chat.js`).
-- [x] **Warranty safety review unavailable:** the AI's draft is no longer sent. The homeowner gets "please try again in a moment"; ticket numbers and safety steps still go out (`warranty-orchestrator.js`).
-- [x] **Nurture edits:** a running enrollment reads its step, the lead's contact details and the campaign again before every message, so edits reach leads who are already enrolled. A step that is removed, switched off or changed to another type while a message waits for its send time is not sent; the 15-minute sweep starts the lead again from there (`nurture.js`). Editing an active campaign set to finish the old version still creates a new campaign.
-- [x] **Nurture re-enrolment and resume:** a sleeping run left over from an earlier enrollment stops instead of sending its old step (`ownsStep()` in `nurture.js`). Resuming a paused campaign finishes the current wait; before, it sent the next message at once.
-- [x] **180-day nurture switch:** it follows the company's Nurture switch. Before, it always followed the Campaigns switch, so nurture was held for any company without Campaigns.
-- [x] **Date-based automation rules:** each event runs only its own rule, one at a time per lead, and a retried job does not run it twice (`automation.js`).
-- [x] **Automation rules and completed campaigns:** when a rule adds a lead to a Completed campaign, the campaign becomes Active again and that lead starts at step 1. Leads already enrolled keep their place, finished leads are not restarted, and a paused campaign stays paused (`automation.js`).
-- [x] **Spam complaint alert:** it now counts real emails and complaints and emails `SUPERADMIN_EMAIL` when a builder passes 0.1% in 24 hours, with at least 100 lead emails sent (`checkComplaintRate()` in `compliance-service.js`). Before, both counts were fixed at 0.
-- [ ] **After deploying the nurture change:** runs that were already waiting stop when they wake, and the sweep restarts them, so a message due then can go out up to about 45 minutes late.
-- [x] **Salesforce connections stay connected:** Salesforce replaces the refresh token at every renewal, and we kept the old one, so a connection failed at its second renewal. The new token is now saved, and only one renewal runs at a time (`withRenewalLock()` in `salesforce-service.js`; the Super Admin connection in `lib/platform-salesforce.js` uses it too). Tested Dec 21 on a live test org for the builder connection; the Super Admin one only in automated tests. A connection that already fails to renew must be reconnected once.
-- [x] **Salesforce package (staging only):** namespace `ai4hb` registered and linked, beta 1.0.0-1 built, and a separate org connected with it.
-- [x] **Stripe setup script:** it updates the billing portal instead of making a new one each run, and adds missing webhook events (`scripts/stripe-setup.js`). Subscribers on a replaced price keep their plan: it is read from the price's metadata when the lookup key has moved (`subscriptionFields()` in `lib/billing.js`).
-- [x] **Automated tests:** 67 tests with an in-memory database, no network. Run `npm test`; it fails if there are no test files. The test files are in `.gitignore`, so they exist only on this computer. `lib/billing.test.js` (plans, trial lock, subscription sync), `controllers/billing.controller.test.js` (Stripe webhook, credits), `inngest/functions/nurture.test.js` (quiet hours, credit hold, stop rules, announcements, edits, re-enrolment, date rules, complaint alert), `lib/llm.test.js` (AI retries), `services/salesforce-tokens.test.js` (token renewal), `routes/warranty-chat.test.js` (one turn at a time, safety review, opt-out).
-
----
-
-## Done (Dec 18): committed in `efcc4db`, not tested in the browser
-
-Delete this section once it is tested in the browser.
-
-- [x] **Warranty KB:** switched-off documents are no longer searched. All 4 queries in `warranty-vector.service.js` filter on `doc."isActive" = true`.
-- [x] **Warranty topic cards:** the 60-second card cache is cleared when an upload finishes ingesting, on Prompt Lab delete and reindex, and when a builder removes a Knowledge Base document (`clearCardCache()` in `warranty-cards.js`). Each server clears only its own cache.
-- [x] **Warranty dashboard:** every card counts tickets created in the period; "+N resolved" is the resolved ones among them; Open includes `DISPATCHED`; Avg time uses `workDoneAt`, like the reports page (`dashboard.controller.js`).
-- [x] **Shared SMS number lock:**
-  - announcement texts to a phone another sender is talking to wait until the hold ends, then send (up to 3 rounds, then counted as skipped). The announcement stays "Sending" while it waits, up to 24 h a round; a cancel during that wait leaves it "Sending" (`announcement.js`);
-  - automation texts to a held phone are skipped with the reason "another sender is in a conversation with this phone", like quiet hours (`automation.js`).
-- [x] **Homeowner alert settings:** the "Service request replies" Email/Text switches now control the "ticket received" and "ticket resolved" messages (`notification-service.js`, `tickets.controller.js`). Booking links, nudges and visit notices always send, because the homeowner must act on them (decided Dec 18). Defaults and the check moved to `lib/alert-prefs.js`.
-- [x] **Warranty topic cards, speed:** the KB search now starts before the card router and runs at the same time, in DIAGNOSE and RESOLVE (`warranty-orchestrator.js`). The search reads none of the fields the router writes.
-- [x] **Warranty topic cards, photo step:** a message typed during the photo step ("skip, it's spraying now") is routed before filing, so a stated escalation or new topic sets the ticket priority and trade. A bare done/skip and the photo card's own message skip the router (`warranty-orchestrator.js`, `BARE_PHOTO_REPLY`).
-- [x] **Shared SMS number, daily cap per phone:** marketing texts (`nurture`, `b2b-campaign`, `announcement`, `automation`) on the shared number are skipped once that phone got 2 marketing texts from any sender in the last 24 h (`sms.service.js`; change with `SMS_PHONE_DAILY_MARKETING_CAP`). Transactional texts and builders with their own number are not capped. A capped text is skipped, not delayed: a nurture step logs it and moves on. If the count fails, the text is sent.
-- [x] **Read-only trial lock:** the read-only lock decision moved from `middlewares/auth.js` into `trialLockBlocks()` in `lib/billing.js` so it can be tested (same rules).
-- [x] **Lead page, shared-number STOP:** when a lead's phone sent STOP to another sender on the shared number (and not to this builder), the Consent box says "Opted out on the shared number" (`getLead` returns `sharedNumberOptOut`; `sales/leads/[id]/page.tsx`).
-
----
-
-## Done (Dec 17): committed in `96e5517`, not tested in the browser
-
-From the whole-project review (5 reviewers) and the SaaS Scope check. Syntax and type checks pass. Delete this section once it is tested in the browser.
-
-- [x] **SaaS plans:** Basic $199/month; `stripe-setup.js` replaces prices whose amount changed (run on the test account on Dec 21; live still to do, see High priority).
-- [x] **Billing:**
-  - duplicate subscriptions are cancelled with no credits;
-  - checkout links expire after 30 minutes;
-  - refunds and disputes take back credits, partial refunds included;
-  - AI rates are matched by model version, with cache tokens counted;
-  - usage recording retries once, without a double charge;
-  - homeowners and trades are not blocked by the builder's read-only trial;
-  - credit top-up works while locked;
-  - a failed Super Admin plan change rolls back.
-- [x] **Auth and security:**
-  - emails are lowercased on homeowner and staff create and edit;
-  - the rate limit can't be dodged with a faked `X-Forwarded-For`;
-  - `/api/integrations` needs the warranty workspace and a verified company;
-  - Salesforce OAuth state expires after 15 minutes;
-  - the default lead owner is validated;
-  - blog HTML escapes quotes;
-  - an unconfirmed signup can be replaced by a new signup;
-  - signup passwords need at least 8 characters.
-- [x] **Compliance:**
-  - STOP variants ("Stop.", "opt out", "stop all") are matched;
-  - booking texts skip suppressed numbers;
-  - automation texts use the full compliance gate, including quiet hours (a text in quiet hours is skipped, not delayed);
-  - builder unsubscribe links are signed and don't show the email;
-  - Brevo spam, unsubscribe and bounce events suppress the address.
-- [x] **Warranty agent:**
-  - negations are handled in emergency detection;
-  - "it's back" reopens a resolved ticket;
-  - an emergency on a resolved ticket reopens it;
-  - a pending emergency filing works for visitors and doesn't loop;
-  - the 911 line is kept and not repeated;
-  - "2 Main St" no longer picks option 2;
-  - card loader fixes (see the "review leftovers" item).
-- [x] **Warranty other:**
-  - coverage and close-of-escrow dates use UTC;
-  - visit cancel restores the booking link atomically;
-  - reschedule is Serializable;
-  - homeowner edits are validated before Supabase;
-  - KB ingest is atomic and failed runs retry in Inngest;
-  - ERP calls time out after 10 s;
-  - reports use `workDoneAt`.
-- [x] **Sales and messaging:**
-  - a deleted announcement segment sends to nobody;
-  - announcements are idempotent per lead and channel;
-  - SMS metering can't cause a double send;
-  - sales self and AI bookings must match an offered slot;
-  - Salesforce refreshes on 401;
-  - the Salesforce sync watermark is taken at the start and failed records are retried;
-  - the sync never turns opt-in back on.
-- [x] **Frontend:** logout and login clear the query cache (data leak between accounts); the close-won default date uses the local date.
 
 ---
 
@@ -332,8 +256,7 @@ From the whole-project review (5 reviewers) and the SaaS Scope check. Syntax and
 ---
 
 ## Questions for the client
-- [ ] Trial credit: $5 or $10? Also limited to 14 days?
-- [ ] Credit markup over our cost (proposed 2×) and top-up pack sizes
+- [ ] Enterprise: price range, what is included by default, is the setup fee separate, card or invoice only, and who pays for the private domain and number?
 - [ ] Confirm plan contents and limits in `docs/saas-plans.pdf`
 - [ ] Which warranty ERP does the first builder use? Can we get API access?
 - [ ] What is the support phone number?

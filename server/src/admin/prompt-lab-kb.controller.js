@@ -1,6 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { writeAuditLog } from "../lib/audit.js";
-import { BUCKETS, resolveDownloadUrl, uploadObject } from "../lib/storage.js";
+import { BUCKETS, deleteObject, resolveDownloadUrl, uploadObject } from "../lib/storage.js";
 import {
   assertUploadSafe,
   buildStorageKey,
@@ -327,6 +327,7 @@ export const deleteKbDocument = async (req, res) => {
 
     await backend.deleteChunks(doc.companyId, documentId);
     await backend.model().delete({ where: { id: documentId } });
+    const file = await deleteObject(doc.url);
 
     await writeAuditLog({
       req,
@@ -334,7 +335,7 @@ export const deleteKbDocument = async (req, res) => {
       companyId: doc.companyId,
       targetType: backend.targetType,
       targetId: documentId,
-      metadata: { name: doc.name, scope: doc.scope, agent: backend.key },
+      metadata: { name: doc.name, scope: doc.scope, agent: backend.key, fileRemoved: file.removed },
     });
 
     return res.json({ message: "Document deleted" });

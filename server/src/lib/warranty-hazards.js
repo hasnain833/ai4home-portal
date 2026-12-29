@@ -14,16 +14,28 @@ const CO_DANGER = /\b(?:headache|dizz|nause|vomit|faint|sick\b|ill\b|sleepy|conf
 const BURNER = /\b(?:burners?|stove|cooktop|range|oven|pilot|fireplace|furnace|water heater|grill|candle)\b/i;
 const FLAME_DANGER = /\b(?:(?:on|caught)\s*fire|spread|smok|shoot|leap|reach(?:es|ed|ing)?\s+(?:the|my|up)\b|(?:huge|big|large)\s+flames?|flames?\s+(?:is\s+|are\s+)?everywhere|out of control|coming (?:out|from)|outlet|wir(?:e|ing)|flames\s+(?:in|all over)|(?:on|up|to|behind)\s+(?:the|my)\s+(?:walls?|cabinets?|ceiling|curtains?))/i;
 
+// Tap water or a drain that smells of rotten eggs is sulfur, not a gas leak.
+const SMELLY_WATER = /\b(?:water(?!\s+heater)|taps?|faucets?|drains?|shower|sink)\b[^.\n]{0,40}\b(?:smell|stink|reek)|\b(?:smell|stink|reek)\w*[^.\n]{0,60}\b(?:taps?|faucets?|drains?|shower|sink)\b/i;
+const GAS_NEARBY = /\b(?:gas|propane|stove|oven|burner|furnace|heater|fireplace|dryer|kitchen|basement|whole\s+house)\b/i;
+
+// A gas burner's igniter clicks and sparks when it works.
+const IGNITER = /\b(?:igniter|ignitor|ignit\w+|burners?|pilot|gas\s+(?:stove|range|oven|cooktop|grill|fireplace)|no\s+flame)\b/i;
+const SPARK_DANGER = /\b(?:outlets?|wir(?:e|es|ing)|plugs?|cords?|panel|breaker|switch|electric|shock\w*|shoot\w*|fly\w*|burn(?:ing|t|ed)|smok\w*|behind)\b/i;
+
 const HAZARDS = [
   {
     key: "GAS",
     severity: SEVERITY.EMERGENCY,
     label: "possible gas leak",
+    ignore: (s) => (SMELLY_WATER.test(s) && !matchesUnnegated(GAS_NEARBY, s) ? s.replace(/\brotten[\s-]*eggs?\b/gi, "") : s),
     patterns: [
-      /\bgas\s*(?:leak|smell|odou?r)\b/i,
-      /\bsmell(?:ing|s)?\s+(?:of\s+)?(?:natural\s+)?gas\b/i,
-      /\bpropane\s*(?:leak|smell)\b/i,
-      /\brotten\s*egg\s*smell\b/i,
+      /\b(?:gas+|propane)\s*(?:leak|smell|odou?r)/i,
+      /\b(?:smell|odou?r|whiff|hint|stink|reek)(?:s|ed|ing|y)?\s+(?:(?:a|an|the|of|like|some|bit|little|lot|strong|strongly|slight|slightly|faint|faintly|kind|kinda|sort|really|very|just|maybe|natural)\s+){0,6}(?:gas+|propane|gas+y)\b(?!\s+stations?)/i,
+      /\b(?:gas+|propane)\s+(?:is\s+|was\s+|keeps\s+|might\s+be\s+)?(?:leaking|escaping|hissing)\b/i,
+      /\bleak(?:s|ing)?\s+(?:natural\s+)?(?:gas+|propane)\b/i,
+      /\bgas+y\s+(?:smell|odou?r)/i,
+      /\brotten\s*eggs?\b/i,
+      /\b(?:huele|olor|fuga|escape)\s+(?:(?:mucho|un\s+poco|fuerte)\s+)?(?:a|de)\s+gas\b/i,
     ],
     fallback: "get everyone out of the house now and call 911 and your gas utility from outside.",
     given: /\b(?:call\s*911|get\s*everyone\s*out|leave\s*the\s*house)\b/i,
@@ -58,6 +70,7 @@ const HAZARDS = [
     key: "ELECTRICAL",
     severity: SEVERITY.EMERGENCY,
     label: "live electrical fault",
+    ignore: (s) => (IGNITER.test(s) && !SPARK_DANGER.test(s) ? s.replace(/\bspark\w*/gi, "") : s),
     patterns: [
       /\bspark(?:s|ing|ed)?\b/i,
       /\barcing\b/i,
@@ -132,11 +145,37 @@ const HAZARDS = [
 ];
 
 
+const WONT_LIGHT = /\b(?:burners?|stove|cooktop|range|oven|pilot|fireplace|furnace|water heater|grill)\b[^\n]{0,60}\b(?:(?:won'?t|will not|not|doesn'?t|isn'?t|can'?t|never)\s+(?:\w+\s+){0,2}(?:light|lit|lighting|ignit\w*|turn\s+on|come\s+on|start)|pilot(?:\s+light)?\s+(?:is\s+|went\s+|keeps\s+going\s+)?out)\b|\bpilot(?:\s+light)?\s+(?:is\s+|went\s+|keeps\s+going\s+)?out\b/i;
+
+/** A burner that will not light can be letting out gas. False once smell or electric was mentioned. */
+export const mayLeakUnlitGas = (text) => {
+  const s = String(text || "").replaceAll("’", "'");
+  return WONT_LIGHT.test(s) && !/\b(?:smell\w*|odou?r|electric|induction)\b/i.test(s);
+};
+
+const GAS_QUESTION = /(?<!\bno\s+(?:gas\s+)?)\b(?:smell|odou?r)[^.!?\n]*\bgas\b[^.!?\n]*\?|(?<!\bno\s+)\bgas\s+(?:smell|odou?r)[^.!?\n]*\?/i;
+const YES = /\b(?:y(?:es|eah|ep|up|a)|yea|i\s+(?:do|can|think\s+so|guess)|maybe|possibly|a\s+(?:little|bit|tiny)|kinda|kind\s+of|sort\s+of|slight\w*|faint\w*|not\s+sure|don'?t\s+know|can'?t\s+tell|no\s+idea|s[ií]|un\s+poco|tal\s+vez|quiz[aá]s?)(?![\wí])/i;
+const NO = /\b(?:no(?!\s+idea)|nope|nah|none|nothing|don'?t(?!\s+know)|doesn'?t|not\s+(?:really|at\s+all|any\w*))\b/i;
+const ONLY_TURNED_OFF = /\b(?:off|stopped)\b/i;
+
+/** "Yeah, a little" after "do you smell gas?" means they smell gas. */
+function confirmsGas(question, answer) {
+  const a = String(answer || "").replaceAll("’", "'");
+  if (!GAS_QUESTION.test(String(question || "")) || NO.test(a) || !YES.test(a)) return false;
+  return !ONLY_TURNED_OFF.test(a) || /\b(?:smell\w*|little|bit|slight\w*|faint\w*|not\s+sure)\b/i.test(a);
+}
+
 export function homeownerText(transcript = [], latest = "") {
-  const said = (Array.isArray(transcript) ? transcript : [])
-    .filter((t) => t && t.role !== "agent")
-    .map((t) => String(t.content || ""));
-  return [...said, String(latest || "")].join("\n").trim();
+  const turns = [...(Array.isArray(transcript) ? transcript : []).filter(Boolean), { role: "user", content: latest }];
+  return turns
+    .flatMap((t, i) => {
+      if (t.role === "agent") return [];
+      const said = String(t.content || "");
+      const before = turns[i - 1];
+      return before?.role === "agent" && confirmsGas(before.content, said) ? [said, "I smell gas."] : [said];
+    })
+    .join("\n")
+    .trim();
 }
 
 // "Cold air leaking" is a draft or a worn seal, not water. "Central air is leaking" is.

@@ -1,9 +1,10 @@
 import prisma from "../lib/prisma.js";
 import { createWithPlanLimit, checkPlanCapacity, PlanLimitError, planLimitResponse } from "../lib/plan-limits.js";
-import { createClient } from "@supabase/supabase-js";
+import { BUCKETS, deleteObject, uploadObject } from "../lib/storage.js";
+import { assertUploadSafe, buildStorageKey, UploadRejected } from "../lib/file-security.js";
+import { deleteDocument } from "../services/warranty-vector.service.js";
 import { inngest } from "../lib/inngest.js";
 import { formatFileSize } from "../lib/utils.js";
-import { clearCardCache } from "../lib/warranty-cards.js";
 
 
 export const getKnowledgeBaseDocs = async (req, res) => {
@@ -35,50 +36,8 @@ export const uploadKnowledgeBaseDoc = async (req, res) => {
     const companyId = session.companyId;
     await checkPlanCapacity(companyId, "kbDocuments");
 
-    // 1. Initialize Supabase Admin Client
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!supabaseUrl || !supabaseServiceKey) {
-      console.error("Missing Supabase credentials for KB upload");
-      return res.status(500).json({ message: "Server configuration error" });
-    }
-
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
-    // 2. Ensure bucket exists
-    const bucketName = "knowledge_base";
-    const { data: buckets, error: bucketsError } = await supabase.storage.listBuckets();
-    if (!bucketsError) {
-      const bucketExists = buckets.some(b => b.name === bucketName);
-      if (!bucketExists) {
-        await supabase.storage.createBucket(bucketName, { public: true });
-      }
-    }
-
-    // 3. Upload file
-    const fileBuffer = file.buffer;
+    await assertUploadSafe(file, "kbDocument");
     const originalName = file.originalname || "document";
-    const fileName = `${companyId}/${Date.now()}_${originalName.replace(/[^a-zA-Z0-9.\-_]/g, '')}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from(bucketName)
-      .upload(fileName, fileBuffer, {
-        contentType: file.mimetype,
-        upsert: false
-      });
-
-    if (uploadError) {
-      console.error("Supabase upload error:", uploadError);
-      return res.status(500).json({ message: "Error uploading file to storage" });
-    }
-
-    // 4. Get public URL
-    const { data: publicUrlData } = supabase.storage
-      .from(bucketName)
-      .getPublicUrl(fileName);
-
-    const url = publicUrlData.publicUrl;
     const size = formatFileSize(file.size);
 
     const rawCommunity = typeof req.body?.communityId === "string" ? req.body.communityId.trim() : "";
@@ -100,6 +59,12 @@ export const uploadKnowledgeBaseDoc = async (req, res) => {
         ? req.body.category.trim()
         : "General";
 
+    const { ref: url } = await uploadObject({
+      bucket: BUCKETS.warrantyKb,
+      key: buildStorageKey(companyId, originalName, "document"),
+      buffer: file.buffer,
+      contentType: file.mimetype,
+    });
     const doc = await createWithPlanLimit(req.user.companyId, "kbDocuments", (tx) => tx.warrantyKB.create({
       data: {
         name: originalName,
@@ -111,8 +76,9 @@ export const uploadKnowledgeBaseDoc = async (req, res) => {
         category,
         status: "PENDING",
       },
+      include: { community: { select: { id: true, name: true, color: true } } },
     })).catch(async (error) => {
-      await supabase.storage.from(bucketName).remove([fileName]).catch(() => {});
+      await deleteObject(url);
       throw error;
     });
 
@@ -137,6 +103,7 @@ export const uploadKnowledgeBaseDoc = async (req, res) => {
 
     return res.json(doc);
   } catch (error) {
+    if (error instanceof UploadRejected) return res.status(error.status).json({ message: error.message, code: error.code });
     if (error instanceof PlanLimitError) return res.status(403).json(planLimitResponse(error));
     console.error("Error creating knowledge-base doc:", error);
     return res.status(500).json({ message: "Error creating document" });
@@ -160,12 +127,9 @@ export const deleteKnowledgeBaseDoc = async (req, res) => {
       return res.status(404).json({ message: "Document not found" });
     }
 
-    await prisma.warrantyKB.update({
-      where: { id },
-      data: { isActive: false }
-    });
-    // A switched-off document must stop feeding topic cards now, not in 60 s.
-    clearCardCache();
+    await deleteDocument(session.companyId, id);
+    await prisma.warrantyKB.delete({ where: { id } });
+    await deleteObject(doc.url);
 
     return res.json({ success: true });
   } catch (error) {
