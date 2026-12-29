@@ -22,22 +22,25 @@ export function AgentMetricsGrid({
   action?: ReactNode;
 }) {
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-        <CardTitle className="flex items-center gap-2">
+    <Card className="gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
+      <CardHeader className="flex flex-row flex-wrap items-start gap-3 space-y-0 px-5 pt-5 pb-4 md:px-[22px] md:pt-[22px]">
+        <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
           {icon}
-          {title}
-        </CardTitle>
+        </span>
+        <div className="min-w-0 flex-1">
+          <CardTitle className="text-[18px] leading-[1.1] font-bold tracking-tight">{title}</CardTitle>
+          <p className="mt-0.5 text-[13px] text-[#7890a3]">What the AI did for your homeowners and trades in this period.</p>
+        </div>
         {action}
       </CardHeader>
-      <CardContent className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+      <CardContent className="grid grid-cols-2 gap-3 px-5 pb-5 md:grid-cols-3 md:px-[22px] md:pb-[22px] lg:grid-cols-5">
         {metrics.map((m) => (
-          <div key={m.label} className="rounded-xl border border-border/40 bg-muted/40 p-3" title={m.hint}>
-            <span className="block text-xs font-medium text-muted-foreground">{m.label}</span>
-            <span className="text-xl font-bold text-foreground">
+          <div key={m.label} className="rounded-[14px] border border-[#dbe8ef] bg-[#f7fbfd] px-3.5 py-3 dark:border-white/10 dark:bg-white/5" title={m.hint}>
+            <span className="block text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">{m.label}</span>
+            <span className="text-[18px] font-bold tabular-nums text-foreground">
               {m.value === null ? "—" : `${m.value.toLocaleString()}${m.suffix || ""}`}
             </span>
-            <span className="mt-1 block text-xs leading-snug text-muted-foreground">{m.hint}</span>
+            <span className="mt-1 block text-[11.5px] leading-snug text-[#7890a3]">{m.hint}</span>
           </div>
         ))}
       </CardContent>

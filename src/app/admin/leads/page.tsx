@@ -17,7 +17,7 @@ import {
 import { BadgeCheck, BookmarkPlus, History, Inbox, Layers, Loader2, Mail, MailX, MessageSquare, MessageSquareOff, Pencil, PhoneOutgoing, Plus, Search, Star, Target, Trash2, UploadCloud, UserRoundSearch } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Initials, Kpi, Panel, StatusPill, adminCard, pillButton, plainButton, primaryButton, tableHead, textLink } from "@/components/admin/companies/company-info";
+import { Kpi, Panel, StatusPill, adminCard, pillButton, plainButton, primaryButton, tableHead, textLink } from "@/components/admin/companies/company-info";
 import { parseCsv } from "@/lib/csv";
 import { apiFetch, errorMessage } from "@/lib/api";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
@@ -410,7 +410,6 @@ export default function AdminLeadsPage() {
         ) : pageLeads.map((lead) => (
           <div key={lead.id} onClick={() => openForm(lead)} className={`grid cursor-pointer grid-cols-1 gap-4 border-t px-1 py-4 transition-colors hover:bg-[#f7fbfd] sm:grid-cols-2 sm:px-3 xl:items-center xl:py-[13px] dark:hover:bg-white/[.03] ${COLUMNS}`}>
             <div className="flex min-w-0 items-start gap-3 sm:col-span-2 xl:col-span-1">
-              <Initials name={lead.companyName || "?"} />
               <div className="min-w-0 flex-1">
                 <button type="button" className="rounded text-left text-sm font-bold wrap-break-word hover:text-[#00729e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8] dark:hover:text-[#90e0ef]" onClick={(event) => { event.stopPropagation(); openForm(lead); }}>{lead.companyName || "Company not provided"}</button>
                 <p className="text-[12.5px] wrap-break-word text-muted-foreground">{lead.contactName || "Contact not provided"}{lead.city ? " · " + lead.city : ""}</p>

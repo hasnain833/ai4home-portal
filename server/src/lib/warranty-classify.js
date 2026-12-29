@@ -75,10 +75,10 @@ const CLASSIFY_TOOL = {
         type: "string",
         enum: TICKET_PRIORITIES,
         description:
-          "URGENT for a life-safety risk, an actively worsening failure, or any water leak. " +
+          "URGENT for a life-safety risk, an actively worsening failure, or water that is still leaking. " +
           "HIGH when something the household depends on daily is unusable: no heat, no cooling, " +
           "no hot water, the only bathroom, power to a main room. " +
-          "MEDIUM for a real defect the home can work around while it waits a few days. " +
+          "MEDIUM for a real defect the home can work around while it waits a few days, and for a leak whose water has stopped. " +
           "NORMAL for cosmetic and minor finish issues: paint, caulk, grout, a squeak, a sticking " +
           "door, nail pops. Most claims are MEDIUM or NORMAL — reserve HIGH for a genuine loss of function.",
       },
@@ -95,7 +95,7 @@ const CLASSIFY_TOOL = {
         type: "boolean",
         description:
           "True only for a life-safety emergency happening right now: gas leak, carbon monoxide, fire, smoke, sparks (not a gas burner's own igniter), active flooding, sewage backup, exposed live wiring, or structural collapse. " +
-          "False for a water stain, a drip, a leak that is slow or shut off, rain coming through a roof with nobody in danger, a breaker that keeps tripping, or a dead light or outlet.",
+          "False for a water stain, a drip, any leak whose water has stopped or was shut off, a leak that is slow, rain coming through a roof with nobody in danger, a breaker that keeps tripping, or a dead light or outlet.",
       },
       summary: {
         type: "string",

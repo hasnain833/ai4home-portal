@@ -1,0 +1,29 @@
+/* Login splash: same opening as aiforhomebuilders.com. */
+.root{position:fixed;inset:0;z-index:1000;color:#fff;pointer-events:auto}
+.half{position:absolute;left:0;right:0;height:50.5%;background:#050f1b;transition:transform .8s cubic-bezier(.76,0,.24,1)}
+.top{top:0}
+.bottom{bottom:0}
+.seam{position:absolute;top:50%;left:0;right:0;height:1px;background:#00b4d8;opacity:0;transform:scaleX(0)}
+.body{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 32px;text-align:center;transition:opacity .3s,transform .4s}
+.mark{width:clamp(120px,22vw,200px);height:auto;overflow:visible}
+.line{stroke-dasharray:1;animation:draw 1s cubic-bezier(.65,0,.35,1) .15s backwards}
+.dot{transform-box:fill-box;transform-origin:50%;animation:pop .45s cubic-bezier(.16,1,.3,1) var(--d) backwards}
+.name{margin:6px 0 0;font-size:clamp(26px,4.4vw,44px);font-weight:700;line-height:1.1;letter-spacing:-.01em;animation:rise .7s cubic-bezier(.16,1,.3,1) .7s backwards}
+.name span{color:#00b4d8}
+.tag{margin:0;font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.6);animation:rise .7s cubic-bezier(.16,1,.3,1) .95s backwards}
+.load{position:absolute;bottom:clamp(40px,8vh,64px);left:50%;width:min(240px,60vw);transform:translate(-50%);transition:opacity .3s;animation:fade .5s .2s backwards}
+.load-row{display:flex;justify-content:space-between;margin-bottom:8px;font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.5);font-variant-numeric:tabular-nums}
+.track{display:block;height:2px;overflow:hidden;background:rgba(255,255,255,.12)}
+.bar{display:block;height:100%;transform-origin:0;transform:scaleX(0);background:linear-gradient(90deg,#00729e,#00b4d8,#90e0ef)}
+.out{pointer-events:none}
+.out .body{opacity:0;transform:scale(.97)}
+.out .load{opacity:0}
+.out .seam{animation:seam .55s ease-out forwards}
+.out .top{transition-delay:.2s;transform:translateY(-100%)}
+.out .bottom{transition-delay:.2s;transform:translateY(100%)}
+@keyframes draw{0%{stroke-dashoffset:1px}to{stroke-dashoffset:0}}
+@keyframes pop{0%{transform:scale(0)}to{transform:scale(1)}}
+@keyframes rise{0%{opacity:0;transform:translateY(14px)}}
+@keyframes fade{0%{opacity:0}}
+@keyframes seam{0%{opacity:1;transform:scaleX(0)}45%{opacity:1;transform:scaleX(1)}to{opacity:0;transform:scaleX(1)}}
+@media (prefers-reduced-motion: reduce){.root{display:none}}

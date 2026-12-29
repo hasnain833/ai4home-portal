@@ -86,7 +86,7 @@ export function HelpChatPanel({ draftPrompt, className = "h-[60vh]" }: { draftPr
           <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
             <div
               className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap leading-relaxed ${
-                m.role === "user" ? "bg-[#0F3B3D] text-white" : "bg-muted text-foreground"
+                m.role === "user" ? "bg-[#00729e] text-white" : "bg-muted text-foreground"
               }`}
             >
               {m.role === "assistant" ? <Rich text={m.content} /> : m.content}
@@ -120,9 +120,9 @@ export function HelpChatPanel({ draftPrompt, className = "h-[60vh]" }: { draftPr
           rows={1}
           placeholder="Ask a question…"
           aria-label="Your question"
-          className="flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm max-h-32 focus:outline-none focus:ring-2 focus:ring-[#0F3B3D]/40"
+          className="flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm max-h-32 focus:outline-none focus:ring-2 focus:ring-[#00729e]/40"
         />
-        <Button type="submit" size="icon" disabled={busy || !input.trim()} aria-label="Send" className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white">
+        <Button type="submit" size="icon" disabled={busy || !input.trim()} aria-label="Send" className="bg-[#00729e] hover:bg-[#00729e]/90 text-white">
           <Send className="h-4 w-4" />
         </Button>
       </form>
@@ -136,7 +136,7 @@ export function HelpChatDialog({ open, onOpenChange }: { open: boolean; onOpenCh
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Bot className="h-5 w-5 text-[#0F3B3D] dark:text-[#E8B86B]" /> AI4HB Help Assistant
+            <Bot className="h-5 w-5 text-[#00729e] dark:text-[#90e0ef]" /> AI4HB Help Assistant
           </DialogTitle>
           <DialogDescription>Step-by-step help with anything in the portal.</DialogDescription>
         </DialogHeader>

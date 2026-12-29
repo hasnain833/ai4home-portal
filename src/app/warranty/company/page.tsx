@@ -21,6 +21,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Upload,
+  Info,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { fetchKey, invalidate, QUERY_KEYS } from "@/lib/use-query";
@@ -225,40 +226,40 @@ export default function CompanyPage() {
           variants={staggerContainer}
           initial="hidden"
           animate="visible"
-          className="space-y-6 p-4 sm:p-6 md:p-8 max-w-6xl mx-auto"
+          className="space-y-[22px] p-4 sm:p-6 md:p-8 max-w-6xl mx-auto"
         >
           {/* Header */}
           <motion.div variants={fadeInUp}>
-            <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold flex items-center gap-3">
-              <Building2 className="h-8 w-8 text-[#0F3B3D] dark:text-[#b48c3c]" />
-              <span className="bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
-                Company Settings
-              </span>
+            <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
+              Company Settings
             </h1>
-            <p className="text-muted-foreground text-sm md:text-base mt-1">
+            <p className="mt-1.5 max-w-160 text-[15px] text-[#3d5468] dark:text-muted-foreground">
               Manage your profile, contact details, and warranty policy
             </p>
           </motion.div>
 
           {readOnly && (
-            <p role="status" className="rounded-lg border bg-muted px-4 py-3 text-sm text-muted-foreground">
+            <p role="status" className="rounded-[14px] bg-[#00b4d8]/10 px-3.5 py-3 text-[13px] text-[#005f84] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
               View only. Your company admin can change these details and the warranty policy.
             </p>
           )}
 
           {/* A disabled fieldset turns off every field and button inside it for staff. */}
-          <fieldset disabled={readOnly} className="grid md:grid-cols-2 gap-6 min-w-0">
+          <fieldset disabled={readOnly} className="grid md:grid-cols-2 items-start gap-[22px] min-w-0">
             {/* Company Information Card */}
             <motion.div variants={cardVariants} whileHover="hover">
-              <Card className="shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
-                <CardHeader className="border-b border-border/50">
-                  <CardTitle className="flex items-center gap-2">
-                    <Building2 className="h-5 w-5 text-primary" />
-                    Company Information
-                  </CardTitle>
+              <Card className="overflow-hidden gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
+                <CardHeader className="flex flex-row items-start gap-3 space-y-0 px-5 pt-5 pb-0 md:px-[22px] md:pt-[22px]">
+                  <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                    <Building2 className="h-[18px] w-[18px]" />
+                  </span>
+                  <div>
+                    <CardTitle className="text-[18px] leading-[1.1] font-bold tracking-tight">Company Information</CardTitle>
+                    <p className="mt-0.5 text-[13px] text-[#7890a3]">Shown to homeowners and trades.</p>
+                  </div>
                 </CardHeader>
-                <CardContent className="space-y-5 pt-6">
-                  <div className="flex flex-col items-center gap-3 mb-2">
+                <CardContent className="space-y-5 px-5 pt-4 pb-5 md:px-[22px] md:pb-[22px]">
+                  <div className="flex items-center gap-4">
                     <motion.div
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
@@ -266,13 +267,13 @@ export default function CompanyPage() {
                       data-tour="company-logo"
                       onClick={() => !readOnly && document.getElementById("logo-upload")?.click()}
                     >
-                      <Avatar className={`h-24 w-24 ring-2 ring-primary/20 transition-all group-hover:ring-primary/40 ${uploadingLogo ? "opacity-50" : ""}`}>
-                        <AvatarImage src={company.logo} />
-                        <AvatarFallback className="bg-linear-to-br from-primary/20 to-primary/5 text-primary text-2xl font-bold">
-                          {company.name.charAt(0) || "C"}
+                      <Avatar className={`h-24 w-24 rounded-[24px] border-[1.5px] border-dashed border-[#00729e]/35 bg-[#f7fbfd] p-3.5 transition-all dark:bg-white/5 ${uploadingLogo ? "opacity-50" : ""}`}>
+                        <AvatarImage src={company.logo} className="rounded-none object-contain" />
+                        <AvatarFallback className="rounded-none bg-transparent text-[#00729e] dark:text-[#90e0ef]">
+                          <Building2 className="h-8 w-8" />
                         </AvatarFallback>
                       </Avatar>
-                      <div className={`absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 transition-opacity ${readOnly ? "hidden" : "group-hover:opacity-100"}`}>
+                      <div className={`absolute inset-0 flex items-center justify-center bg-black/50 rounded-[24px] opacity-0 transition-opacity ${readOnly ? "hidden" : "group-hover:opacity-100"}`}>
                         {uploadingLogo ? (
                           <Loader2 className="h-6 w-6 text-white animate-spin" />
                         ) : (
@@ -288,15 +289,25 @@ export default function CompanyPage() {
                       onChange={handleAvatarUpload}
                       disabled={uploadingLogo}
                     />
-                    <p className="text-xs text-muted-foreground">
-                      {readOnly ? "Company logo" : uploadingLogo ? "Uploading..." : "Click to upload logo"}
-                    </p>
+                    <div className="min-w-0">
+                      <p className="font-bold text-foreground">Company logo</p>
+                      <p className="mt-0.5 mb-2 text-[12px] text-[#7890a3]">PNG or JPG, square works best.</p>
+                      {!readOnly && (
+                        <label
+                          htmlFor="logo-upload"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#dbe8ef] bg-card px-3 py-[5px] text-[12px] font-semibold text-[#00729e] hover:bg-[#f7fbfd] dark:border-white/10 dark:text-[#90e0ef] dark:hover:bg-white/5"
+                        >
+                          {uploadingLogo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                          {uploadingLogo ? "Uploading..." : "Click to upload logo"}
+                        </label>
+                      )}
+                    </div>
                   </div>
 
                   {/* Form Fields */}
                   <div className="space-y-4">
                     <div>
-                      <Label className="text-sm font-semibold">
+                      <Label className="text-[12px] font-semibold text-[#7890a3]">
                         Company Name *
                       </Label>
                       <Input
@@ -306,11 +317,11 @@ export default function CompanyPage() {
                           if (errors.name)
                             setErrors({ ...errors, name: undefined });
                         }}
-                        className={
+                        className={`mt-1.5 h-11 rounded-xl border-[#dbe8ef] bg-card dark:border-white/10 ${
                           errors.name
                             ? "border-red-500 focus-visible:ring-red-500"
                             : ""
-                        }
+                        }`}
                       />
                       {errors.name && (
                         <motion.p
@@ -326,14 +337,14 @@ export default function CompanyPage() {
                     <SignInEmailField onNotify={showToast} />
 
                     <div>
-                      <Label className="text-sm font-semibold">
+                      <Label className="text-[12px] font-semibold text-[#7890a3]">
                         Company Contact Email *
                       </Label>
-                      <div className="relative">
-                        <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <div className="relative mt-1.5">
+                        <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[#7890a3]" />
                         <Input
                           type="email"
-                          className="pl-9"
+                          className="h-11 rounded-xl border-[#dbe8ef] bg-card dark:border-white/10 pl-9"
                           value={company.email}
                           onChange={(e) =>
                             setCompany({ ...company, email: e.target.value })
@@ -341,7 +352,7 @@ export default function CompanyPage() {
                           placeholder="contact@company.com"
                         />
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1.5">
+                      <p className="text-[11.5px] text-[#7890a3] mt-1.5">
                         The address homeowners and the platform use to reach the business.
                         Separate from your sign-in email above.
                       </p>
@@ -357,11 +368,11 @@ export default function CompanyPage() {
                     </div>
 
                     <div>
-                      <Label className="text-sm font-semibold">Phone *</Label>
-                      <div className="relative">
-                        <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Label className="text-[12px] font-semibold text-[#7890a3]">Phone *</Label>
+                      <div className="relative mt-1.5">
+                        <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[#7890a3]" />
                         <Input
-                          className="pl-9"
+                          className="h-11 rounded-xl border-[#dbe8ef] bg-card dark:border-white/10 pl-9"
                           data-tour="company-phone"
                           aria-label="Phone"
                           value={company.phone}
@@ -385,12 +396,12 @@ export default function CompanyPage() {
                     </div>
 
                     <div>
-                      <Label className="text-sm font-semibold">Address</Label>
-                      <div className="relative">
+                      <Label className="text-[12px] font-semibold text-[#7890a3]">Address</Label>
+                      <div className="relative mt-1.5">
                         <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                         <Textarea
                           rows={2}
-                          className="pl-9"
+                          className="rounded-xl border-[#dbe8ef] bg-card pl-9 dark:border-white/10"
                           value={company.address}
                           onChange={(e) =>
                             setCompany({ ...company, address: e.target.value })
@@ -409,7 +420,7 @@ export default function CompanyPage() {
                       data-tour="company-save"
                       onClick={handleSaveInfo}
                       disabled={savingInfo}
-                      className="w-full gap-2"
+                      className="h-11 w-full gap-2 rounded-xl font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95"
                     >
                       {savingInfo ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -425,16 +436,19 @@ export default function CompanyPage() {
 
             {/* Warranty Policy Card */}
             <motion.div variants={cardVariants} whileHover="hover">
-              <Card className="shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
-                <CardHeader className="border-b border-border/50">
-                  <CardTitle className="flex items-center gap-2">
-                    <CheckCircle2 className="h-5 w-5 text-primary" />
-                    Warranty Policy
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-5 pt-6">
+              <Card className="overflow-hidden gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
+                <CardHeader className="flex flex-row items-start gap-3 space-y-0 px-5 pt-5 pb-0 md:px-[22px] md:pt-[22px]">
+                  <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-500/15 dark:text-emerald-300">
+                    <CheckCircle2 className="h-[18px] w-[18px]" />
+                  </span>
                   <div>
-                    <Label className="text-sm font-semibold">
+                    <CardTitle className="text-[18px] leading-[1.1] font-bold tracking-tight">Warranty Policy</CardTitle>
+                    <p className="mt-0.5 text-[13px] text-[#7890a3]">The Warranty Agent answers from this text.</p>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-5 px-5 pt-4 pb-5 md:px-[22px] md:pb-[22px]">
+                  <div>
+                    <Label className="text-[12px] font-semibold text-[#7890a3]">
                       Policy Text (used by agent)
                     </Label>
                     <Textarea
@@ -446,17 +460,20 @@ export default function CompanyPage() {
                           warrantyPolicy: e.target.value,
                         })
                       }
-                      className="mt-2 font-mono text-sm"
+                      className="mt-1.5 min-h-[260px] rounded-xl border-[#dbe8ef] bg-card text-sm leading-relaxed dark:border-white/10"
                       placeholder="Enter your warranty policy details..."
                     />
                   </div>
-                  <div className="bg-muted/30 rounded-lg p-3 text-xs text-muted-foreground">
-                    <p className="font-medium mb-1">ℹ️ How this is used</p>
-                    <p>
+                  <div className="flex items-start gap-2.5 rounded-[14px] bg-[#00b4d8]/10 px-3.5 py-3 text-[13px] text-[#005f84] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                    <Info className="mt-px h-[18px] w-[18px] shrink-0" />
+                    <div>
+                    <p className="font-bold">How this is used</p>
+                    <p className="mt-0.5">
                       The AI agent will reference this warranty policy when
                       answering homeowner questions about coverage, claims, and
                       limitations.
                     </p>
+                    </div>
                   </div>
 
                   <motion.div
@@ -467,7 +484,7 @@ export default function CompanyPage() {
                     <Button
                       onClick={handleSavePolicy}
                       disabled={savingPolicy}
-                      className="w-full gap-2"
+                      className="h-11 w-full gap-2 rounded-xl border-[#dbe8ef] font-semibold text-[#00729e] hover:bg-[#f7fbfd] hover:text-[#00729e] dark:border-white/10 dark:text-[#90e0ef] dark:hover:bg-white/5"
                       variant="outline"
                     >
                       {savingPolicy ? (
@@ -490,15 +507,15 @@ export default function CompanyPage() {
             animate="visible"
             transition={{ delay: 0.2 }}
           >
-            <Card className="border-l-4 border-l-secondary bg-linear-to-r from-secondary/5 to-transparent dark:from-secondary/10">
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <AlertCircle className="h-5 w-5 text-secondary" />
-                  Information about Aiforhomebuilder
-                </CardTitle>
+            <Card className="gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
+              <CardHeader className="flex flex-row items-center gap-3 space-y-0 px-5 pt-5 pb-0 md:px-[22px] md:pt-[22px]">
+                <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#efecfc] text-[#6d5bd0] dark:bg-violet-500/15 dark:text-violet-300">
+                  <AlertCircle className="h-[18px] w-[18px]" />
+                </span>
+                <CardTitle className="text-[18px] leading-[1.1] font-bold tracking-tight">Information about Aiforhomebuilder</CardTitle>
               </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">
+              <CardContent className="px-5 pt-3.5 pb-5 md:px-[22px] md:pb-[22px]">
+                <p className="text-sm text-[#3d5468] dark:text-muted-foreground">
                   Aiforhomebuilder is a platform that provides AI-powered solutions for home builders. Our platform helps home builders to automate their warranty management process and provides a seamless experience for homeowners.
                 </p>
               </CardContent>

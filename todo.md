@@ -119,10 +119,10 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Effect: the client may judge campaigns on open rates that are wrong.
   - Fix: tell the client that replies and bookings are the reliable numbers.
 
-- [ ] **Warranty topic cards: run the eval pack in Prompt Lab** `Medium` `Test` `Minor change`
-  - Now: `kb/warranty/eval.csv` has 18 cases (WR-2026-1001 to 1018). Only 1001, 1002, 1008 and 1014 have been run, plus the AC "not cooling" chat. The guide has changed a lot since (self-help first, ticket last), so some expected answers may be out of date.
-  - Effect: a card or router mistake on the other topics shows up only with a real homeowner.
-  - Fix: update the expected answers, then run all 18 cases in Prompt Lab under a test community ("Test new community" was deleted). Filing there needs a homeowner email from that community. Check priority, trade, the first line (⚠️ for water or sewage, 🚨 for gas, fire, CO, electrical or structural) and that no ticket is filed on a guess.
+- [ ] **Warranty agent: recheck the 6 fixed eval cases on the live site** `High` `Test` `Minor change`
+  - Now: 1008, 1009, 1011, 1013, 1015 and 1016 are fixed in code and passed 3 of 3 replays each on Dec 29, with the real AI and a stand-in database. Not run on the live site yet.
+  - Effect: a difference on the live site would not be noticed.
+  - Fix: after the deploy, run these 6 in Prompt Lab again.
 
 - [ ] **SaaS numbers: check real costs and limits** `Medium` `Ops` `Minor change`
   - Now: prices and limits aim to keep our real cost at 30% of the plan price or less. Some inputs are estimates.

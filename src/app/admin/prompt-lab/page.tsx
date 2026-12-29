@@ -238,6 +238,8 @@ export default function PromptLabPage() {
   const [wSending, setWSending] = useState(false);
   const [wChatPhase, setWChatPhase] = useState("INTAKE");
   const [wIssueState, setWIssueState] = useState<Record<string, unknown>>({});
+  // What the server needs back each turn: the sandbox stores nothing.
+  const [wCarry, setWCarry] = useState<{ transcript: unknown[]; propertyId?: string | null; ticketId?: string | null }>({ transcript: [] });
   const wChatEndRef = useRef<HTMLDivElement>(null);
 
   const systemRef = useRef<HTMLTextAreaElement>(null);
@@ -560,8 +562,7 @@ export default function PromptLabPage() {
     if (!text || wSending) return;
 
     const userMsg: WarrantyChatMessage = { id: crypto.randomUUID(), role: "user", content: text };
-    const transcript = [...wMessages, userMsg];
-    setWMessages(transcript);
+    setWMessages((prev) => [...prev, userMsg]);
     setWInput("");
     setWSending(true);
 
@@ -572,8 +573,11 @@ export default function PromptLabPage() {
         phase: wChatPhase,
         issueState: wIssueState,
         communityId: wCommunityId,
-        messages: transcript.map((m) => ({ role: m.role, content: m.content })),
+        propertyId: wCarry.propertyId,
+        ticketId: wCarry.ticketId,
+        messages: [...wCarry.transcript, { role: "user", content: text }],
       });
+      setWCarry({ transcript: data.transcript || [], propertyId: data.propertyId, ticketId: data.ticketId });
       if (data.phase) setWChatPhase(data.phase);
       if (data.issueState) setWIssueState(data.issueState);
       setWMessages((prev) => [
@@ -1143,13 +1147,16 @@ export default function PromptLabPage() {
                 title="Test Sandbox"
                 aside={
                   <Button variant="outline" className={pillButton}
-                    onClick={() => { setWMessages([]); setWChatPhase("INTAKE"); setWIssueState({}); }}>
+                    onClick={() => { setWMessages([]); setWChatPhase("INTAKE"); setWIssueState({}); setWCarry({ transcript: [] }); }}>
                     <RotateCcw className="h-3.5 w-3.5" /> Clear chat
                   </Button>
                 }
               />
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <StatusPill tone="grey">Phase: {wChatPhase}</StatusPill>
+                {wCarry.ticketId && (
+                  <StatusPill tone="green">Test ticket: {String(wIssueState.priority)} · {String(wIssueState.issueType)}</StatusPill>
+                )}
                 <StatusPill tone="grey">
                   {wCommunityId === "platform" ? (
                     <><Globe className="mr-1 h-3 w-3" /> Platform</>

@@ -131,10 +131,10 @@ export default function PrivacyRequestsTab() {
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[3fr_2fr]">
-      <Card className="border border-border/80 shadow-xs">
+      <Card className="border rounded-[20px] ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
         <CardHeader className="border-b">
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
-            <ShieldCheck className="h-4 w-4 text-[#b48c3c]" aria-hidden /> Privacy requests
+            <ShieldCheck className="h-4 w-4 text-[#00729e] dark:text-[#90e0ef]" aria-hidden /> Privacy requests
           </CardTitle>
           <CardDescription>
             Someone asked for a copy of their data, or to be forgotten (GDPR / CCPA). Find them, export what you hold, then erase it.
@@ -144,7 +144,7 @@ export default function PrivacyRequestsTab() {
           <form onSubmit={runSearch} className="flex gap-2">
             <Label htmlFor="privacy-search" className="sr-only">Email, phone or name</Label>
             <Input id="privacy-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Email, phone or name" className="h-10" />
-            <Button type="submit" disabled={searching} className="h-10 shrink-0 gap-2 bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90">
+            <Button type="submit" disabled={searching} className="h-10 shrink-0 gap-2 border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
               {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
               Find
             </Button>
@@ -156,7 +156,7 @@ export default function PrivacyRequestsTab() {
                 <li key={`${s.type}-${s.id}`} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted">
-                      {s.type === "homeowner" ? <Home className="h-4 w-4 text-[#b48c3c]" aria-hidden /> : <UserRound className="h-4 w-4 text-[#b48c3c]" aria-hidden />}
+                      {s.type === "homeowner" ? <Home className="h-4 w-4 text-[#00729e] dark:text-[#90e0ef]" aria-hidden /> : <UserRound className="h-4 w-4 text-[#00729e] dark:text-[#90e0ef]" aria-hidden />}
                     </span>
                     <div className="min-w-0">
                       <p className="flex items-center gap-2 text-sm font-medium">
@@ -206,10 +206,10 @@ export default function PrivacyRequestsTab() {
         </CardContent>
       </Card>
 
-      <Card className="border border-border/80 shadow-xs">
+      <Card className="border rounded-[20px] ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
         <CardHeader className="border-b">
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
-            <ScrollText className="h-4 w-4 text-[#b48c3c]" aria-hidden /> Request history
+            <ScrollText className="h-4 w-4 text-[#00729e] dark:text-[#90e0ef]" aria-hidden /> Request history
           </CardTitle>
           <CardDescription>Every export and erasure, kept as your proof for an audit.</CardDescription>
         </CardHeader>

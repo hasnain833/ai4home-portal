@@ -262,18 +262,23 @@ export const warrantyPromptLabChat = async (req, res) => {
       sandboxCommunityId = community.id;
     }
 
+    // The home found earlier in this chat; the client carries it, like issueState.
+    const property = typeof req.body?.propertyId === "string"
+      ? await prisma.property.findFirst({ where: { id: req.body.propertyId, companyId: company.id }, select: { id: true, homeownerId: true } })
+      : null;
+
     const phase = String(req.body?.phase || "INTAKE").toUpperCase();
     const convo = {
       id: "prompt-lab-sandbox",
       companyId: company.id,
-      homeownerId: null,
-      propertyId: null,
+      homeownerId: property?.homeownerId || null,
+      propertyId: property?.id || null,
       phase,
       status: "ACTIVE",
       issueState: req.body?.issueState || {},
       transcript: messages.slice(0, -1),
       turnCount: messages.length,
-      ticketId: null,
+      ticketId: req.body?.ticketId ? "SANDBOX" : null,
       updatedAt: new Date(),
     };
 
@@ -290,10 +295,13 @@ export const warrantyPromptLabChat = async (req, res) => {
       phase: result.phase,
       // The sandbox stores nothing, so the client carries the state forward.
       issueState: result.issueState || {},
+      transcript: result.transcript,
+      propertyId: result.propertyId,
+      ticketId: result.ticketId,
       latencyMs: Date.now() - startedAt,
       communityId: sandboxCommunityId,
       retrieved: describeChunks(result.kbHits),
-      options: Array.isArray(result.options) ? result.options : [],
+      options: result.photoRequest ? ["Skip"] : result.options || [],
     });
   } catch (error) {
     console.error("[Warranty Prompt Lab] Chat failed:", error);

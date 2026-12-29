@@ -97,7 +97,7 @@ function AgentAvatar({
 
 export default function WarrantyChat({
   companyId,
-  themeColor = "#0F3B3D",
+  themeColor = "#00729e",
   botName = "Warranty Assistant",
   logoUrl,
   avatarUrl,
@@ -191,10 +191,10 @@ export default function WarrantyChat({
   };
 
   return (
-    <div className={`relative overflow-hidden flex flex-col w-full h-full bg-white dark:bg-[#020617] ${isWidget ? "" : "rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm"}`}>
+    <div className={`relative overflow-hidden flex flex-col w-full h-full bg-white dark:bg-[#020617] ${isWidget ? "" : "rounded-3xl border border-[#dbe8ef] dark:border-slate-800 shadow-sm"}`}>
       {/* Header */}
       <div
-        className="flex items-center gap-3 px-4 py-3 border-b border-slate-100 dark:border-slate-800 shrink-0 text-white"
+        className="flex items-center gap-3 px-4 py-3 border-b border-[#eef3f6] dark:border-slate-800 shrink-0 text-white"
         style={{ backgroundColor: themeColor }}
       >
         <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center overflow-hidden shrink-0">
@@ -229,7 +229,7 @@ export default function WarrantyChat({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto min-h-0 bg-slate-50 dark:bg-[#020617]">
+      <div className="flex-1 overflow-y-auto min-h-0 bg-[#f7fbfd] dark:bg-[#020617]">
         <div className="flex flex-col justify-end min-h-full p-4 gap-4">
           {/* Branding splash */}
           <div
@@ -238,10 +238,10 @@ export default function WarrantyChat({
             }`}
           >
             <AgentAvatar logoUrl={logoUrl} avatarUrl={avatarUrl} botName={botName} themeColor={themeColor} size={56} />
-            <h3 className="mt-3 text-base font-semibold text-slate-800 dark:text-slate-100">
+            <h3 className="mt-3 text-base font-semibold text-[#0e2438] dark:text-slate-100">
               {botName}
             </h3>
-            <p className="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1 max-w-xs text-xs text-[#7890a3] dark:text-slate-400">
               {tagline}
             </p>
           </div>
@@ -253,7 +253,7 @@ export default function WarrantyChat({
             >
               <div className={`flex max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : "flex-row"} items-end gap-2`}>
                 {msg.role === "user" ? (
-                  <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                  <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-[#e4eef3] dark:bg-slate-700 text-[#3d5468] dark:text-slate-300">
                     <User size={14} />
                   </div>
                 ) : (
@@ -262,8 +262,8 @@ export default function WarrantyChat({
                 <div
                   className={`px-4 py-2 rounded-2xl text-sm whitespace-pre-wrap ${
                     msg.role === "user"
-                      ? "bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-br-sm"
-                      : "bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200 shadow-sm rounded-bl-sm"
+                      ? "bg-[#e4eef3] dark:bg-slate-800 text-[#0e2438] dark:text-slate-100 rounded-br-sm"
+                      : "bg-white dark:bg-slate-900 border border-[#eef3f6] dark:border-slate-800 text-[#0e2438] dark:text-slate-200 shadow-sm rounded-bl-sm"
                   }`}
                 >
                   {msg.role === "agent" ? withManualLinks(msg.content) : msg.content}
@@ -294,10 +294,10 @@ export default function WarrantyChat({
             <div className="flex justify-start">
               <div className="flex items-end gap-2">
                 <AgentAvatar logoUrl={logoUrl} avatarUrl={avatarUrl} botName={botName} themeColor={themeColor} />
-                <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-bl-sm shadow-sm flex gap-1">
-                  <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
-                  <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
-                  <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce"></span>
+                <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-[#eef3f6] dark:border-slate-800 rounded-bl-sm shadow-sm flex gap-1">
+                  <span className="w-2 h-2 bg-[#7890a3] rounded-full animate-bounce [animation-delay:-0.3s]"></span>
+                  <span className="w-2 h-2 bg-[#7890a3] rounded-full animate-bounce [animation-delay:-0.15s]"></span>
+                  <span className="w-2 h-2 bg-[#7890a3] rounded-full animate-bounce"></span>
                 </div>
               </div>
             </div>
@@ -307,7 +307,7 @@ export default function WarrantyChat({
       </div>
 
       {/* Input Form */}
-      <div className="p-3 bg-white dark:bg-[#020617] border-t border-slate-100 dark:border-slate-800 shrink-0">
+      <div className="p-3 bg-white dark:bg-[#020617] border-t border-[#eef3f6] dark:border-slate-800 shrink-0">
         {/* Only the choices the agent just offered — no starter prompts; homeowners know their problem. */}
         {options.length > 0 && (
           <PromptSuggestions
@@ -323,7 +323,7 @@ export default function WarrantyChat({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Type your message..."
-            className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:border-transparent dark:text-white"
+            className="flex-1 bg-[#f7fbfd] dark:bg-slate-900 border border-[#dbe8ef] dark:border-slate-800 rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:border-transparent dark:text-white"
             style={{ "--tw-ring-color": themeColor } as React.CSSProperties}
             disabled={!companyId}
           />

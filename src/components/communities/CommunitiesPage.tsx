@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Building2, FileText, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { FileText, Home, Loader2, Plus, RefreshCw, Trash2, Trees, Users } from "lucide-react";
 import { toast } from "sonner";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { SupportContactStrip } from "@/components/layout/HelpMenu";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -25,6 +24,17 @@ import {
 import { apiFetch, errorMessage } from "@/lib/api";
 
 const TYPE_KEYS = Object.keys(COMMUNITY_TYPE_LABELS) as CommunityType[];
+
+// Design (Sales Hub 05). Display only.
+const designCard =
+  "rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const chip = (on: boolean) =>
+  `rounded-full border px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8] ${
+    on
+      ? "border-[#0e2438] bg-[#0e2438] text-white dark:border-[#90e0ef] dark:bg-[#90e0ef] dark:text-[#050f1b]"
+      : "bg-card text-[#3d5468] hover:border-[#00b4d8]/50 dark:text-muted-foreground"
+  }`;
+
 
 export default function CommunitiesPage({ workspace }: { workspace: "warranty" | "sales" }) {
   const api = workspace === "sales" ? "/api/sales/communities" : "/api/communities";
@@ -93,148 +103,157 @@ export default function CommunitiesPage({ workspace }: { workspace: "warranty" |
   return (
     <ProtectedRoute allowedRoles={["admin", "staff"]}>
       <PortalLayout workspace={workspace}>
-        <div className="space-y-6 max-w-7xl mx-auto">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto max-w-7xl space-y-[22px]">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
-                Communities
-              </h1>
-              <p className="text-muted-foreground text-sm mt-1 flex items-center gap-1.5">
-                <Building2 className="h-3.5 w-3.5" />
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">Communities</h1>
+              <p className="mt-1.5 max-w-2xl text-[15px] text-[#3d5468] dark:text-muted-foreground">
                 Shared by Warranty and Sales. Each community holds up to {maxHomes} homes, sold and for sale together.
               </p>
             </div>
-            <div className="flex gap-2 self-start">
-              <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v as CommunityType | "all")}>
-                <SelectTrigger className="h-9 w-44" aria-label="Filter by type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All types</SelectItem>
-                  {TYPE_KEYS.map((k) => (
-                    <SelectItem key={k} value={k}>
-                      {COMMUNITY_TYPE_LABELS[k]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button variant="outline" size="sm" onClick={load} className="gap-2 h-9">
-                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
-              </Button>
-            </div>
+            <Button variant="outline" onClick={load} className="h-10 gap-2 rounded-xl text-[13.5px] font-semibold">
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
+            </Button>
           </div>
 
           <SupportContactStrip />
 
-          <Card>
-            <CardContent className="p-4 flex flex-col sm:flex-row gap-3">
+          {/* Add a community */}
+          <section className={`${designCard} flex flex-col gap-2.5 p-4 sm:flex-row sm:flex-wrap sm:items-center md:p-[22px]`}>
+            <div className="relative min-w-0 flex-1 sm:min-w-60">
+              <Plus className="pointer-events-none absolute top-1/2 left-3.5 h-[18px] w-[18px] -translate-y-1/2 text-[#7890a3]" />
               <Input
                 data-tour="community-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && void create()}
                 placeholder="New community name, e.g. Trophy Club Estates"
-                className="h-9 flex-1"
+                aria-label="New community name"
+                className="h-11 rounded-xl bg-card pl-10 text-sm focus-visible:border-[#00b4d8] focus-visible:ring-[#00b4d8]/20"
               />
-              <Select value={type} onValueChange={(v) => setType(v as CommunityType)}>
-                <SelectTrigger className="h-9 sm:w-52" aria-label="Type of the new community">
-                  <span className="text-muted-foreground">Type:</span>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TYPE_KEYS.map((k) => (
-                    <SelectItem key={k} value={k}>
-                      {COMMUNITY_TYPE_LABELS[k]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                data-tour="community-add"
-                size="sm"
-                className="gap-2 h-9 bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white"
-                onClick={create}
-                disabled={busy}
-              >
-                <Plus className="h-4 w-4" /> Add community
-              </Button>
-            </CardContent>
-          </Card>
+            </div>
+            <Select value={type} onValueChange={(v) => setType(v as CommunityType)}>
+              <SelectTrigger className="h-11 gap-1.5 rounded-xl bg-card text-[13.5px] font-semibold sm:w-56" aria-label="Type of the new community">
+                <span className="font-medium text-[#7890a3]">Type:</span>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TYPE_KEYS.map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {COMMUNITY_TYPE_LABELS[k]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              data-tour="community-add"
+              className="h-11 gap-2 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-[13.5px] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95"
+              onClick={create}
+              disabled={busy}
+            >
+              <Plus className="h-4 w-4" /> Add community
+            </Button>
+          </section>
+
+          {/* Filter by type */}
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by type">
+            <span className="mr-1 text-xs text-[#7890a3]">Filter by type</span>
+            <button type="button" aria-pressed={typeFilter === "all"} onClick={() => setTypeFilter("all")} className={chip(typeFilter === "all")}>
+              All types
+            </button>
+            {TYPE_KEYS.map((k) => (
+              <button key={k} type="button" aria-pressed={typeFilter === k} onClick={() => setTypeFilter(k)} className={chip(typeFilter === k)}>
+                {COMMUNITY_TYPE_LABELS[k]}
+              </button>
+            ))}
+          </div>
 
           {loading && communities.length === 0 ? (
             <div className="flex justify-center py-16">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
           ) : shown.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-16">
+            <p className="py-16 text-center text-sm text-muted-foreground">
               {communities.length === 0
                 ? "No communities yet. Every home belongs to one, so add the first above."
                 : `No ${COMMUNITY_TYPE_LABELS[typeFilter as CommunityType]} communities.`}
             </p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-[22px] sm:grid-cols-2 lg:grid-cols-3">
               {shown.map((c) => {
                 const inUse = c.propertyCount > 0 || c.salesHomeCount > 0 || c.kbCount > 0;
                 return (
-                  <Card key={c.id}>
-                    <CardContent className="p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="flex items-center gap-2 font-semibold min-w-0">
-                          <span className="h-3 w-3 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
-                          <span className="truncate">{c.name}</span>
-                        </span>
-                        <button
-                          onClick={() => remove(c)}
-                          disabled={busy || inUse}
-                          title={inUse ? "Move or remove its homes and KB documents before deleting" : "Delete community"}
-                          aria-label={`Delete ${c.name}`}
-                          className="text-muted-foreground/70 hover:text-rose-600 disabled:opacity-30 shrink-0"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-
-                      <Select
-                        value={c.type}
-                        onValueChange={(v) =>
-                          send(`${api}/${c.id}`, { method: "PATCH", body: JSON.stringify({ type: v }) }, "Community updated")
-                        }
-                        disabled={busy}
+                  <section key={c.id} className={`${designCard} flex flex-col gap-4 p-5 md:p-[22px]`}>
+                    <div className="flex items-start gap-3">
+                      <span
+                        className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl"
+                        style={{ backgroundColor: `color-mix(in srgb, ${c.color} 12%, transparent)`, color: c.color }}
+                        aria-hidden="true"
                       >
-                        <SelectTrigger className="h-8 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {TYPE_KEYS.map((k) => (
-                            <SelectItem key={k} value={k}>
-                              {COMMUNITY_TYPE_LABELS[k]}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-
-                      <div className="space-y-1">
-                        <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${c.isFull ? "bg-rose-500" : "bg-[#0F3B3D]"}`}
-                            style={{ width: `${Math.min(100, (c.homeCount / maxHomes) * 100)}%` }}
-                          />
-                        </div>
-                        <p className={`text-xs ${c.isFull ? "text-rose-600 font-semibold" : "text-muted-foreground"}`}>
-                          {c.homeCount} / {maxHomes} homes{c.isFull ? " — full" : ""}
-                        </p>
+                        <Trees className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-base leading-tight font-bold text-foreground">{c.name}</p>
+                        <Select
+                          value={c.type}
+                          onValueChange={(v) =>
+                            send(`${api}/${c.id}`, { method: "PATCH", body: JSON.stringify({ type: v }) }, "Community updated")
+                          }
+                          disabled={busy}
+                        >
+                          <SelectTrigger aria-label={`Type of ${c.name}`} className="mt-1.5 h-7 w-auto max-w-full gap-1 rounded-full border-0 bg-[#00b4d8]/10 px-2.5 text-[11.5px] font-semibold text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {TYPE_KEYS.map((k) => (
+                              <SelectItem key={k} value={k}>
+                                {COMMUNITY_TYPE_LABELS[k]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
+                      <button
+                        onClick={() => remove(c)}
+                        disabled={busy || inUse}
+                        title={inUse ? "Move or remove its homes and KB documents before deleting" : "Delete community"}
+                        aria-label={`Delete ${c.name}`}
+                        className="shrink-0 rounded-full p-1.5 text-[#7890a3] transition-colors hover:bg-[#fdecea] hover:text-[#b42318] disabled:opacity-30"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
 
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                        <span>{c.propertyCount} sold (warranty)</span>
-                        <span>{c.salesHomeCount} for sale</span>
-                        <span className="flex items-center gap-1">
-                          <FileText className="h-3 w-3" />
-                          {c.kbCount} KB doc{c.kbCount === 1 ? "" : "s"}
+                    <div className="space-y-1.5">
+                      <div className="flex items-baseline justify-between text-xs">
+                        <span className="text-[#7890a3]">Homes</span>
+                        <span className={`font-semibold tabular-nums ${c.isFull ? "text-[#b42318]" : "text-foreground"}`}>
+                          {c.homeCount} / {maxHomes}{c.isFull ? " — full" : ""}
                         </span>
                       </div>
-                    </CardContent>
-                  </Card>
+                      <div className="h-2 overflow-hidden rounded-full bg-[#e4eef3] dark:bg-muted">
+                        <div
+                          className={`h-full rounded-full ${c.isFull ? "bg-[#b42318]" : "bg-gradient-to-r from-[#00729e] to-[#00b4d8]"}`}
+                          style={{ width: `${Math.min(100, (c.homeCount / maxHomes) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <dl className="grid grid-cols-3 gap-2 border-t pt-4">
+                      {([
+                        ["For sale", c.salesHomeCount, Home],
+                        ["Sold", c.propertyCount, Users],
+                        ["KB docs", c.kbCount, FileText],
+                      ] as const).map(([label, value, Icon]) => (
+                        <div key={label} className="rounded-xl bg-[#f7fbfd] px-2.5 py-2 dark:bg-muted/40">
+                          <dt className="flex items-center gap-1 text-[11px] text-[#7890a3]">
+                            <Icon className="h-3 w-3" aria-hidden="true" /> {label}
+                          </dt>
+                          <dd className="text-lg leading-tight font-bold text-foreground tabular-nums">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
                 );
               })}
             </div>

@@ -40,6 +40,7 @@ import {
   Shield,
   Pencil,
   Phone,
+  UserRound,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -246,22 +247,19 @@ export default function TeamManagementPage() {
 
   return (
     <PortalLayout>
-      <div className="container mx-auto py-8 px-4 max-w-4xl">
+      <div className="container mx-auto py-8 px-4 max-w-5xl">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
           {/* Header */}
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-[22px]">
             <div>
-              <h1 className="text-3xl font-bold flex items-center gap-3">
-                <Users className="h-8 w-8 text-[#0F3B3D] dark:text-[#b48c3c]" />
-                <span className="bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
-                  Team Management
-                </span>
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
+                Team Management
               </h1>
-              <p className="text-muted-foreground mt-1">
+              <p className="mt-1.5 max-w-160 text-[15px] text-[#3d5468] dark:text-muted-foreground">
                 {user.role === "admin"
                   ? "Manage warranty staff members. Only you can create or remove staff accounts."
                   : "View warranty staff members in your company."}
@@ -271,7 +269,7 @@ export default function TeamManagementPage() {
             {user.role === "admin" && (
               <Dialog open={isDialogOpen} onOpenChange={changeAddOpen}>
                 <DialogTrigger asChild>
-                  <Button data-tour="team-add" className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 gap-2">
+                  <Button data-tour="team-add" className="h-10 gap-2 rounded-xl px-4 font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
                     <UserPlus className="h-4 w-4" />
                     Add Staff Member
                   </Button>
@@ -335,7 +333,7 @@ export default function TeamManagementPage() {
                       <Button type="button" variant="outline" onClick={() => changeAddOpen(false)}>
                         Cancel
                       </Button>
-                      <Button type="submit" className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90">
+                      <Button type="submit" className="rounded-xl font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
                         Send Invite
                       </Button>
                     </DialogFooter>
@@ -347,34 +345,34 @@ export default function TeamManagementPage() {
 
           {/* Success / Error messages */}
           {success && (
-            <Alert className="mb-6 border-green-500 bg-green-50">
-              <CheckCircle className="h-4 w-4 text-green-600 mr-2" />
+            <Alert className="mb-6 rounded-[14px] border-0 bg-[#e6f6ef] text-[#0b6b4a] dark:bg-emerald-500/10 dark:text-emerald-300">
+              <CheckCircle className="h-4 w-4 text-[#0f8a5f] mr-2" />
               <AlertDescription>{success}</AlertDescription>
             </Alert>
           )}
           {error && (
-            <Alert variant="destructive" className="mb-6">
+            <Alert variant="destructive" className="mb-6 rounded-[14px] border-0 bg-[#fdecea] dark:bg-red-500/10">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 
           {/* Security notice */}
-          <Card className="mb-6 border-[#E8B86B]/40 bg-[#E8B86B]/5">
-            <CardContent className="pt-4 pb-4">
-              <div className="flex items-start gap-3">
-                <Shield className="h-5 w-5 text-[#E8B86B] mt-0.5 shrink-0" />
-                <div className="text-sm">
-                  <p className="font-medium text-gray-900 dark:text-slate-100">Controlled Access Policy</p>
-                  <p className="text-muted-foreground mt-0.5">
+          <Card className="mb-[22px] gap-0 rounded-[14px] border-0 bg-[#fdf1dc] py-0 shadow-none ring-0 dark:bg-amber-500/10">
+            <CardContent className="px-3.5 py-3">
+              <div className="flex items-start gap-2.5">
+                <Shield className="h-[18px] w-[18px] text-[#a15c07] mt-px shrink-0 dark:text-amber-300" />
+                <div className="text-[13px] text-[#7a4505] dark:text-amber-200">
+                  <p className="font-bold">Controlled Access Policy</p>
+                  <p className="mt-0.5">
                     {user.role === "admin" ? (
                       <>
                         Staff accounts can only be created by you (the Admin). Public signup is only for administrators. Staff log in via the same{" "}
-                        <span className="font-medium text-[#0F3B3D] dark:text-[#b48c3c]">/login</span> page after setting a password from their invite email.
+                        <span className="font-bold">/login</span> page after setting a password from their invite email.
                       </>
                     ) : (
                       <>
                         Staff accounts can only be created by the Company Administrator. Public signup is only for administrators. Staff log in via the same{" "}
-                        <span className="font-medium text-[#0F3B3D] dark:text-[#b48c3c]">/login</span> page using the credentials provided by the Admin.
+                        <span className="font-bold">/login</span> page using the credentials provided by the Admin.
                       </>
                     )}
                   </p>
@@ -385,14 +383,19 @@ export default function TeamManagementPage() {
 
 
           {/* Staff list */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Current Staff Members</CardTitle>
-              <CardDescription>
+          <Card className="gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
+            <CardHeader className="flex flex-row items-start gap-3 space-y-0 px-5 pt-5 pb-2 md:px-[22px]">
+              <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                <Users className="h-[18px] w-[18px]" />
+              </span>
+              <div>
+              <CardTitle className="text-[18px] leading-[1.1] font-bold tracking-tight">Current Staff Members</CardTitle>
+              <CardDescription className="mt-0.5 text-[13px] text-[#7890a3]">
                 {staffList.length} staff member{staffList.length !== 1 ? "s" : ""} in your company
               </CardDescription>
+              </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-5 pb-3 md:px-[22px]">
               {isLoading ? (
                 <div className="space-y-3">
                   {[1, 2, 3].map((i) => (
@@ -421,46 +424,44 @@ export default function TeamManagementPage() {
                 />
               ) : (
 
-                <div className="space-y-3">
+                <div className="divide-y">
                   {staffList.map((staff, index) => (
                     <motion.div
                       key={staff.id}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: index * 0.05 }}
-                      className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
+                      className="flex flex-wrap items-center justify-between gap-3 py-3.5"
                     >
                       <div className="flex items-center gap-3">
                         {staff.avatar ? (
                           <img
                             src={staff.avatar}
                             alt={staff.name}
-                            className="h-10 w-10 rounded-full object-cover shrink-0"
+                            className="h-[38px] w-[38px] rounded-xl object-cover shrink-0"
                           />
                         ) : (
-                          <div className="h-10 w-10 rounded-full bg-[#0F3B3D]/10 dark:bg-[#b48c3c]/10 flex items-center justify-center shrink-0">
-                            <span className="text-[#0F3B3D] dark:text-[#b48c3c] font-semibold text-sm">
-                              {staff.name?.charAt(0).toUpperCase() ?? "S"}
-                            </span>
-                          </div>
+                          <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                            <UserRound className="h-[18px] w-[18px]" />
+                          </span>
                         )}
                         <div>
-                          <p className="font-medium text-foreground">{staff.name}</p>
+                          <p className="font-bold text-foreground">{staff.name}</p>
                           <div className="flex items-center gap-2 mt-0.5">
-                            <p className="text-sm text-muted-foreground">{staff.email}</p>
+                            <p className="text-[13px] text-[#7890a3]">{staff.email}</p>
                             <button
                               onClick={() => copyToClipboard(staff.email, staff.id)}
-                              className="text-muted-foreground hover:text-[#0F3B3D] transition-colors"
+                              className="text-[#7890a3] hover:text-[#00729e] dark:hover:text-[#90e0ef] transition-colors"
                             >
                               {copiedId === staff.id ? (
-                                <CheckCircle className="h-3.5 w-3.5 text-green-500" />
+                                <CheckCircle className="h-3.5 w-3.5 text-[#0f8a5f]" />
                               ) : (
                                 <Copy className="h-3.5 w-3.5" />
                               )}
                             </button>
                           </div>
                           {staff.phone && (
-                            <p className="flex items-center gap-1.5 mt-0.5 text-sm text-muted-foreground">
+                            <p className="flex items-center gap-1.5 mt-0.5 text-[13px] text-[#7890a3]">
                               <Phone className="h-3.5 w-3.5" />
                               {staff.phone}
                             </p>
@@ -468,19 +469,19 @@ export default function TeamManagementPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
-                        <Badge variant="secondary" className="bg-blue-100 text-blue-700">
+                        <Badge variant="secondary" className="rounded-full border-0 bg-[#00b4d8]/10 px-2.5 py-[3px] text-[11.5px] font-semibold text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
                           Staff
                         </Badge>
-                        <p className="text-xs text-muted-foreground hidden sm:block">
+                        <p className="text-[12px] text-[#7890a3] hidden sm:block">
                           Added {new Date(staff.createdAt).toLocaleDateString()}
                         </p>
                         {user.role === "admin" && (
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1.5">
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => handleStartEdit(staff)}
-                              className="text-gray-500 dark:text-slate-400 hover:text-[#0F3B3D] dark:hover:text-[#b48c3c] hover:bg-gray-50 dark:hover:bg-slate-800"
+                              className="h-8 w-8 rounded-full border border-[#dbe8ef] bg-card p-0 text-[#7890a3] hover:bg-[#f7fbfd] hover:text-[#00729e] dark:border-white/10 dark:hover:bg-white/5 dark:hover:text-[#90e0ef]"
                             >
                               <Pencil className="h-4 w-4" />
                             </Button>
@@ -488,7 +489,7 @@ export default function TeamManagementPage() {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleDeleteStaff(staff.id, staff.name)}
-                              className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                              className="h-8 w-8 rounded-full border border-[#dbe8ef] bg-card p-0 text-[#b42318] hover:bg-[#fdecea] hover:text-[#b42318] dark:border-white/10 dark:text-red-300 dark:hover:bg-red-500/10"
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -613,7 +614,7 @@ export default function TeamManagementPage() {
                                       : f.salesPermissions.filter((p) => p !== key),
                                   }))
                                 }
-                                className="mt-0.5 h-4 w-4 accent-[#0F3B3D] shrink-0"
+                                className="mt-0.5 h-4 w-4 accent-[#00729e] shrink-0"
                               />
                               <span className="min-w-0">
                                 <span className="block text-sm font-medium leading-tight">
@@ -634,7 +635,7 @@ export default function TeamManagementPage() {
                     <Button type="button" variant="outline" onClick={() => changeEditOpen(false)}>
                       Cancel
                     </Button>
-                    <Button type="submit" className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90" disabled={isUpdating}>
+                    <Button type="submit" className="rounded-xl font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95" disabled={isUpdating}>
                       {isUpdating ? "Saving Changes..." : "Save Changes"}
                     </Button>
                   </DialogFooter>

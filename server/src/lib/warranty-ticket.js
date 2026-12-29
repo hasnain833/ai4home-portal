@@ -121,7 +121,7 @@ export async function createWarrantyTicket({
   const isEmergency = !!classification?.isEmergency;
   const priority = normalizePriority(classification?.priority, {
     isEmergency,
-    text: String(description || classification?.summary || ""),
+    text: classification?.priorityDecided ? "" : String(description || classification?.summary || ""),
   });
   const issueType = String(classification?.issueType || "General Warranty").slice(0, 80);
 

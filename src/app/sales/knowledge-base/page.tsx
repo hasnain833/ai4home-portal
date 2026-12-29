@@ -5,9 +5,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { SALES_PERMISSION } from "@/lib/sales-permissions";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -27,6 +25,7 @@ import {
   AlertTriangle,
   Clock,
   ExternalLink,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage, uploadWithProgress } from "@/lib/api";
@@ -67,26 +66,34 @@ const ACCEPTED_MIME = [
 
 const statusBadge: Record<string, { cls: string; icon: React.ReactNode; label: string }> = {
   READY: {
-    cls: "bg-green-50 text-green-700 border-green-200/50 dark:bg-green-950/20 dark:text-green-400",
+    cls: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
     icon: <CheckCircle2 className="h-3 w-3" />,
     label: "Indexed",
   },
   INDEXING: {
-    cls: "bg-amber-50 text-amber-700 border-amber-200/50 dark:bg-amber-950/20 dark:text-amber-400",
+    cls: "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
     icon: <Loader2 className="h-3 w-3 animate-spin" />,
     label: "Indexing",
   },
   PENDING: {
-    cls: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+    cls: "bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground",
     icon: <Clock className="h-3 w-3" />,
     label: "Queued",
   },
   FAILED: {
-    cls: "bg-red-50 text-red-700 border-red-200/50 dark:bg-red-950/20 dark:text-red-400",
+    cls: "bg-[#fdecea] text-[#b42318] dark:bg-red-950/40 dark:text-red-300",
     icon: <AlertTriangle className="h-3 w-3" />,
     label: "Failed",
   },
 };
+
+// Design (Sales Hub 12). Display only.
+const designCard =
+  "rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const iconTile =
+  "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const pillBase = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
+const th = "px-3 pt-4 pb-2.5 text-[10.5px] font-semibold tracking-[0.1em] whitespace-nowrap text-[#7890a3] uppercase";
 
 function labelFor(value: string) {
   return CATEGORIES.find((c) => c.value === value)?.label || value;
@@ -189,143 +196,154 @@ export default function SalesKnowledgeBasePage() {
   return (
     <ProtectedRoute allowedRoles={["admin", "staff"]} requiredPermission={SALES_PERMISSION.kbManage}>
       <PortalLayout workspace="sales">
-        <div className="space-y-6 max-w-7xl mx-auto">
+        <div className="mx-auto max-w-7xl space-y-[22px]">
           {/* Header */}
-          <div className="flex justify-between items-center gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
                 Sales Knowledge Base
               </h1>
-              <p className="text-muted-foreground text-sm mt-1 flex items-center gap-1.5">
-                <Database className="h-3.5 w-3.5" />
-                Upload brand, product & policy docs — indexed for the Sales AI features.
+              <p className="mt-1.5 flex max-w-160 items-center gap-1.5 text-[15px] text-[#3d5468] dark:text-muted-foreground">
+                <Database className="h-4 w-4 shrink-0" />
+                Upload brand, product &amp; policy docs — indexed for the Sales AI features.
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={loadDocs} className="gap-2 h-9">
+            <Button variant="outline" onClick={loadDocs} className="h-10 gap-2 rounded-xl text-[13.5px] font-semibold">
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
             </Button>
           </div>
 
           {/* Uploader */}
-          <Card className="border border-border/80 shadow-xs">
-            <CardHeader className="border-b">
-              <CardTitle className="text-sm font-bold">Upload Documents</CardTitle>
-              <CardDescription className="text-xs">
-                PDF, DOCX, XLSX, CSV, or TXT up to 25MB. Files are virus-scanned, stored privately, then chunked, embedded, and indexed automatically. Spreadsheets are indexed a row at a time, with the column headers kept on every row.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row gap-4 sm:items-end">
-                <div className="space-y-1.5 sm:w-64">
-                  <Label className="font-semibold text-xs">Category</Label>
-                  <Select value={category} onValueChange={setCategory}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {CATEGORIES.map((c) => (
-                        <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <p className="text-[11px] text-muted-foreground sm:pb-2">
-                  Tag documents so AI features can scope retrieval (e.g. the blog drafter uses Brand Voice; FAQs answer questions).
+          <section className={`${designCard} p-5 md:p-[22px]`}>
+            <div className="mb-4 flex flex-wrap items-start gap-3">
+              <span className={iconTile}><Upload className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+              <div className="min-w-[60%] flex-1">
+                <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Upload Documents</h2>
+                <p className="mt-0.5 text-[13px] text-[#7890a3]">
+                  PDF, DOCX, XLSX, CSV, or TXT up to 25MB. Files are virus-scanned, stored privately, then chunked, embedded, and indexed automatically. Spreadsheets are indexed a row at a time, with the column headers kept on every row.
                 </p>
               </div>
-
-              <div
-                onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
-                onDragLeave={() => setDragActive(false)}
-                data-tour="skb-upload"
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-10 cursor-pointer transition ${
-                  dragActive ? "border-[#b48c3c] bg-[#b48c3c]/5" : "border-border hover:border-[#b48c3c]/50"
-                }`}
-              >
-                {uploading ? (
-                  <>
-                    <Loader2 className="h-7 w-7 text-[#b48c3c] animate-spin" />
-                    <p className="text-sm font-medium">Uploading…</p>
-                  </>
-                ) : (
-                  <>
-                    <UploadCloud className="h-7 w-7 text-[#b48c3c]" />
-                    <p className="text-sm font-medium">Drag & drop files here, or click to browse</p>
-                    <p className="text-[11px] text-muted-foreground">PDF · DOCX · XLSX · CSV · TXT · MD</p>
-                  </>
-                )}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  accept={ACCEPTED}
-                  className="hidden"
-                  onChange={(e) => e.target.files && uploadFiles(e.target.files)}
-                />
+              <div className="w-full space-y-1 sm:w-60">
+                <Label className="sr-only">Category</Label>
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger className="h-10 w-full rounded-xl text-[13.5px] font-semibold" aria-label="Category">
+                    <span className="text-[#7890a3]">Category:</span> <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CATEGORIES.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <UploadList className="mt-3" items={uploads.items} onCancel={uploads.cancel} onDismiss={uploads.clear} />
-            </CardContent>
-          </Card>
+            </div>
+            <p className="mb-3 text-xs text-[#7890a3]">
+              Tag documents so AI features can scope retrieval (e.g. the blog drafter uses Brand Voice; FAQs answer questions).
+            </p>
+
+            <div
+              onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+              onDragLeave={() => setDragActive(false)}
+              data-tour="skb-upload"
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-[1.5px] border-dashed p-7 text-center text-[#3d5468] transition-colors dark:text-muted-foreground ${
+                dragActive ? "border-[#00b4d8] bg-[#00b4d8]/10" : "border-[#00729e]/35 bg-[#f7fbfd] hover:border-[#00b4d8] dark:bg-muted/30"
+              }`}
+            >
+              <span className="mb-2.5 flex h-[46px] w-[46px] items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <UploadCloud className="h-5 w-5" />}
+              </span>
+              {uploading ? (
+                <p className="font-bold text-foreground">Uploading…</p>
+              ) : (
+                <>
+                  <p className="font-bold text-foreground">Drag &amp; drop files here, or click to browse</p>
+                  <p className="mt-1 text-xs text-[#7890a3]">PDF · DOCX · XLSX · CSV · TXT · MD</p>
+                </>
+              )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={ACCEPTED}
+                className="hidden"
+                onChange={(e) => e.target.files && uploadFiles(e.target.files)}
+              />
+            </div>
+            <UploadList className="mt-3" items={uploads.items} onCancel={uploads.cancel} onDismiss={uploads.clear} />
+          </section>
 
           {/* Document list */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-sm font-bold">
-                Documents {docs.length > 0 && <span className="text-muted-foreground font-normal">· {readyCount}/{docs.length} indexed · {totalChunks} chunks</span>}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
+          <section className={`${designCard} overflow-hidden`}>
+            <div className="flex items-start gap-3 px-5 pt-[18px] pb-1.5 md:px-[22px]">
+              <span className={iconTile}><Database className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+              <div className="min-w-0">
+                <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Documents</h2>
+                <p className="mt-0.5 text-[13px] text-[#7890a3]">
+                  {docs.length > 0
+                    ? `${docs.length} file${docs.length === 1 ? "" : "s"} power the Sales AI · ${readyCount}/${docs.length} indexed · ${totalChunks} chunks`
+                    : "Files that power the Sales AI."}
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
               {loading ? (
                 <div className="py-16 flex justify-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
               ) : docs.length === 0 ? (
-                <div className="py-16 text-center text-sm text-muted-foreground">
+                <div className="mx-5 mt-3 mb-5 rounded-[14px] border border-dashed py-14 text-center text-sm text-[#7890a3] md:mx-[22px]">
                   No documents yet. Upload your brand, product, and policy files to power the Sales AI.
                 </div>
               ) : (
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-190 text-left text-sm">
                   <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-900 border-b text-xs font-semibold text-slate-400">
-                      <th className="py-3 px-6">Document</th>
-                      <th className="py-3 px-4">Category</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4">Size</th>
-                      <th className="py-3 px-4">Uploaded</th>
-                      <th className="py-3 px-4"></th>
+                    <tr>
+                      <th className={`${th} pl-5 md:pl-[22px]`}>Document</th>
+                      <th className={th}>Category</th>
+                      <th className={th}>Status</th>
+                      <th className={th}>Size</th>
+                      <th className={th}>Uploaded</th>
+                      <th className={`${th} pr-5 md:pr-[22px]`}><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     {docs.map((d) => {
                       const b = statusBadge[d.status] || statusBadge.PENDING;
                       return (
-                        <tr key={d.id} className="border-b dark:border-slate-800 hover:bg-slate-50/20 dark:hover:bg-slate-900/10 transition">
-                          <td className="py-3.5 px-6 font-semibold flex items-center gap-2">
-                            <FileText className="h-4 w-4 text-[#b48c3c] shrink-0" /> {d.name}
+                        <tr key={d.id} className="border-t transition-colors hover:bg-[#f7fbfd] dark:hover:bg-muted/30">
+                          <td className="py-3 pr-3 pl-5 md:pl-[22px]">
+                            <div className="flex items-center gap-3">
+                              <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-xl ${b.cls}`}>
+                                <FileText className="h-4 w-4" aria-hidden="true" />
+                              </span>
+                              <b className="min-w-0 break-words font-bold text-foreground">{d.name}</b>
+                            </div>
                           </td>
-                          <td className="py-3.5 px-4 text-xs">
-                            <Badge variant="outline" className="text-[10px]">{labelFor(d.category)}</Badge>
+                          <td className="px-3 py-3">
+                            <span className={`${pillBase} bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground`}>{labelFor(d.category)}</span>
                           </td>
-                          <td className="py-3.5 px-4">
-                            <span title={d.status === "FAILED" && d.error ? d.error : undefined} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${b.cls}`}>
+                          <td className="px-3 py-3">
+                            <span title={d.status === "FAILED" && d.error ? d.error : undefined} className={`${pillBase} ${b.cls}`}>
                               {b.icon}
                               {b.label}{d.status === "READY" ? ` · ${d.chunkCount}` : ""}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-xs text-muted-foreground">{d.size}</td>
-                          <td className="py-3.5 px-4 text-xs text-muted-foreground">{new Date(d.createdAt).toLocaleDateString()}</td>
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center justify-end gap-1">
+                          <td className="px-3 py-3 whitespace-nowrap text-[#3d5468] tabular-nums dark:text-muted-foreground">{d.size}</td>
+                          <td className="px-3 py-3 whitespace-nowrap text-[#3d5468] tabular-nums dark:text-muted-foreground">{new Date(d.createdAt).toLocaleDateString()}</td>
+                          <td className="py-3 pr-5 pl-3 md:pr-[22px]">
+                            <div className="flex items-center justify-end gap-1.5">
                               {d.hasFile !== false && (
                                 <Button
-                                  variant="ghost"
+                                  variant="outline"
                                   size="sm"
-                                  className="h-7"
+                                  className="h-7 gap-1 rounded-full px-3 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]"
                                   title="Open the stored file (link expires shortly)"
                                   onClick={() => handleView(d.id)}
                                 >
-                                  <ExternalLink className="h-3.5 w-3.5" />
+                                  <ExternalLink className="h-3 w-3" /> Open
                                 </Button>
                               )}
-                              <Button variant="ghost" size="sm" className="h-7 text-red-500 hover:text-red-600" onClick={() => handleDelete(d.id, d.name)}>
+                              <Button variant="ghost" size="icon" aria-label={`Remove ${d.name}`} className="h-7 w-7 rounded-full text-[#7890a3] hover:bg-[#fdecea] hover:text-[#b42318]" onClick={() => handleDelete(d.id, d.name)}>
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
                             </div>
@@ -336,8 +354,8 @@ export default function SalesKnowledgeBasePage() {
                   </tbody>
                 </table>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
         </div>
       </PortalLayout>

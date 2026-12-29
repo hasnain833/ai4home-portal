@@ -93,6 +93,10 @@ async function fetchMe(required = false): Promise<User | null> {
   );
 }
 
+// Same user, same object: pages that load on `user` don't reload and lose unsaved work.
+const keepIfSame = (next: User | null) => (prev: User | null) =>
+  JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -168,7 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const userData = await fetchMe(true);
       if (userData) {
         userRef.current = userData;
-        setUser(userData);
+        setUser(keepIfSame(userData));
         setSessionExpired(false);
         return;
       }
@@ -207,10 +211,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function fetchUser() {
       if (!mounted || signingInRef.current) return;
       const version = ++authRequestVersionRef.current;
-      setIsLoading(true);
+      // Returning to the tab runs this again: the page stays up, so unsaved work is kept.
+      if (!userRef.current) setIsLoading(true);
       try {
         const userData = await fetchMe();
-        if (mounted && version === authRequestVersionRef.current) setUser(userData);
+        if (mounted && version === authRequestVersionRef.current) {
+          // Someone else signed in from another tab: start clean.
+          if (userRef.current && userData && userRef.current.id !== userData.id) return window.location.reload();
+          setUser(keepIfSame(userData));
+        }
       } catch {
         if (mounted && version === authRequestVersionRef.current) setUser(null);
       } finally {
@@ -237,7 +246,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!mounted || version !== authRequestVersionRef.current) return;
         if (userData?.isSuperAdmin) {
           if (mounted) {
-            setUser(userData);
+            setUser(keepIfSame(userData));
             setIsLoading(false);
           }
           return;
@@ -435,7 +444,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const userData = await fetchMe();
       if (userData) {
-        setUser(userData);
+        setUser(keepIfSame(userData));
         return userData;
       }
     } catch (err) {

@@ -156,20 +156,17 @@ export default function TradesPage() {
   return (
     <PortalLayout>
       <div className="container mx-auto py-8 px-4 max-w-5xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-[22px]">
           <div>
-            <h1 className="text-3xl font-bold flex items-center gap-3">
-              <Wrench className="h-8 w-8 text-[#0F3B3D] dark:text-[#b48c3c]" />
-              <span className="bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
-                Trades
-              </span>
+            <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
+              Trades
             </h1>
-            <p className="text-muted-foreground mt-1">
+            <p className="mt-1.5 max-w-160 text-[15px] text-[#3d5468] dark:text-muted-foreground">
               Plumbers, electricians and other trades you dispatch tickets to. Each gets their own login to see their jobs.
             </p>
           </div>
           {isAdmin && (
-            <Button data-tour="trade-add" onClick={openAdd} className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 gap-2">
+            <Button data-tour="trade-add" onClick={openAdd} className="h-10 gap-2 rounded-xl px-4 font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
               <Plus className="h-4 w-4" /> Add Trade
             </Button>
           )}
@@ -178,24 +175,27 @@ export default function TradesPage() {
         {notice && (
           <Alert
             variant={notice.type === "error" ? "destructive" : "default"}
-            className={notice.type === "success" ? "mb-6 border-green-500 bg-green-50 dark:bg-green-950/30" : "mb-6"}
+            className={notice.type === "success" ? "mb-6 rounded-[14px] border-0 bg-[#e6f6ef] text-[#0b6b4a] dark:bg-emerald-500/10 dark:text-emerald-300" : "mb-6 rounded-[14px] border-0 bg-[#fdecea] dark:bg-red-500/10"}
           >
-            {notice.type === "success" && <CheckCircle className="h-4 w-4 text-green-600" />}
+            {notice.type === "success" && <CheckCircle className="h-4 w-4 text-[#0f8a5f]" />}
             <AlertDescription>{notice.text}</AlertDescription>
           </Alert>
         )}
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
-            <div>
-              <CardTitle>Your trades</CardTitle>
-              <CardDescription>
+        <Card className="gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
+          <CardHeader className="flex flex-row flex-wrap items-start gap-3 space-y-0 px-5 pt-5 pb-2 md:px-[22px]">
+            <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+              <Wrench className="h-[18px] w-[18px]" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-[18px] leading-[1.1] font-bold tracking-tight">Your trades</CardTitle>
+              <CardDescription className="mt-0.5 text-[13px] text-[#7890a3]">
                 {trades.filter((t) => t.isActive).length} active of {trades.length}
               </CardDescription>
             </div>
             {tradeTypes.length > 1 && (
               <Select value={filter} onValueChange={setFilter}>
-                <SelectTrigger className="w-44">
+                <SelectTrigger className="h-10 w-44 rounded-xl border-[#dbe8ef] bg-card text-[13.5px] dark:border-white/10">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -207,7 +207,7 @@ export default function TradesPage() {
               </Select>
             )}
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-5 pb-3 md:px-[22px]">
             {loading ? (
               <div className="space-y-3">
                 {[1, 2, 3].map((i) => <div key={i} className="h-16 bg-muted animate-pulse rounded-lg" />)}
@@ -237,7 +237,7 @@ export default function TradesPage() {
                   }
                   action={
                     isAdmin && (
-                      <Button size="sm" onClick={openAdd}>
+                      <Button size="sm" onClick={openAdd} className="rounded-xl font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
                         <Plus className="size-4" />
                         Add trade
                       </Button>
@@ -246,42 +246,47 @@ export default function TradesPage() {
                 />
               )
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y">
                 {shown.map((t) => (
                   <div
                     key={t.id}
-                    className={`flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-lg border bg-card ${t.isActive ? "" : "opacity-60"}`}
+                    className={`flex flex-col md:flex-row md:items-center justify-between gap-3.5 py-3.5 ${t.isActive ? "" : "opacity-60"}`}
                   >
+                    <div className="flex min-w-0 items-center gap-3.5">
+                    <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                      <Wrench className="h-[18px] w-[18px]" />
+                    </span>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium">{t.user.name || t.user.email}</p>
-                        <Badge variant="secondary">{t.tradeType}</Badge>
-                        {!t.isActive && <Badge variant="outline">Inactive</Badge>}
+                        <p className="font-bold">{t.user.name || t.user.email}</p>
+                        <Badge variant="secondary" className="rounded-full border-0 bg-[#00b4d8]/10 px-2.5 py-[3px] text-[11.5px] font-semibold text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">{t.tradeType}</Badge>
+                        {!t.isActive && <Badge variant="outline" className="rounded-full border-0 bg-[#eef3f6] px-2.5 py-[3px] text-[11.5px] font-semibold text-[#3d5468] dark:bg-white/10 dark:text-slate-300">Inactive</Badge>}
                       </div>
-                      {t.businessName && <p className="text-sm text-muted-foreground">{t.businessName}</p>}
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-muted-foreground">
+                      {t.businessName && <p className="mt-0.5 text-[12px] text-[#3d5468] dark:text-muted-foreground">{t.businessName}</p>}
+                      <div className="flex flex-wrap gap-x-3.5 gap-y-1 mt-[3px] text-[12px] text-[#7890a3]">
                         <span className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" />{t.user.email}</span>
                         {t.user.phone && <span className="flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" />{t.user.phone}</span>}
                       </div>
                     </div>
+                    </div>
                     {isAdmin && (
-                      <div className="flex flex-wrap gap-2 shrink-0">
-                        <Button size="sm" variant="outline" onClick={() => openEdit(t)} className="gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <Button size="sm" variant="outline" onClick={() => openEdit(t)} className="h-auto gap-1.5 rounded-full border-[#dbe8ef] bg-card px-3 py-[5px] text-[12px] font-semibold text-[#00729e] hover:bg-[#f7fbfd] hover:text-[#00729e] dark:border-white/10 dark:text-[#90e0ef] dark:hover:bg-white/5">
                           <Pencil className="h-3.5 w-3.5" /> Edit
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
-                          className="gap-1.5"
+                          className="h-auto gap-1.5 rounded-full border-[#dbe8ef] bg-card px-3 py-[5px] text-[12px] font-semibold text-[#00729e] hover:bg-[#f7fbfd] hover:text-[#00729e] dark:border-white/10 dark:text-[#90e0ef] dark:hover:bg-white/5"
                           onClick={() => act(api.post(`/api/trades/${t.id}/invite`), `Invite re-sent to ${t.user.email}.`)}
                         >
                           <Send className="h-3.5 w-3.5" /> Resend invite
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => toggleActive(t)}>
+                        <Button size="sm" variant="outline" onClick={() => toggleActive(t)} className="h-auto gap-1.5 rounded-full border-[#dbe8ef] bg-card px-3 py-[5px] text-[12px] font-semibold text-[#00729e] hover:bg-[#f7fbfd] hover:text-[#00729e] dark:border-white/10 dark:text-[#90e0ef] dark:hover:bg-white/5">
                           {t.isActive ? "Deactivate" : "Activate"}
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => remove(t)} aria-label={`Remove ${t.user.name}`}>
-                          <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                        <Button size="sm" variant="outline" onClick={() => remove(t)} aria-label={`Remove ${t.user.name}`} className="h-8 w-8 rounded-full border-[#dbe8ef] bg-card p-0 text-[#b42318] hover:bg-[#fdecea] hover:text-[#b42318] dark:border-white/10 dark:text-red-300 dark:hover:bg-red-500/10">
+                          <Trash2 className="h-[15px] w-[15px]" />
                         </Button>
                       </div>
                     )}
@@ -294,7 +299,7 @@ export default function TradesPage() {
 
         {tradeGuard}
         <Dialog open={dialogOpen} onOpenChange={changeDialogOpen}>
-          <DialogContent>
+          <DialogContent className="rounded-[24px] bg-card">
             <DialogHeader>
               <DialogTitle>{editing ? "Edit Trade" : "Add Trade"}</DialogTitle>
               <DialogDescription>
@@ -341,8 +346,8 @@ export default function TradesPage() {
                   onChange={(e) => setForm({ ...form, businessName: e.target.value })} />
               </div>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => changeDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={saving} className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90">
+                <Button type="button" variant="outline" onClick={() => changeDialogOpen(false)} className="rounded-xl">Cancel</Button>
+                <Button type="submit" disabled={saving} className="rounded-xl font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
                   {saving ? "Saving..." : editing ? "Save" : "Send Invite"}
                 </Button>
               </DialogFooter>

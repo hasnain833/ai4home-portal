@@ -8,7 +8,6 @@ import { SALES_PERMISSION } from "@/lib/sales-permissions";
 import { fetchKey, QUERY_KEYS } from "@/lib/use-query";
 import { useMessagingCapabilities, NOT_CONFIGURED_HINT } from "@/lib/use-messaging-capabilities";
 import { DEFAULT_LEAD_STATUSES, statusColor } from "@/lib/lead-statuses";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -46,6 +45,7 @@ import {
   AlertTriangle,
   Zap,
   BarChart3,
+  Plug,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -84,6 +84,22 @@ type EnrollableLead = {
 const isEnrollableLead = (lead: unknown): lead is EnrollableLead => {
   return typeof lead === "object" && lead !== null && typeof (lead as { id?: unknown }).id === "string";
 };
+
+// Design (Sales Hub 06). Display only.
+const designCard =
+  "rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const iconTile =
+  "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const pillBase = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
+const CAMPAIGN_PILL: Record<string, string> = {
+  Active: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+  Paused: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300",
+  Ready: "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
+  Completed: "bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground",
+};
+const campaignPill = (status: string) =>
+  `${pillBase} ${CAMPAIGN_PILL[status] || "bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground"}`;
+const actionBtn = "h-10 gap-2 rounded-xl text-[13.5px] font-semibold";
 
 type Campaign = {
   id: string;
@@ -429,10 +445,10 @@ export default function CampaignsPage() {
   return (
     <ProtectedRoute allowedRoles={["admin", "staff"]} requiredPermission={SALES_PERMISSION.campaignsManage}>
       <PortalLayout workspace="sales">
-        <div className="space-y-6 max-w-7xl mx-auto">
+        <div className="mx-auto max-w-7xl space-y-[22px]">
           {/* Automatic (built-in 180-day workflow) vs Manual (hand-built campaigns) */}
           <div className="flex justify-center">
-            <div className="flex items-center gap-0.5 rounded-md bg-muted p-0.5">
+            <div className="inline-flex gap-1 rounded-[14px] bg-[#e4eef3] p-1 dark:bg-muted">
               {([
                 { id: "auto", label: "Automatic", icon: Zap },
                 { id: "manual", label: "Manual", icon: Layers },
@@ -441,11 +457,12 @@ export default function CampaignsPage() {
                   key={id}
                   type="button"
                   onClick={() => setMode(id)}
-                  className={`flex items-center gap-1.5 rounded px-4 py-1.5 text-xs font-medium transition-colors ${
-                    mode === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  aria-pressed={mode === id}
+                  className={`inline-flex items-center gap-1.5 rounded-[10px] px-4 py-2 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#00b4d8] ${
+                    mode === id ? "bg-card text-foreground shadow-[0_1px_3px_rgba(14,36,56,.12)]" : "text-[#3d5468] hover:text-foreground dark:text-muted-foreground"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" /> {label}
+                  <Icon className="h-[15px] w-[15px]" /> {label}
                 </button>
               ))}
             </div>
@@ -456,22 +473,27 @@ export default function CampaignsPage() {
           ) : (
           <>
           {/* Header */}
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
                 Nurture Campaigns
               </h1>
-              <p className="text-muted-foreground text-sm mt-1">
+              <p className="mt-1.5 text-[15px] text-[#3d5468] dark:text-muted-foreground">
                 Design multi-step email and SMS workflows to nurture builder leads.
               </p>
             </div>
-            <Button onClick={() => setCreateModalOpen(true)} className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90 gap-2 h-9 border-none">
-              <Plus className="h-4 w-4" /> Create Campaign
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/sales/settings" className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-[13.5px] font-semibold text-[#00729e] hover:bg-[#00b4d8]/10 focus-visible:outline-2 focus-visible:outline-[#00b4d8] dark:text-[#90e0ef]">
+                <Plug className="h-4 w-4" /> Integrations &rarr; Email, SMS &amp; News
+              </Link>
+              <Button onClick={() => setCreateModalOpen(true)} className={`${actionBtn} border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95`}>
+                <Plus className="h-4 w-4" /> Create Campaign
+              </Button>
+            </div>
           </div>
 
           {(!emailConfigured || !smsConfigured) && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-400">
+            <div className="flex items-start gap-2.5 rounded-[14px] bg-[#fdf1dc] px-4 py-3 text-[13px] text-[#7a4505] dark:bg-amber-950/30 dark:text-amber-300">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 <strong>
@@ -490,13 +512,22 @@ export default function CampaignsPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 items-start gap-[22px] lg:grid-cols-[2fr_3fr]">
             {/* Left Panel: List of Campaigns */}
-            <div className="space-y-4">
+            <section className={`${designCard} p-5 md:p-[22px]`}>
+              <div className="mb-4 flex items-start gap-3">
+                <span className={iconTile}><Layers className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Campaigns</h2>
+                  <p className="mt-0.5 text-[13px] text-[#7890a3]">
+                    {campaigns.length} campaign{campaigns.length === 1 ? "" : "s"}
+                  </p>
+                </div>
+              </div>
               {loading && campaigns.length === 0 && (
                 <div className="space-y-3" aria-busy="true" aria-label="Loading campaigns">
                   {[1, 2, 3].map((i) => (
-                    <Skeleton key={i} className="h-20 w-full rounded-xl" />
+                    <Skeleton key={i} className="h-16 w-full rounded-[14px]" />
                   ))}
                 </div>
               )}
@@ -524,174 +555,175 @@ export default function CampaignsPage() {
                   }
                 />
               )}
-              {campaigns.map((seq) => (
-                <Card
-                  key={seq.id}
-                  onClick={() => setActiveSeq(seq)}
-                  className={`cursor-pointer transition-all duration-300 relative overflow-hidden group ${activeSeq?.id === seq.id
-                    ? "border-[#b48c3c] bg-white dark:bg-slate-900 shadow-md ring-1 ring-[#b48c3c]/30"
-                    : "hover:border-[#b48c3c]/50 hover:shadow-sm bg-slate-50/50 dark:bg-slate-800/20 hover:bg-white dark:hover:bg-slate-800/80"
+              <div className="space-y-1">
+                {campaigns.map((seq) => (
+                  <div
+                    key={seq.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setActiveSeq(seq)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActiveSeq(seq); } }}
+                    aria-current={activeSeq?.id === seq.id ? "true" : undefined}
+                    className={`group flex cursor-pointer items-center gap-3 rounded-[14px] p-3.5 transition-colors focus-visible:outline-2 focus-visible:outline-[#00b4d8] ${
+                      activeSeq?.id === seq.id ? "bg-[#00b4d8]/10" : "hover:bg-[#f7fbfd] dark:hover:bg-muted/30"
                     }`}
-                >
-                  <div className={`absolute left-0 top-0 bottom-0 w-1 transition-colors duration-300 ${activeSeq?.id === seq.id ? "bg-[#b48c3c]" : "bg-transparent group-hover:bg-[#b48c3c]/40"}`} />
-                  <CardHeader className="p-4 pb-2">
-                    <div className="flex justify-between items-center w-full gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate">
-                          {seq.name}
-                        </CardTitle>
-                        <Badge className={`text-[10px] px-1.5 py-0 font-semibold ${seq.status === "Active" ? "bg-green-50 text-green-700 border-green-200/50 dark:bg-green-950/20 dark:text-green-400" :
-                          seq.status === "Completed" ? "bg-emerald-100 text-emerald-800 border-emerald-300/50 dark:bg-emerald-900/30 dark:text-emerald-300" :
-                            seq.status === "Ready" ? "bg-blue-50 text-blue-700 border-blue-200/50 dark:bg-blue-950/20 dark:text-blue-400" :
-                              seq.status === "Paused" ? "bg-orange-50 text-orange-700 border-orange-200/50 dark:bg-orange-950/20 dark:text-orange-400" :
-                                "bg-gray-100 text-gray-700 dark:bg-gray-800"
-                          }`}>
-                          {seq.status === "Completed" ? (
-                            <span className="inline-flex items-center gap-0.5"><CheckCircle className="h-2.5 w-2.5" /> Completed</span>
-                          ) : seq.status}
-                        </Badge>
-                      </div>
-                      <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSeqToDelete(seq); }} className="h-6 w-6 p-0 text-slate-400 hover:text-red-500 hover:bg-red-50 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                  >
+                    <span className={iconTile}><Layers className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-bold text-foreground">{seq.name}</p>
+                      <p className="truncate text-xs text-[#7890a3]">
+                        {[seq.channel, `${seq.totalLeads || 0} enrolled`, `${seq.stepsCount ?? 0} steps`, seq.conversionRate != null && `${seq.conversionRate} conv`].filter(Boolean).join(" · ")}
+                      </p>
                     </div>
-                  </CardHeader>
-                  <CardContent className="p-4 pt-0 text-xs text-muted-foreground space-y-3">
-                    <div className="flex justify-between items-center">
-                      <span className="flex items-center gap-1.5"><Layers className="h-3.5 w-3.5 text-slate-400" /> {seq.stepsCount} Steps</span>
-                      <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full font-medium">{seq.channel}</span>
-                    </div>
-                    <div className="flex justify-between items-center border-t border-slate-100 dark:border-slate-800/50 pt-3">
-                      <span className="flex items-center gap-1.5 text-slate-500"><Users className="h-3.5 w-3.5" /> {seq.totalLeads || 0} Enrolled</span>
-                      <span className="text-[#b48c3c] font-bold bg-[#b48c3c]/10 px-2 py-0.5 rounded-full">{seq.conversionRate} conv</span>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                    <span className={campaignPill(seq.status)}>
+                      {seq.status === "Completed" && <CheckCircle className="h-3 w-3" />}
+                      {seq.status}
+                    </span>
+                    <Button variant="ghost" size="sm" aria-label={`Delete ${seq.name}`} onClick={(e) => { e.stopPropagation(); setSeqToDelete(seq); }} className="h-7 w-7 shrink-0 rounded-full p-0 text-[#7890a3] opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-[#fdecea] hover:text-[#b42318]">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </section>
 
             {/* Right Panel: Active Campaign Detail View */}
-            <div className="lg:col-span-2 space-y-6">
+            <div className="min-w-0">
               {activeSeq ? (
-                <Card className="border border-border/80">
-                  <CardHeader className="border-b border-border/50 bg-slate-50/50 dark:bg-slate-900/40 p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                    <div>
-                      <CardTitle className="text-lg font-bold text-slate-800 dark:text-slate-100">{activeSeq.name}</CardTitle>
-                      <CardDescription className="text-xs mt-1">Multi-step drip campaign flow settings.</CardDescription>
+                <section className={`${designCard} p-5 md:p-[22px]`}>
+                  <div className="mb-4 flex items-start gap-3">
+                    <span className={iconTile}><Mail className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-lg leading-tight font-bold tracking-tight break-words text-foreground">{activeSeq.name}</h2>
+                      <p className="mt-0.5 text-[13px] text-[#7890a3]">Multi-step drip campaign flow settings.</p>
                     </div>
-                    <div className="flex gap-2">
-                      <Button asChild variant="outline" size="sm" className="h-8 text-xs font-semibold">
-                        <Link href={`/sales/campaigns/${activeSeq.id}/analytics`}>
-                          <BarChart3 className="h-3.5 w-3.5 mr-1" /> Analytics
-                        </Link>
-                      </Button>
-                      {activeSeq.status === "Completed" ? (
-                        // A completed campaign is terminal — no re-enroll / re-launch.
-                        <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900/40">
-                          <CheckCircle className="h-3.5 w-3.5" /> Completed
-                        </span>
-                      ) : (
-                        <>
-                          <Button variant="outline" size="sm" className="h-8 text-xs font-semibold" onClick={openEnrollModal}>
-                            <Users className="h-3.5 w-3.5 mr-1" /> Enroll Leads
+                    <span className={campaignPill(activeSeq.status)}>{activeSeq.status}</span>
+                  </div>
+
+                  <div className="mb-[22px] flex flex-wrap gap-2">
+                    <Button asChild variant="outline" className={actionBtn}>
+                      <Link href={`/sales/campaigns/${activeSeq.id}/analytics`}>
+                        <BarChart3 className="h-4 w-4" /> Analytics
+                      </Link>
+                    </Button>
+                    {activeSeq.status === "Completed" ? (
+                      // A completed campaign is terminal — no re-enroll / re-launch.
+                      <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#e6f6ef] px-3.5 text-[13px] font-semibold text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300">
+                        <CheckCircle className="h-4 w-4" /> Completed
+                      </span>
+                    ) : (
+                      <>
+                        <Button variant="outline" className={actionBtn} onClick={openEnrollModal}>
+                          <Users className="h-4 w-4" /> Enroll Leads
+                        </Button>
+
+                        {activeSeq.status !== "Active" ? (
+                          <Button className={`${actionBtn} border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white hover:opacity-95`} onClick={launchCampaign} disabled={activeSeq.status === "Draft"} disabledReason="Add at least one step before launching this campaign.">
+                            <Play className="h-4 w-4" /> {activeSeq.status === "Paused" ? "Resume" : "Launch"}
                           </Button>
+                        ) : (
+                          <Button variant="outline" className={`${actionBtn} text-[#a15c07] hover:bg-[#fdf1dc] hover:text-[#a15c07] dark:text-amber-300`} onClick={pauseCampaign}>
+                            <Clock className="h-4 w-4" /> Pause
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </div>
 
-                          {activeSeq.status !== "Active" ? (
-                            <Button size="sm" className="bg-green-600 text-white hover:bg-green-700 h-8 text-xs font-semibold" onClick={launchCampaign} disabled={activeSeq.status === "Draft"} disabledReason="Add at least one step before launching this campaign.">
-                              <Play className="h-3.5 w-3.5 mr-1" /> {activeSeq.status === "Paused" ? "Resume" : "Launch"}
+                  <div className="mb-[22px] grid grid-cols-3 gap-3">
+                    {([
+                      ["Enrolled", activeSeq.totalLeads || 0],
+                      ["Steps", activeSeq.stepsCount ?? activeSeqDetail?.steps?.length ?? 0],
+                      ["Conversion", activeSeq.conversionRate ?? "—"],
+                    ] as const).map(([label, value]) => (
+                      <div key={label} className="rounded-[14px] border bg-[#f7fbfd] px-3.5 py-3 dark:bg-muted/40">
+                        <p className="text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">{label}</p>
+                        <p className="text-lg font-bold text-foreground tabular-nums">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <p className="font-bold text-foreground">Progress status</p>
+                    <Button variant="outline" size="sm" onClick={() => { setEditingStepIndex(null); setNewStep(buildDefaultEmailStep()); setAddStepModalOpen(true); }} className="h-8 gap-1.5 rounded-full px-3 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]">
+                      <Plus className="h-3.5 w-3.5" /> Add Step
+                    </Button>
+                  </div>
+
+                  {/* Drip Step Workflow Visualizer */}
+                  <div className="flex flex-col gap-2">
+                    {loadingDetail ? (
+                      <div className="animate-pulse p-8 text-center text-sm text-muted-foreground">
+                        Loading steps...
+                      </div>
+                    ) : activeSeqDetail && activeSeqDetail.steps?.length > 0 ? (
+                      activeSeqDetail.steps.map((step, index) => {
+                        const isRunning = activeSeq.status === "Active" || activeSeq.status === "Paused" || activeSeq.status === "Completed";
+                        const totalEnrollments = activeSeqDetail?.enrollments?.length || 0;
+                        const completedCount = activeSeqDetail?.enrollments?.filter((e) => e.currentStepPosition > (step.position ?? 0)).length || 0;
+                        const isFullyCompleted = isRunning && totalEnrollments > 0 && completedCount === totalEnrollments;
+                        const when = step.delayValue ? `${step.delayValue} ${step.delayUnit || "Days"}` : "Immediate";
+                        const stepActions = (
+                          <div className="flex shrink-0 gap-1">
+                            <Button variant="ghost" size="sm" aria-label="Edit step" className="h-7 w-7 rounded-full p-0 text-[#7890a3] hover:bg-[#00b4d8]/10 hover:text-[#00729e]" onClick={() => openEditStep(step, index)}>
+                              <Pencil className="h-3.5 w-3.5" />
                             </Button>
-                          ) : (
-                            <Button size="sm" variant="outline" className="h-8 text-xs font-semibold text-orange-600 hover:text-orange-700 hover:bg-orange-50 border-orange-200" onClick={pauseCampaign}>
-                              <Clock className="h-3.5 w-3.5 mr-1" /> Pause
+                            <Button variant="ghost" size="sm" aria-label="Delete step" className="h-7 w-7 rounded-full p-0 text-[#7890a3] hover:bg-[#fdecea] hover:text-[#b42318]" onClick={() => deleteStep(index)}>
+                              <Trash2 className="h-3.5 w-3.5" />
                             </Button>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </CardHeader>
+                          </div>
+                        );
 
-                  <CardContent className="p-6">
-                    {/* Drip Step Workflow Visualizer */}
-                    <div className="space-y-6 relative border-l-2 border-dashed border-[#b48c3c]/30 ml-4 pl-8">
-                      {loadingDetail ? (
-                        <div className="p-8 text-center text-muted-foreground animate-pulse text-sm">
-                          Loading steps...
-                        </div>
-                      ) : activeSeqDetail && activeSeqDetail.steps?.length > 0 ? (
-                        activeSeqDetail.steps.map((step, index) => {
-                          const isRunning = activeSeq.status === "Active" || activeSeq.status === "Paused" || activeSeq.status === "Completed";
-                          const totalEnrollments = activeSeqDetail?.enrollments?.length || 0;
-                          const completedCount = activeSeqDetail?.enrollments?.filter((e) => e.currentStepPosition > (step.position ?? 0)).length || 0;
-                          const isFullyCompleted = isRunning && totalEnrollments > 0 && completedCount === totalEnrollments;
-
+                        if (step.type === "DELAY") {
                           return (
-                            <div key={step.id} className="relative">
-                              <span className={`absolute -left-11.25 top-1.5 z-10 h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold ring-4 ring-white dark:ring-slate-900 ${isFullyCompleted ? "bg-green-500 text-white" : "bg-[#b48c3c] text-white"}`}>
-                                {isFullyCompleted ? <CheckCircle className="h-4 w-4" /> : index + 1}
-                              </span>
-                              <div className={`relative p-5 border rounded-xl max-w-xl group transition-all duration-300 hover:shadow-md ${isFullyCompleted ? "bg-linear-to-br from-green-50/50 to-white border-green-200 dark:from-green-950/20 dark:to-slate-900" : "bg-linear-to-br from-white to-slate-50 border-slate-200 shadow-sm dark:from-slate-900 dark:to-slate-900/50"}`}>
-                                <div className="flex justify-between items-center mb-3">
-                                  <span className="text-sm font-bold flex items-center gap-2 text-slate-800 dark:text-slate-200">
-                                    <div className={`p-1.5 rounded-md ${step.type === "EMAIL" ? "bg-[#b48c3c]/10" : step.type === "SMS" ? "bg-cyan-100 dark:bg-cyan-900/30" : "bg-slate-100 dark:bg-slate-800"}`}>
-                                      {step.type === "EMAIL" ? <Mail className="h-4 w-4 text-[#b48c3c]" /> : step.type === "SMS" ? <MessageSquare className="h-4 w-4 text-cyan-600" /> : <Clock className="h-4 w-4 text-slate-500" />}
-                                    </div>
-                                    {step.type === "DELAY" ? "Wait Condition" : `${step.type === "EMAIL" ? `Email: "${step.subject || "No Subject"}"` : "SMS"}`}
-                                    {((step.type === "SMS" && !smsConfigured) ||
-                                      (step.type === "EMAIL" && !emailConfigured)) && (
-                                      <Badge
-                                        variant="outline"
-                                        title={NOT_CONFIGURED_HINT}
-                                        className="text-[9px] px-1.5 py-0 gap-1 border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-400">
-                                        <AlertTriangle className="h-2.5 w-2.5" /> will not send
-                                      </Badge>
-                                    )}
-                                  </span>
-                                  <div className="flex items-center gap-3">
-                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-[#b48c3c] hover:bg-[#b48c3c]/10 rounded-full" onClick={() => openEditStep(step, index)}>
-                                        <Pencil className="h-3.5 w-3.5" />
-                                      </Button>
-                                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-full" onClick={() => deleteStep(index)}>
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                      </Button>
-                                    </div>
-                                    <Badge variant="secondary" className="text-[10px] bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 font-semibold px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 shadow-sm">
-                                      {step.delayValue ? `${step.delayValue} ${step.delayUnit || "Days"}` : "Immediate"}
-                                    </Badge>
-                                  </div>
-                                </div>
-                                {step.body && (
-                                  <div className="bg-slate-50 dark:bg-slate-950/30 p-3 rounded-lg border border-slate-100 dark:border-slate-800/50">
-                                    <p className="text-[12px] text-slate-600 dark:text-slate-400 leading-relaxed whitespace-pre-line">
-                                      {step.body}
-                                    </p>
-                                  </div>
-                                )}
-                                {isRunning && totalEnrollments > 0 && (
-                                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/60 flex justify-between items-center text-[11px] font-semibold text-slate-500">
-                                    <span className="flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" /> Progress Status</span>
-                                    <span className={`px-2 py-0.5 rounded-full ${isFullyCompleted ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400"}`}>
-                                      {completedCount} / {totalEnrollments} Leads Completed
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
+                            <div key={step.id} className="ml-[18px] flex items-center gap-2 border-l-2 border-dashed py-2 pl-3 text-xs text-[#7890a3]">
+                              <Clock className="h-4 w-4" aria-hidden="true" />
+                              <span className="flex-1">Wait {when}</span>
+                              {stepActions}
                             </div>
                           );
-                        })
-                      ) : (
-                        <div className="text-center py-10 text-muted-foreground text-sm border border-dashed rounded-lg">
-                          No steps configured for this campaign.
-                        </div>
-                      )}
-                    </div>
-                    <div className="mt-8 pt-4 border-t border-border/50 flex justify-center ml-4 pl-8">
-                      <Button onClick={() => { setEditingStepIndex(null); setNewStep(buildDefaultEmailStep()); setAddStepModalOpen(true); }} variant="outline" size="sm" className="border-dashed hover:border-[#b48c3c] hover:text-[#b48c3c] text-muted-foreground w-full max-w-xl text-xs h-10">
-                        <Plus className="h-4 w-4 mr-2" /> Add Step
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
+                        }
+
+                        return (
+                          <div key={step.id} className={`flex items-start gap-3 rounded-[14px] border p-3 ${isFullyCompleted ? "border-[#0f8a5f]/30 bg-[#e6f6ef]/40 dark:bg-emerald-950/20" : "bg-card"}`}>
+                            <span className={isFullyCompleted ? "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300" : iconTile}>
+                              {isFullyCompleted ? <CheckCircle className="h-[18px] w-[18px]" /> : step.type === "EMAIL" ? <Mail className="h-[18px] w-[18px]" /> : <MessageSquare className="h-[18px] w-[18px]" />}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-foreground">{index + 1}. {step.type === "EMAIL" ? "Email" : "SMS"}</span>
+                                <span className={`${pillBase} bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground`}>{when}</span>
+                                {((step.type === "SMS" && !smsConfigured) ||
+                                  (step.type === "EMAIL" && !emailConfigured)) && (
+                                  <span title={NOT_CONFIGURED_HINT} className={`${pillBase} bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300`}>
+                                    <AlertTriangle className="h-3 w-3" /> will not send
+                                  </span>
+                                )}
+                              </div>
+                              {step.type === "EMAIL" && (
+                                <p className="mt-0.5 text-[13px] font-medium break-words text-[#3d5468] dark:text-muted-foreground">{step.subject || "No Subject"}</p>
+                              )}
+                              {step.body && (
+                                <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed whitespace-pre-line text-[#7890a3]">{step.body}</p>
+                              )}
+                              {isRunning && totalEnrollments > 0 && (
+                                <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-[#7890a3]">
+                                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {completedCount} / {totalEnrollments} leads completed
+                                </p>
+                              )}
+                            </div>
+                            {stepActions}
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="rounded-[14px] border border-dashed py-10 text-center text-sm text-muted-foreground">
+                        No steps configured for this campaign.
+                      </div>
+                    )}
+                  </div>
+                </section>
               ) : null}
             </div>
           </div>

@@ -17,6 +17,7 @@ const FLAME_DANGER = /\b(?:(?:on|caught)\s*fire|spread|smok|shoot|leap|reach(?:e
 // Tap water or a drain that smells of rotten eggs is sulfur, not a gas leak.
 const SMELLY_WATER = /\b(?:water(?!\s+heater)|taps?|faucets?|drains?|shower|sink)\b[^.\n]{0,40}\b(?:smell|stink|reek)|\b(?:smell|stink|reek)\w*[^.\n]{0,60}\b(?:taps?|faucets?|drains?|shower|sink)\b/i;
 const GAS_NEARBY = /\b(?:gas|propane|stove|oven|burner|furnace|heater|fireplace|dryer|kitchen|basement|whole\s+house)\b/i;
+const SMELLS_FINE = /[^.,;\n]*\bsmells?\s+(?:fine|normal|ok(?:ay)?)\b[^.,;\n]*/gi;
 
 // A gas burner's igniter clicks and sparks when it works.
 const IGNITER = /\b(?:igniter|ignitor|ignit\w+|burners?|pilot|gas\s+(?:stove|range|oven|cooktop|grill|fireplace)|no\s+flame)\b/i;
@@ -27,7 +28,7 @@ const HAZARDS = [
     key: "GAS",
     severity: SEVERITY.EMERGENCY,
     label: "possible gas leak",
-    ignore: (s) => (SMELLY_WATER.test(s) && !matchesUnnegated(GAS_NEARBY, s) ? s.replace(/\brotten[\s-]*eggs?\b/gi, "") : s),
+    ignore: (s) => (SMELLY_WATER.test(s) && !matchesUnnegated(GAS_NEARBY, s.replace(SMELLS_FINE, "")) ? s.replace(/\brotten[\s-]*eggs?\b/gi, "") : s),
     patterns: [
       /\b(?:gas+|propane)\s*(?:leak|smell|odou?r)/i,
       /\b(?:smell|odou?r|whiff|hint|stink|reek)(?:s|ed|ing|y)?\s+(?:(?:a|an|the|of|like|some|bit|little|lot|strong|strongly|slight|slightly|faint|faintly|kind|kinda|sort|really|very|just|maybe|natural)\s+){0,6}(?:gas+|propane|gas+y)\b(?!\s+stations?)/i,
@@ -105,7 +106,7 @@ const HAZARDS = [
       /\bburst\s*(?:pipe|line)\b/i,
       /\bpipe\s*(?:burst|broke|has\s*broken|cracked|split)\b/i,
       /\bwater\s*(?:is\s*)?(?:pouring|gushing|spraying|shooting)\b/i,
-      /\bwater\s*(?:is\s*)?everywhere\b/i,
+      /\bwater\s*(?:is\s*)?everywhere\b(?!\s+in\s+(?:the|my|our)\s+(?:house|home)\s+(?:smells?|tastes?|is\s+(?:cold|brown|cloudy)))/i,
     ],
     fallback: "shut off the main water valve for the house and keep everyone clear of the water.",
     given: /\b(?:main\s*water\s*valve|shut(?:ting)?\s*(?:the\s*)?(?:main|water)|turn(?:ing)?\s*(?:the\s*)?water\s*off)\b/i,
@@ -157,6 +158,8 @@ const GAS_QUESTION = /(?<!\bno\s+(?:gas\s+)?)\b(?:smell|odou?r)[^.!?\n]*\bgas\b[
 const YES = /\b(?:y(?:es|eah|ep|up|a)|yea|i\s+(?:do|can|think\s+so|guess)|maybe|possibly|a\s+(?:little|bit|tiny)|kinda|kind\s+of|sort\s+of|slight\w*|faint\w*|not\s+sure|don'?t\s+know|can'?t\s+tell|no\s+idea|s[ií]|un\s+poco|tal\s+vez|quiz[aá]s?)(?![\wí])/i;
 const NO = /\b(?:no(?!\s+idea)|nope|nah|none|nothing|don'?t(?!\s+know)|doesn'?t|not\s+(?:really|at\s+all|any\w*))\b/i;
 const ONLY_TURNED_OFF = /\b(?:off|stopped)\b/i;
+
+export const asksGas = (text) => GAS_QUESTION.test(String(text || ""));
 
 /** "Yeah, a little" after "do you smell gas?" means they smell gas. */
 function confirmsGas(question, answer) {
@@ -233,6 +236,15 @@ export function mentionsSafetyAction(text, hazard) {
   return entry ? entry.given.test(s) : false;
 }
 
+
+/** Moves the safety step to the top of the reply and gives it its icon. */
+export function safetyFirst(text, hazard) {
+  const parts = String(text || "").split(/\n{2,}/);
+  const at = parts.findIndex((p) => mentionsSafetyAction(p, hazard));
+  if (at < 0) return text;
+  const [step] = parts.splice(at, 1);
+  return [/^\s*(?:⚠️|🚨)/u.test(step) ? step : `${hazard.icon} ${step}`, ...parts].join("\n\n");
+}
 
 export function alreadyAdvised(transcript, hazard) {
   if (!hazard) return false;

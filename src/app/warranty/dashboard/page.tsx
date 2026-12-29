@@ -4,7 +4,7 @@ import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useAuth } from "@/contexts/AuthContext";
 import { HomeownerDashboard } from "@/components/warranty/HomeownerDashboard";
-import { WarrantyHub } from "@/components/dashboard/HubDashboards";
+import { WarrantyHub, HUB_COLORS } from "@/components/dashboard/HubDashboards";
 import { SetupChecklist } from "@/components/onboarding/SetupChecklist";
 
 export default function DashboardPage() {
@@ -16,7 +16,8 @@ export default function DashboardPage() {
         {user?.role === "homeowner" ? (
           <HomeownerDashboard />
         ) : (
-          <div className="p-4 sm:p-6 md:p-8">
+          // Colour scheme only (matches the other portal pages); layout and funnel unchanged.
+          <div className="p-4 sm:p-6 md:p-8" style={HUB_COLORS}>
             <SetupChecklist workspace="warranty" />
             <WarrantyHub />
           </div>

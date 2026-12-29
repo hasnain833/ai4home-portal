@@ -70,12 +70,8 @@ function SectionTitle({ icon: Icon, title, hint, children }: { icon: LucideIcon;
 }
 
 function CompanyName({ company }: { company: CompanyOverview }) {
-  const initials = company.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <span aria-hidden="true" className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0e3a57] to-[#00729e] text-xs font-bold text-white">
-        {initials}
-      </span>
+    <div className="min-w-0">
       <div className="min-w-0">
         <p className="font-semibold break-words">{company.name}</p>
         <p className="text-[12.5px] break-all text-muted-foreground">{company.email || "No contact email"}</p>

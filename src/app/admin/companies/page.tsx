@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronRight, Loader2, MessageSquare, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
-  DAY_MS, Initials, StatusPill, TRIAL_ENDING_DAYS, adminCard, billingStatus, chipClass, lowCredits, money, paysThroughStripe, setupStatus, type CompanyRecord, type Tone,
+  DAY_MS, StatusPill, TRIAL_ENDING_DAYS, adminCard, billingStatus, chipClass, lowCredits, money, paysThroughStripe, setupStatus, type CompanyRecord, type Tone,
 } from "@/components/admin/companies/company-info";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
@@ -128,7 +128,6 @@ export default function AdminCompaniesPage() {
               className={`grid grid-cols-2 items-start gap-x-4 gap-y-3.5 border-t px-1 py-4 transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#00b4d8] lg:grid-cols-4 xl:items-center xl:px-3 xl:py-[13px] ${COLUMNS}`}
             >
               <span className="col-span-full flex min-w-0 items-center gap-3 xl:col-span-1">
-                <Initials name={c.name} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold wrap-break-word xl:truncate">{c.name}</span>
                   <span className="block truncate text-[12.5px] text-muted-foreground">{c.email || c.phone || "No contact details"}</span>

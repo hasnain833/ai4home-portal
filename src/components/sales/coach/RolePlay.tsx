@@ -143,7 +143,7 @@ function Brief({ scenario, starting, onStart }: { scenario: Scenario; starting: 
       <CardContent className="space-y-5 p-5 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#b48c3c]">Role-play brief</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#00729e]">Role-play brief</p>
             <h2 className="mt-1 text-xl font-semibold text-foreground">{scenario.title}</h2>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -187,7 +187,7 @@ function Brief({ scenario, starting, onStart }: { scenario: Scenario; starting: 
           <strong>End &amp; score</strong> whenever you&apos;re done.
         </p>
 
-        <Button onClick={onStart} disabled={starting} className="gap-1.5 bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90">
+        <Button onClick={onStart} disabled={starting} className="gap-1.5 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white hover:opacity-95">
           {starting && <Loader2 className="h-4 w-4 animate-spin" />} Start role-play
         </Button>
       </CardContent>
@@ -264,7 +264,7 @@ function Chat({
     <Card className="border-border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#b48c3c]/15 text-sm font-semibold text-[#b48c3c]">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#00729e]/15 text-sm font-semibold text-[#00729e]">
             {scenario.persona.name.split(" ").map((w) => w[0]).join("")}
           </div>
           <div>
@@ -286,7 +286,7 @@ function Chat({
             size="sm"
             onClick={onEnd}
             disabled={scoring || typing || turns === 0}
-            className="gap-1.5 bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90"
+            className="gap-1.5 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white hover:opacity-95"
           >
             {scoring ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Flag className="h-3.5 w-3.5" />}
             End &amp; score
@@ -330,14 +330,14 @@ function Chat({
           disabled={locked}
           placeholder={atLimit ? "Turn limit reached." : `Reply to ${scenario.persona.name.split(" ")[0]}…`}
           aria-label="Your reply"
-          className="max-h-32 flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F3B3D]/40 disabled:opacity-60"
+          className="max-h-32 flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#00729e]/40 disabled:opacity-60"
         />
         <Button
           type="submit"
           size="icon"
           disabled={locked || !input.trim()}
           aria-label="Send"
-          className="bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90"
+          className="rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white hover:opacity-95"
         >
           <Send className="h-4 w-4" />
         </Button>
@@ -362,7 +362,7 @@ function Transcript({ messages, buyerName }: { messages: Msg[]; buyerName: strin
               </p>
               <div
                 className={`whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                  m.role === "trainee" ? "bg-[#0F3B3D] text-white" : "bg-muted text-foreground"
+                  m.role === "trainee" ? "bg-[#00729e] text-white" : "bg-muted text-foreground"
                 }`}
               >
                 {m.content}
@@ -426,7 +426,7 @@ export function ScorecardView({
                   <div className="flex items-center justify-between gap-2 text-sm">
                     <span className="font-medium text-foreground">
                       {meta.label}
-                      {doubled && <span className="ml-1.5 text-[10px] font-semibold uppercase text-[#b48c3c]">×2</span>}
+                      {doubled && <span className="ml-1.5 text-[10px] font-semibold uppercase text-[#00729e]">×2</span>}
                     </span>
                     <span className="tabular-nums text-muted-foreground">{sk.score}/5</span>
                   </div>
@@ -487,12 +487,12 @@ export function ScorecardView({
                   <button
                     type="button"
                     onClick={() => onAsk(`How do I improve my ${imp.skill.toLowerCase()}? ${imp.text}`)}
-                    className="shrink-0 text-xs font-medium text-[#b48c3c] hover:underline"
+                    className="shrink-0 text-xs font-medium text-[#00729e] hover:underline"
                   >
                     Ask the Coach
                   </button>
                 </div>
-                <p className="mt-2 border-l-2 border-[#b48c3c] pl-3 text-sm italic text-muted-foreground">{imp.example}</p>
+                <p className="mt-2 border-l-2 border-[#00729e] pl-3 text-sm italic text-muted-foreground">{imp.example}</p>
               </div>
             ))}
           </CardContent>
@@ -500,7 +500,7 @@ export function ScorecardView({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={onRetry} className="gap-1.5 bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90">
+        <Button onClick={onRetry} className="gap-1.5 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white hover:opacity-95">
           <RotateCcw className="h-4 w-4" /> Retry scenario
         </Button>
         <Button variant="outline" onClick={() => setShowTranscript((v) => !v)} className="gap-1.5">

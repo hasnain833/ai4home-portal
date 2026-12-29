@@ -5,7 +5,7 @@ import { Templates } from "../services/templates.js";
 
 const TTL_MS = 10 * 60 * 1000;
 const MAX_TRIES = 5;
-const MAX_CODES_PER_CHAT = 3;
+export const MAX_CODES_PER_CHAT = 3;
 const MAX_CHATS_PER_HOUR = 5;
 const CODE_RE = /(?<!\d[\s-]?)(\d{3})[\s-]?(\d{3})(?![\s-]?\d)/;
 

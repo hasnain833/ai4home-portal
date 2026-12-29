@@ -51,19 +51,46 @@ import {
   Download,
   Save,
   AlertTriangle,
-  Filter,
   X,
   Code2,
   CalendarClock,
   Loader2,
   UserRoundPlus,
   SearchX,
+  Bookmark,
+  Sparkles,
+  MessageCircleReply,
+  CalendarCheck,
+  ListFilter,
+  User as UserIcon,
+  Tag,
+  Mail,
+  MessageSquare,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import LeadFormEmbedDialog from "@/components/sales/LeadFormEmbedDialog";
 import { api, errorMessage } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+// Design (Sales Hub 03): pill colours per status and shared card style. Display only.
+const LEAD_PILL: Record<string, string> = {
+  New: "bg-[#00b4d8]/10 text-[#00729e] dark:text-[#90e0ef]",
+  Nurturing: "bg-[#efecfc] text-[#6d5bd0] dark:bg-violet-950/40 dark:text-violet-300",
+  Engaged: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300",
+  "Appointment Set": "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+  Qualified: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+  "Closed Won": "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+  "Closed Lost": "bg-[#fdecea] text-[#b42318] dark:bg-rose-950/40 dark:text-rose-300",
+  Unsubscribed: "bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground",
+};
+const leadPill = "inline-flex items-center gap-1 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
+const designCard =
+  "rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const iconTile =
+  "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const filterTrigger = "h-11 w-auto min-w-[150px] gap-2 rounded-xl bg-card text-[13.5px] font-semibold focus:ring-[#00b4d8]/25";
 
 type SegmentFilter = {
   field: string;
@@ -279,6 +306,38 @@ export default function LeadsPage() {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalLeads, setTotalLeads] = useState(0);
+
+  // Summary cards (design 03): read-only counts from the same leads API.
+  // Leads come newest first, so "new this week" is counted from the latest 200.
+  const [leadStats, setLeadStats] = useState<{ all: number; newWeek: number; newWeekCapped: boolean; replied: number; appointments: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const total = (status: string) =>
+      api
+        .get<{ total?: number }>(`/api/sales/leads?status=${encodeURIComponent(status)}&page=1&pageSize=1`)
+        .then((d) => d.total || 0);
+    Promise.all([
+      api.get<{ leads?: Lead[]; total?: number }>("/api/sales/leads?page=1&pageSize=200"),
+      total("Engaged"),
+      total("Appointment Set"),
+    ])
+      .then(([latest, replied, appointments]) => {
+        if (!alive) return;
+        const weekAgo = Date.now() - 7 * 86_400_000;
+        const recent = (latest.leads || []).filter((l) => new Date(l.createdAt).getTime() >= weekAgo).length;
+        setLeadStats({
+          all: latest.total || 0,
+          newWeek: recent,
+          newWeekCapped: recent === 200,
+          replied,
+          appointments,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [totalLeads]);
   const [totalPages, setTotalPages] = useState(1);
   const [serverTags, setServerTags] = useState<string[]>([]);
   const [leadToDelete, setLeadToDelete] = useState<string | null>(null);
@@ -637,31 +696,31 @@ export default function LeadsPage() {
       <PortalLayout workspace="sales">
         <div className="space-y-6 max-w-7xl mx-auto">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
                 Leads Directory
               </h1>
-              <p className="text-muted-foreground text-sm mt-1">
+              <p className="mt-1.5 text-[15px] text-[#3d5468] dark:text-muted-foreground">
                 View detailed profiles of builder prospects and import lists.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setManualModalOpen(true)} className="bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90 gap-2 h-9">
-                <Plus className="h-4 w-4" /> Add Lead
-              </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {!isHomeowner && user?.companyId && (
+                <Button variant="outline" onClick={() => setEmbedOpen(true)} className="h-10 gap-2 rounded-xl text-[13.5px] font-semibold">
+                  <Code2 className="h-4 w-4" /> Website form
+                </Button>
+              )}
               {canImportCsv && (
-                <Button data-tour="leads-import" onClick={() => setCsvModalOpen(true)} className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90 gap-2 h-9 border-none">
+                <Button data-tour="leads-import" variant="outline" onClick={() => setCsvModalOpen(true)} className="h-10 gap-2 rounded-xl text-[13.5px] font-semibold">
                   <Upload className="h-4 w-4" /> Import CSV
                 </Button>
               )}
-              {!isHomeowner && user?.companyId && (
-                <Button variant="outline" onClick={() => setEmbedOpen(true)} className="gap-2 h-9">
-                  <Code2 className="h-4 w-4" />
-                </Button>
-              )}
-              <Button variant="outline" onClick={fetchLeads} className="h-9">
+              <Button variant="outline" onClick={fetchLeads} aria-label="Refresh leads" className="h-10 rounded-xl">
                 <RefreshCw className="h-4 w-4" />
+              </Button>
+              <Button onClick={() => setManualModalOpen(true)} className="h-10 gap-2 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-[13.5px] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
+                <Plus className="h-4 w-4" /> Add Lead
               </Button>
             </div>
           </div>
@@ -669,83 +728,46 @@ export default function LeadsPage() {
             <LeadFormEmbedDialog open={embedOpen} onOpenChange={setEmbedOpen} companyId={user.companyId} />
           )}
 
-          {/* Filtering bar */}
-          <Card className="border border-border/60 shadow-xs bg-white/70 dark:bg-slate-900/60 backdrop-blur-md">
-            <CardContent className="p-4 md:p-5">
-              <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 items-end ${isHomeowner ? "md:grid-cols-4" : "md:grid-cols-5"}`}>
-                <div className="sm:col-span-2">
-                  <Label className="text-xs font-semibold text-muted-foreground mb-1 block">Search Prospects</Label>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Search by name, email, or telephone..."
-                      className="pl-9 h-9"
-                      value={search}
-                      onChange={(e) => changeSearch(e.target.value)}
-                    />
+          {/* Summary cards (design 03) */}
+          <div className="grid grid-cols-2 gap-3 md:gap-[22px] lg:grid-cols-4">
+            {([
+              { label: "All leads", icon: Users, tone: "bg-[#00b4d8]/10 text-[#00729e] dark:text-[#90e0ef]", value: leadStats?.all },
+              { label: "New this week", icon: Sparkles, tone: "bg-[#00b4d8]/10 text-[#00729e] dark:text-[#90e0ef]", value: leadStats?.newWeek, plus: leadStats?.newWeekCapped },
+              { label: "Replied, waiting", icon: MessageCircleReply, tone: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300", value: leadStats?.replied },
+              { label: "Appointments", icon: CalendarCheck, tone: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300", value: leadStats?.appointments },
+            ] as const).map((card) => {
+              const Icon = card.icon;
+              return (
+                <div key={card.label} className={cn(designCard, "flex items-center gap-3 p-4 md:p-[22px]")}>
+                  <span className={cn("flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl", card.tone)}>
+                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs text-[#7890a3]">{card.label}</p>
+                    <p className="text-2xl leading-tight font-bold text-foreground tabular-nums">
+                      {card.value === undefined ? "–" : `${card.value.toLocaleString("en-US")}${"plus" in card && card.plus ? "+" : ""}`}
+                    </p>
                   </div>
                 </div>
+              );
+            })}
+          </div>
 
-                <div>
-                  <Label className="text-xs font-semibold text-muted-foreground mb-1 block">Lead Status</Label>
-                  <Select value={statusFilter} onValueChange={changeStatusFilter}>
-                    <SelectTrigger className="h-9">
-                      <SelectValue placeholder="All Statuses" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Statuses</SelectItem>
-                      {statuses.map((s) => (
-                        <SelectItem key={s} value={s}>{s}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+          {/* Saved segments (builder-only) */}
+          {!isHomeowner && (
+            <section className={cn(designCard, "p-5 md:p-[22px]")}>
+              <div className="mb-4 flex flex-wrap items-start gap-3">
+                <span className={iconTile}>
+                  <Bookmark className="h-[18px] w-[18px]" aria-hidden="true" />
+                </span>
+                <div className="min-w-[60%] flex-1">
+                  <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Saved Segments</h2>
+                  <p className="mt-0.5 text-[13px] text-[#7890a3]">Reusable audiences you can target from a campaign.</p>
                 </div>
-
-                {!isHomeowner && (
-                  <div>
-                    <Label className="text-xs font-semibold text-muted-foreground mb-1 block">Owner</Label>
-                    <Select value={ownerFilter} onValueChange={(v) => { setOwnerFilter(v); setCurrentPage(1); }}>
-                      <SelectTrigger className="h-9">
-                        <SelectValue placeholder="Owner" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="me">My leads</SelectItem>
-                        <SelectItem value="all">Everyone&apos;s leads</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-
-                <div>
-                  <Label className="text-xs font-semibold text-muted-foreground mb-1 block">Lead Tag</Label>
-                  <Select value={tagFilter} onValueChange={changeTagFilter}>
-                    <SelectTrigger className="h-9">
-                      <SelectValue placeholder="All Tags" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Tags</SelectItem>
-                      {uniqueTags.map(tag => (
-                        <SelectItem key={tag} value={tag}>{tag}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* ─── Saved segments (builder-only) ──────────────────────────── */}
-              {!isHomeowner && (<div className="mt-4 pt-4 border-t border-border/60">
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <Filter className="h-3.5 w-3.5 text-[#b48c3c]" />
-                    <span className="text-xs font-semibold">Saved Segments</span>
-                    <span className="text-[11px] text-muted-foreground">
-                      Reusable audiences you can target from a campaign.
-                    </span>
-                  </div>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 text-xs gap-1.5"
+                    className="h-9 gap-1.5 rounded-xl text-[13px] font-semibold"
                     // A segment can't hold an owner, so one saved from "My leads" would reach everyone's leads.
                     disabled={activeSegmentFilters.length === 0 || (!isHomeowner && ownerFilter === "me")}
                     onClick={() => setSaveSegmentOpen(true)}
@@ -759,31 +781,30 @@ export default function LeadsPage() {
                   >
                     <Save className="h-3.5 w-3.5" /> Save current filters
                   </Button>
-                </div>
-
-                {segments.length === 0 ? (
-                  <p className="text-[11px] text-muted-foreground mt-2.5">
+              </div>
+              {segments.length === 0 ? (
+                  <p className="text-[13px] text-[#7890a3]">
                     No segments yet. Filter by status or tag above, then save it as a segment to
                     target it from a campaign.
                   </p>
                 ) : (
-                  <div className="flex flex-wrap gap-2 mt-3">
+                  <div className="flex flex-wrap gap-2">
                     {segments.map((seg) => {
                       const count = segmentCounts[seg.id];
                       return (
                         <span
                           key={seg.id}
-                          className="group inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-white dark:bg-slate-900 pl-3 pr-1.5 py-1 text-xs shadow-xs"
+                          className="group inline-flex items-center gap-1.5 rounded-full border bg-card py-[5px] pr-1.5 pl-3.5 text-[13px] font-medium text-[#3d5468] transition-colors hover:border-[#00b4d8]/50 dark:text-muted-foreground"
                         >
                           <button
                             type="button"
                             onClick={() => applySegment(seg)}
-                            className="font-semibold hover:text-[#b48c3c] transition-colors"
+                            className="transition-colors hover:text-[#00729e] dark:hover:text-[#90e0ef]"
                             title="Apply this segment's filters"
                           >
                             {seg.name}
                           </button>
-                          <span className="text-[10px] font-semibold text-muted-foreground bg-slate-100 dark:bg-slate-800 rounded-full px-1.5 py-0.5">
+                          <span className="rounded-full bg-[#00b4d8]/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#00729e] tabular-nums dark:text-[#90e0ef]">
                             {count === undefined ? "…" : count < 0 ? "—" : count}
                           </span>
                           <button
@@ -799,9 +820,8 @@ export default function LeadsPage() {
                     })}
                   </div>
                 )}
-              </div>)}
-            </CardContent>
-          </Card>
+            </section>
+          )}
 
           {/* Save-segment dialog */}
           <Dialog open={saveSegmentOpen} onOpenChange={setSaveSegmentOpen}>
@@ -871,7 +891,56 @@ export default function LeadsPage() {
           </Dialog>
 
           {/* Leads Table */}
-          <Card data-tour="leads-table" className="overflow-hidden border border-border/80 shadow-xs">
+          <Card data-tour="leads-table" className={cn(designCard, "gap-0 overflow-hidden py-0")}>
+              {/* Filters (design: inside the leads card) */}
+              <div className="flex flex-wrap items-center gap-2.5 px-5 pt-5 pb-3 md:px-[22px]">
+                <div className="relative min-w-0 flex-1 basis-full sm:basis-60">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-[18px] w-[18px] -translate-y-1/2 text-[#7890a3]" />
+                  <Input
+                    aria-label="Search prospects"
+                    placeholder="Search by name, email, or telephone..."
+                    className="h-11 rounded-[14px] bg-card pl-10 text-sm focus-visible:border-[#00b4d8] focus-visible:ring-[#00b4d8]/20"
+                    value={search}
+                    onChange={(e) => changeSearch(e.target.value)}
+                  />
+                </div>
+                  <Select value={statusFilter} onValueChange={changeStatusFilter}>
+                    <SelectTrigger aria-label="Lead status" className={filterTrigger}>
+                      <ListFilter className="h-4 w-4 text-[#7890a3]" />
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      {statuses.map((s) => (
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                {!isHomeowner && (
+                    <Select value={ownerFilter} onValueChange={(v) => { setOwnerFilter(v); setCurrentPage(1); }}>
+                      <SelectTrigger aria-label="Owner" className={filterTrigger}>
+                        <UserIcon className="h-4 w-4 text-[#7890a3]" />
+                        <SelectValue placeholder="Owner" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="me">My leads</SelectItem>
+                        <SelectItem value="all">Everyone&apos;s leads</SelectItem>
+                      </SelectContent>
+                    </Select>
+                )}
+                  <Select value={tagFilter} onValueChange={changeTagFilter}>
+                    <SelectTrigger aria-label="Lead tag" className={filterTrigger}>
+                      <Tag className="h-4 w-4 text-[#7890a3]" />
+                      <SelectValue placeholder="All Tags" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Tags</SelectItem>
+                      {uniqueTags.map(tag => (
+                        <SelectItem key={tag} value={tag}>{tag}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+              </div>
             <CardContent className="p-0 overflow-x-auto">
               {loading ? (
                 <div className="p-6 space-y-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-40 w-full" /></div>
@@ -879,16 +948,16 @@ export default function LeadsPage() {
                 <ErrorState error={loadError} title="Leads couldn't be loaded" onRetry={fetchLeads} />
               ) : leads.length > 0 ? (
                 <>
-                  <Table className="min-w-250">
-                    <TableHeader className="bg-muted/15 border-b border-border/50">
+                  <Table className="min-w-250 table-fixed">
+                    <TableHeader>
                       <TableRow>
-                        <TableHead className="py-3.5 px-4 font-semibold text-xs text-muted-foreground text-left">Prospect Name</TableHead>
-                        <TableHead className="py-3.5 px-4 font-semibold text-xs text-muted-foreground text-left">Email</TableHead>
-                        <TableHead className="py-3.5 px-4 font-semibold text-xs text-muted-foreground text-left">Phone</TableHead>
-                        <TableHead className="py-3.5 px-4 font-semibold text-xs text-muted-foreground text-left">Status</TableHead>
-                        <TableHead className="py-3.5 px-4 font-semibold text-xs text-muted-foreground text-left">Opt-in Consent</TableHead>
-                        <TableHead className="py-3.5 px-4 font-semibold text-xs text-muted-foreground text-left">Assigned agent</TableHead>
-                        <TableHead className="py-3.5 px-4 font-semibold text-xs text-muted-foreground text-right pr-6">Action</TableHead>
+                        <TableHead className="w-[21%] pl-5 md:pl-[22px] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Prospect Name</TableHead>
+                        <TableHead className="w-[22%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Email</TableHead>
+                        <TableHead className="w-[13%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Phone</TableHead>
+                        <TableHead className="w-[12%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Status</TableHead>
+                        <TableHead className="w-[14%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Opt-in Consent</TableHead>
+                        <TableHead className="w-[12%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Assigned agent</TableHead>
+                        <TableHead className="w-[6%] px-3 pt-2 pr-5 pb-2.5 text-right text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase md:pr-[22px]">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -897,38 +966,58 @@ export default function LeadsPage() {
                         <TableRow
                           key={lead.id}
                           onClick={() => router.push(`/sales/leads/${lead.id}`)}
-                          className="hover:bg-slate-50/50 dark:hover:bg-slate-900/30 transition border-b border-border/30 cursor-pointer"
+                          className="cursor-pointer border-t transition-colors hover:bg-[#f7fbfd] dark:hover:bg-muted/30"
                         >
-                          <TableCell className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200 align-middle">
+                          <TableCell className="py-[13px] pr-3 pl-5 align-middle md:pl-[22px]">
                             <div>
-                              <p className="text-sm font-semibold">{lead.firstName} {lead.lastName}</p>
-                              <div className="flex gap-1 mt-1 flex-wrap">
-                                {lead.tags.map((t, idx) => (
-                                  <Badge key={idx} variant="secondary" className="text-[9px] font-mono tracking-tight px-1.5 py-0">
-                                    {t}
-                                  </Badge>
-                                ))}
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-foreground">{lead.firstName} {lead.lastName}</p>
+                                {lead.tags.length > 0 && (
+                                  <div className="mt-1 flex flex-wrap gap-1">
+                                    {lead.tags.map((t, idx) => (
+                                      <span key={idx} className="rounded-full bg-[#eef3f6] px-1.5 py-px text-[10px] font-medium text-[#3d5468] dark:bg-muted dark:text-muted-foreground">
+                                        {t}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </TableCell>
-                          <TableCell className="py-3 px-4 text-xs font-semibold text-slate-800 dark:text-slate-200 align-middle">
+                          <TableCell className="truncate px-3 py-[13px] align-middle text-[13px] text-[#3d5468] dark:text-muted-foreground" title={lead.email || undefined}>
                             {lead.email || "—"}
                           </TableCell>
-                          <TableCell className="py-3 px-4 text-xs text-slate-500 font-medium align-middle">
+                          <TableCell className="px-3 py-[13px] align-middle text-[13px] text-[#3d5468] tabular-nums dark:text-muted-foreground">
                             {lead.phone || "—"}
                           </TableCell>
-                          <TableCell className="py-3 px-4 align-middle">
-                            <Badge variant="outline" className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold border ${statusColor(lead.status)}`}>
-                              {lead.status}
-                            </Badge>
+                          <TableCell className="px-3 py-[13px] align-middle">
+                            {LEAD_PILL[lead.status] ? (
+                              <span className={cn(leadPill, LEAD_PILL[lead.status])}>{lead.status}</span>
+                            ) : (
+                              <Badge variant="outline" className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold border ${statusColor(lead.status)}`}>
+                                {lead.status}
+                              </Badge>
+                            )}
                           </TableCell>
-                          <TableCell className="py-3 px-4 text-xs font-semibold align-middle">
-                            <div className="space-y-0.5">
-                              {lead.emailOptIn ? <span className="text-green-600 block">✓ Email Opt-in</span> : <span className="text-slate-400 block">✗ Email Opt-out</span>}
-                              {lead.smsOptIn ? <span className="text-green-600 block">✓ SMS Opt-in</span> : <span className="text-slate-400 block">✗ SMS Opt-out</span>}
+                          <TableCell className="px-3 py-[13px] align-middle">
+                            <div className="flex flex-wrap gap-1.5">
+                              <span
+                                className={cn(leadPill, lead.emailOptIn ? LEAD_PILL["Closed Won"] : LEAD_PILL.Unsubscribed)}
+                                title={lead.emailOptIn ? "Email opt-in" : "Email opt-out"}
+                              >
+                                <Mail className="h-3 w-3" aria-hidden="true" /> Email
+                                <span className="sr-only">{lead.emailOptIn ? " opt-in" : " opt-out"}</span>
+                              </span>
+                              <span
+                                className={cn(leadPill, lead.smsOptIn ? LEAD_PILL["Closed Won"] : LEAD_PILL.Unsubscribed)}
+                                title={lead.smsOptIn ? "SMS opt-in" : "SMS opt-out"}
+                              >
+                                <MessageSquare className="h-3 w-3" aria-hidden="true" /> SMS
+                                <span className="sr-only">{lead.smsOptIn ? " opt-in" : " opt-out"}</span>
+                              </span>
                             </div>
                           </TableCell>
-                          <TableCell className="py-3 px-4 text-xs text-slate-600 dark:text-slate-300 font-medium align-middle">
+                          <TableCell className="px-3 py-[13px] align-middle text-[13px] text-[#3d5468] dark:text-muted-foreground">
                             {lead.upcomingAppointment ? (
                               lead.upcomingAppointment.agent?.role === "STAFF" ? (
                                 <div>
@@ -965,11 +1054,11 @@ export default function LeadsPage() {
                             )}
                           </TableCell>
                           <TableCell
-                            className="py-3 px-4 text-right pr-6 space-x-1 align-middle"
+                            className="px-3 py-[13px] pr-5 text-right align-middle whitespace-nowrap md:pr-[22px]"
                             // The row navigates, so the delete button must not.
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <Button variant="ghost" size="sm" onClick={() => setLeadToDelete(lead.id)} className="text-red-500 hover:bg-red-500/10 text-xs px-2">
+                            <Button variant="ghost" size="sm" onClick={() => setLeadToDelete(lead.id)} aria-label="Delete lead" className="h-8 rounded-full px-2 text-[#b42318] hover:bg-[#fdecea] dark:text-rose-400">
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </TableCell>
@@ -980,8 +1069,8 @@ export default function LeadsPage() {
 
                   {/* Totals come from the server response — `leads` is one page. */}
                   {totalPages > 1 && (
-                    <div className="flex flex-col gap-3 px-6 py-4 border-t border-border/50 bg-slate-50/30 dark:bg-slate-900/10 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="text-xs text-muted-foreground">
+                    <div className="flex flex-col gap-3 border-t px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between md:px-[22px]">
+                      <div className="text-xs text-[#7890a3]">
                         Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min((currentPage - 1) * ITEMS_PER_PAGE + leads.length, totalLeads)} of {totalLeads} prospects
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
@@ -993,7 +1082,7 @@ export default function LeadsPage() {
                           size="sm"
                           onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                           disabled={currentPage === 1 || loading}
-                          className="h-8 text-xs"
+                          className="h-9 rounded-xl px-4 text-[13px] font-semibold"
                         >
                           Previous
                         </Button>
@@ -1002,7 +1091,7 @@ export default function LeadsPage() {
                           size="sm"
                           onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                           disabled={currentPage >= totalPages || loading}
-                          className="h-8 text-xs"
+                          className="h-9 rounded-xl px-4 text-[13px] font-semibold"
                         >
                           Next
                         </Button>

@@ -1,7 +1,7 @@
 // Full-screen loader shown while the signed-in user loads (design only).
 export function PageLoader({ label = "Loading your portal" }: { label?: string }) {
   return (
-    <div role="status" aria-live="polite" className="flex h-screen flex-col items-center justify-center gap-5 bg-background">
+    <div role="status" aria-live="polite" data-page-loader="" className="flex h-screen flex-col items-center justify-center gap-5 bg-background">
       <div className="relative h-[72px] w-[72px]">
         {/* Track and spinning brand arc */}
         <svg viewBox="0 0 72 72" className="absolute inset-0 h-full w-full motion-safe:animate-spin [animation-duration:1.1s]" aria-hidden="true">

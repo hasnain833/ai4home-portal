@@ -162,49 +162,52 @@ const fadeInUp = {
   visible: { opacity: 1, y: 0 },
 };
 
+// Status and priority colours (Warranty Care design 04). Display only.
 const statusStyles: Record<TicketStatus, { bg: string, text: string, border: string, dot: string }> = {
   OPEN: {
-    bg: "bg-sky-50 dark:bg-sky-950/20",
-    text: "text-sky-700 dark:text-sky-400",
-    border: "border-sky-200 dark:border-sky-900/50",
-    dot: "bg-sky-500",
+    bg: "bg-[#00b4d8]/10 dark:bg-[#00b4d8]/15",
+    text: "text-[#00729e] dark:text-[#90e0ef]",
+    border: "border-transparent",
+    dot: "bg-[#00b4d8]",
   },
   DISPATCHED: {
-    bg: "bg-amber-50 dark:bg-amber-950/20",
-    text: "text-amber-700 dark:text-amber-400",
-    border: "border-amber-200 dark:border-amber-900/50",
-    dot: "bg-amber-500",
+    bg: "bg-[#efecfc] dark:bg-violet-500/15",
+    text: "text-[#6d5bd0] dark:text-violet-300",
+    border: "border-transparent",
+    dot: "bg-[#6d5bd0]",
   },
   RESOLVED: {
-    bg: "bg-emerald-50 dark:bg-emerald-950/20",
-    text: "text-emerald-700 dark:text-emerald-400",
-    border: "border-emerald-200 dark:border-emerald-900/50",
-    dot: "bg-emerald-500",
+    bg: "bg-[#e6f6ef] dark:bg-emerald-500/15",
+    text: "text-[#0f8a5f] dark:text-emerald-300",
+    border: "border-transparent",
+    dot: "bg-[#0f8a5f]",
   },
 };
 
 const priorityStyles: Record<TicketPriority, { bg: string, text: string, border: string }> = {
   NORMAL: {
-    bg: "bg-slate-50 dark:bg-slate-900/20",
-    text: "text-slate-600 dark:text-slate-400",
-    border: "border-slate-200 dark:border-slate-800/50",
+    bg: "bg-[#eef3f6] dark:bg-white/10",
+    text: "text-[#3d5468] dark:text-slate-300",
+    border: "border-transparent",
   },
   MEDIUM: {
-    bg: "bg-indigo-50 dark:bg-indigo-950/20",
-    text: "text-indigo-600 dark:text-indigo-400",
-    border: "border-indigo-200 dark:border-indigo-900/50",
+    bg: "bg-[#00b4d8]/10 dark:bg-[#00b4d8]/15",
+    text: "text-[#00729e] dark:text-[#90e0ef]",
+    border: "border-transparent",
   },
   HIGH: {
-    bg: "bg-orange-50 dark:bg-orange-950/20",
-    text: "text-orange-700 dark:text-orange-400",
-    border: "border-orange-200 dark:border-orange-900/50",
+    bg: "bg-[#fdf1dc] dark:bg-amber-500/15",
+    text: "text-[#a15c07] dark:text-amber-300",
+    border: "border-transparent",
   },
   URGENT: {
-    bg: "bg-rose-50 dark:bg-rose-950/20",
-    text: "text-rose-700 dark:text-rose-400",
-    border: "border-rose-200 dark:border-rose-900/50",
+    bg: "bg-[#fdecea] dark:bg-red-500/15",
+    text: "text-[#b42318] dark:text-red-300",
+    border: "border-transparent",
   },
 };
+const designTh = "h-auto px-3 pt-4 pb-2.5 text-[10.5px] font-semibold tracking-[0.1em] whitespace-nowrap text-[#7890a3] uppercase";
+const gradientBtn = "border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95";
 
 // Homeowner list (design 09): pill colours and the one-line "where it stands" hint. Display only.
 const pill = "inline-flex items-center rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
@@ -427,7 +430,7 @@ function TicketsPageInner() {
           size="sm"
           data-tour="ticket-dispatch"
           onClick={() => setDispatchTarget(ticket)}
-          className="h-8 px-3 text-xs bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white font-semibold rounded-lg gap-1.5"
+          className={`h-8 gap-1.5 rounded-full px-3 text-xs font-semibold ${gradientBtn}`}
         >
           <Send className="h-3.5 w-3.5" />
           Dispatch
@@ -442,7 +445,7 @@ function TicketsPageInner() {
           variant="outline"
           disabled={resolvingId === ticket.id}
           onClick={() => handleResolve(ticket)}
-          className="h-8 px-3 text-xs font-semibold rounded-lg gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-900/60 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+          className="h-8 gap-1.5 rounded-full border-[#bfe5d3] px-3 text-xs font-semibold text-[#0f8a5f] hover:bg-[#e6f6ef] hover:text-[#0f8a5f] dark:border-emerald-900/60 dark:text-emerald-300 dark:hover:bg-emerald-950/30"
         >
           {resolvingId === ticket.id ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -454,7 +457,7 @@ function TicketsPageInner() {
       );
     }
 
-    return <span className="text-[11px] text-muted-foreground/70 italic">Closed</span>;
+    return <span className="inline-flex items-center rounded-full bg-[#eef3f6] px-2.5 py-[3px] text-[11.5px] font-semibold text-[#3d5468] dark:bg-white/10 dark:text-slate-300">Closed</span>;
   };
 
   const handleRefresh = async () => {
@@ -709,10 +712,13 @@ function TicketsPageInner() {
               {isHomeowner ? (
                 <div className="px-5 pt-5 pb-1 md:px-[22px] md:pt-[22px]">{filterRow}</div>
               ) : (
-              <CardHeader className="border-b px-5 py-4 md:px-[22px]">
-                <CardTitle className="flex justify-between items-center text-lg font-bold tracking-tight">
-                  <span className="text-foreground">
-                    {isHomeowner ? "Your claims" : "Active Claims"}
+              <CardHeader className="px-5 pt-5 pb-2 md:px-[22px]">
+                <CardTitle className="flex justify-between items-center gap-3 text-lg font-bold tracking-tight">
+                  <span className="flex items-center gap-3 text-foreground">
+                    <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                      <TicketIcon className="h-[18px] w-[18px]" aria-hidden="true" />
+                    </span>
+                    <span className="text-[18px] leading-[1.1]">{isHomeowner ? "Your claims" : "Active Claims"}</span>
                   </span>
                   <span className="rounded-full bg-[#00b4d8]/10 px-2.5 py-1 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]">
                     {totalTickets} ticket{totalTickets !== 1 ? "s" : ""}
@@ -792,7 +798,7 @@ function TicketsPageInner() {
                           exit="exit"
                           layout
                           onClick={() => router.push(`/warranty/tickets/${ticket.id}`)}
-                          className="border border-border/80 rounded-xl p-4 space-y-3 bg-background/35 backdrop-blur-xs hover:border-border transition-all cursor-pointer"
+                          className="rounded-[16px] border bg-card p-4 space-y-3 transition-colors hover:bg-[#f7fbfd] dark:hover:bg-white/3 cursor-pointer"
                         >
                           <div className="flex justify-between items-start gap-2">
                             <div>
@@ -803,9 +809,9 @@ function TicketsPageInner() {
                               </div>
                               <div className="text-sm font-semibold mt-1.5 text-foreground">{ticket.homeowner?.name || "Unknown"}</div>
                             </div>
-                            <Badge variant="outline" className={cn("rounded-full px-2.5 py-0.5 text-[10px] font-semibold border flex items-center gap-1.5 shadow-2xs", statusStyles[ticket.status].bg, statusStyles[ticket.status].text, statusStyles[ticket.status].border)}>
+                            <Badge variant="outline" className={cn(pill, "gap-1.5", statusStyles[ticket.status].bg, statusStyles[ticket.status].text, statusStyles[ticket.status].border)}>
                               <span className={cn("h-1 w-1 rounded-full", statusStyles[ticket.status].dot)} />
-                              {ticket.status.replace("_", " ")}
+                              {titleCase(ticket.status.replace("_", " "))}
                             </Badge>
                           </div>
 
@@ -820,8 +826,8 @@ function TicketsPageInner() {
 
                           <div className="flex justify-between items-center text-[11px] text-muted-foreground pt-1 border-t border-border/40">
                             <div className="flex items-center gap-2">
-                              <Badge variant="outline" className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold border shadow-2xs", priorityStyles[ticket.priority].bg, priorityStyles[ticket.priority].text, priorityStyles[ticket.priority].border)}>
-                                {ticket.priority}
+                              <Badge variant="outline" className={cn(pill, priorityStyles[ticket.priority].bg, priorityStyles[ticket.priority].text, priorityStyles[ticket.priority].border)}>
+                                {titleCase(ticket.priority)}
                               </Badge>
                               <span>Year {ticket.warrantyYear}</span>
                             </div>
@@ -835,7 +841,7 @@ function TicketsPageInner() {
 
                           <div className="flex justify-between items-center gap-2 pt-2 border-t border-border/30" onClick={(e) => e.stopPropagation()}>
                             <Link href={`/warranty/tickets/${ticket.id}`} className="w-fit">
-                              <Button variant="ghost" size="sm" className="h-7 text-xs">
+                              <Button variant="outline" size="sm" className="h-7 rounded-full px-3 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]">
                                 <Eye className="h-3.5 w-3.5 mr-1" />
                                 View
                               </Button>
@@ -850,15 +856,15 @@ function TicketsPageInner() {
                   // Desktop table view
                   <div className="overflow-x-auto">
                     <Table className="min-w-225 border-collapse table-fixed">
-                      <TableHeader className="bg-muted/15 border-b border-border/50">
-                        <TableRow>
-                          <TableHead className="font-semibold text-xs text-muted-foreground py-3 pl-6 w-1/6">Address</TableHead>
-                          <TableHead className="font-semibold text-xs text-muted-foreground py-3 w-1/6">Homeowner</TableHead>
-                          <TableHead className="font-semibold text-xs text-muted-foreground py-3 w-1/6">Issue</TableHead>
-                          <TableHead className="font-semibold text-xs text-muted-foreground py-3 w-1/6">Priority</TableHead>
-                          <TableHead className="font-semibold text-xs text-muted-foreground py-3 w-1/6">Status</TableHead>
+                      <TableHeader>
+                        <TableRow className="border-b hover:bg-transparent">
+                          <TableHead className={`${designTh} pl-6 w-1/6`}>Address</TableHead>
+                          <TableHead className={`${designTh} w-1/6`}>Homeowner</TableHead>
+                          <TableHead className={`${designTh} w-1/6`}>Issue</TableHead>
+                          <TableHead className={`${designTh} w-1/6`}>Priority</TableHead>
+                          <TableHead className={`${designTh} w-1/6`}>Status</TableHead>
                           {canManage && (
-                            <TableHead className="font-semibold text-xs text-muted-foreground py-3 pr-6 text-right w-1/6">
+                            <TableHead className={`${designTh} pr-6 text-right w-1/6`}>
                               Actions
                             </TableHead>
                           )}
@@ -875,30 +881,30 @@ function TicketsPageInner() {
                               exit="exit"
                               layout
                               onClick={() => router.push(`/warranty/tickets/${ticket.id}`)}
-                              className="border-b border-border/30 hover:bg-muted/15 transition-colors group cursor-pointer"
+                              className="border-b last:border-b-0 hover:bg-[#f7fbfd] dark:hover:bg-white/3 transition-colors group cursor-pointer"
                             >
-                              <TableCell className="pl-6 py-3.5 font-medium text-foreground text-sm truncate" title={ticket.property?.address}>
+                              <TableCell className="pl-6 py-3.5 font-semibold text-foreground text-sm truncate" title={ticket.property?.address}>
                                 {ticket.property?.address || <span className="text-muted-foreground/50 italic">No address linked</span>}
                               </TableCell>
-                              <TableCell className="py-3.5 text-foreground/90 font-medium text-xs truncate" title={ticket.homeowner?.name || "Unknown"}>
+                              <TableCell className="py-3.5 text-[#3d5468] dark:text-muted-foreground text-[13px] truncate" title={ticket.homeowner?.name || "Unknown"}>
                                 {ticket.homeowner?.name || "Unknown"}
                               </TableCell>
-                              <TableCell className="py-3.5 text-foreground/90 font-medium text-xs truncate" title={ticket.issueType}>
+                              <TableCell className="py-3.5 text-foreground text-[13px] truncate" title={ticket.issueType}>
                                 {ticket.issueType}
                               </TableCell>
                               <TableCell className="py-3.5">
-                                <Badge variant="outline" className={cn("rounded-full px-2.5 py-0.5 text-[10px] font-semibold border shadow-2xs", priorityStyles[ticket.priority].bg, priorityStyles[ticket.priority].text, priorityStyles[ticket.priority].border)}>
-                                  {ticket.priority}
+                                <Badge variant="outline" className={cn(pill, priorityStyles[ticket.priority].bg, priorityStyles[ticket.priority].text, priorityStyles[ticket.priority].border)}>
+                                  {titleCase(ticket.priority)}
                                 </Badge>
                               </TableCell>
                               <TableCell className="py-3.5">
-                                <Badge variant="outline" className={cn("rounded-full px-2.5 py-0.5 text-[10px] font-semibold border flex items-center gap-1.5 shadow-2xs w-fit", statusStyles[ticket.status].bg, statusStyles[ticket.status].text, statusStyles[ticket.status].border)}>
+                                <Badge variant="outline" className={cn(pill, "w-fit gap-1.5", statusStyles[ticket.status].bg, statusStyles[ticket.status].text, statusStyles[ticket.status].border)}>
                                   <span className={cn("h-1.5 w-1.5 rounded-full", statusStyles[ticket.status].dot)} />
-                                  {ticket.status.replace("_", " ")}
+                                  {titleCase(ticket.status.replace("_", " "))}
                                 </Badge>
                                 {ticket.status === "DISPATCHED" && !ticket.nextVisitAt && (
                                   <span
-                                    className="mt-1 flex items-center gap-1 text-[10px] font-medium text-amber-600 dark:text-amber-500"
+                                    className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-[#a15c07] dark:text-amber-300"
                                     title="The homeowner has been emailed a booking link but has not picked a time yet."
                                   >
                                     <CalendarClock className="h-3 w-3 shrink-0" />
@@ -907,7 +913,7 @@ function TicketsPageInner() {
                                 )}
                                 {canManage && ticket.outOfCoverage && (
                                   <span
-                                    className="mt-1 flex items-center gap-1 text-[10px] font-medium text-rose-600 dark:text-rose-400"
+                                    className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-[#b42318] dark:text-red-300"
                                     title="Filed after this home's 1-year coverage ended."
                                   >
                                     <ShieldAlert className="h-3 w-3 shrink-0" />
@@ -920,7 +926,15 @@ function TicketsPageInner() {
                                   className="py-3.5 pr-6 text-right"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <div className="flex justify-end">{renderRowActions(ticket)}</div>
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    <Link
+                                      href={`/warranty/tickets/${ticket.id}`}
+                                      className="inline-flex h-8 items-center rounded-full border px-3 text-xs font-semibold text-[#00729e] hover:bg-[#f7fbfd] dark:text-[#90e0ef] dark:hover:bg-white/5"
+                                    >
+                                      View
+                                    </Link>
+                                    {renderRowActions(ticket)}
+                                  </div>
                                 </TableCell>
                               )}
                             </motion.tr>
@@ -933,15 +947,15 @@ function TicketsPageInner() {
 
                 {/* Pagination */}
                 {totalPages > 1 && (
-                  <div className="flex justify-between items-center p-4 md:px-6 md:py-4 border-t border-border/40 bg-muted/5">
-                    <p className="text-xs text-muted-foreground">
+                  <div className="flex justify-between items-center p-4 md:px-6 md:py-4 border-t">
+                    <p className="text-xs text-[#7890a3]">
                       Showing page <span className="font-semibold text-foreground">{page}</span> of <span className="font-semibold text-foreground">{totalPages}</span>
                     </p>
                     <div className="flex gap-1.5">
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 px-2.5 border-border/80 rounded-lg text-xs"
+                        className="h-8 rounded-full px-3 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]"
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                         disabled={page === 1}
                       >
@@ -951,7 +965,7 @@ function TicketsPageInner() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-8 px-2.5 border-border/80 rounded-lg text-xs"
+                        className="h-8 rounded-full px-3 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]"
                         onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                         disabled={page === totalPages}
                       >
@@ -980,7 +994,7 @@ function TicketsPageInner() {
                   initial={{ scale: 0.95, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.95, opacity: 0 }}
-                  className="bg-white dark:bg-gray-900 rounded-3xl p-6 w-full max-w-lg shadow-2xl relative border dark:border-gray-800 my-8"
+                  className="bg-card rounded-[24px] p-6 w-full max-w-lg shadow-2xl relative border my-8"
                 >
                   <button
                     type="button"
@@ -990,15 +1004,15 @@ function TicketsPageInner() {
                     <X className="h-5 w-5" />
                   </button>
 
-                  <div className="flex items-center gap-3 mb-5 border-b dark:border-gray-800 pb-4">
-                    <div className="bg-[#0F3B3D] p-2.5 rounded-2xl text-white">
-                      <TicketIcon className="h-5 w-5" />
-                    </div>
+                  <div className="flex items-center gap-3 mb-5 border-b pb-4">
+                    <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                      <TicketIcon className="h-[18px] w-[18px]" />
+                    </span>
                     <div>
-                      <h3 className="text-lg font-bold text-[#0F3B3D] dark:text-[#E8B86B]">
+                      <h3 className="text-lg font-bold tracking-tight text-foreground">
                         Create Ticket
                       </h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                      <p className="text-[13px] text-[#7890a3]">
                         Log a warranty claim on a homeowner&apos;s behalf.
                       </p>
                     </div>
@@ -1130,7 +1144,7 @@ function TicketsPageInner() {
                       )}
                     </div>
 
-                    <div className="space-y-3 rounded-2xl border dark:border-gray-800 p-3">
+                    <div className="space-y-3 rounded-[14px] border bg-[#f7fbfd] p-3 dark:bg-white/3">
                       <div className="flex items-start gap-2.5">
                         <Checkbox
                           id="isEmergency"
@@ -1168,12 +1182,12 @@ function TicketsPageInner() {
                     </div>
 
                     {createError && (
-                      <div className="text-red-600 bg-red-50 dark:bg-red-950/30 p-3 rounded-xl text-sm font-semibold">
+                      <div className="text-[#b42318] bg-[#fdecea] dark:bg-red-950/30 dark:text-red-300 p-3 rounded-[14px] text-sm font-semibold">
                         {createError}
                       </div>
                     )}
 
-                    <div className="flex gap-3 justify-end pt-3 border-t dark:border-gray-800">
+                    <div className="flex gap-3 justify-end pt-3 border-t">
                       <Button
                         type="button"
                         variant="ghost"
@@ -1185,7 +1199,7 @@ function TicketsPageInner() {
                       <Button
                         type="submit"
                         disabled={creating}
-                        className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white font-semibold gap-2"
+                        className={`rounded-xl font-semibold gap-2 ${gradientBtn}`}
                       >
                         {creating ? (
                           <><Loader2 className="h-4 w-4 animate-spin" /> Creating...</>

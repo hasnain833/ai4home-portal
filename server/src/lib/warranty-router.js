@@ -3,7 +3,7 @@ const defaultCall = async (req) => (await import("./llm.js")).toolCall(req);
 
 import { escalations } from "./warranty-cards.js";
 
-function systemPrompt(cards, currentTopicId, questions, issueFiled, steps, photosAsked) {
+function systemPrompt(cards, currentTopicId, questions, issueFiled, steps, photosAsked, gasAsked, leakSeen) {
   const lines = [...cards.values()].map((c) => {
     const esc = escalations(c).map((e, i) => `[${i}] ${e}`).join(" ");
     const label = c.problem_code ? `${c.service_type}: ${c.problem_code}` : c.service_type;
@@ -48,6 +48,14 @@ function systemPrompt(cards, currentTopicId, questions, issueFiled, steps, photo
     photosAsked
       ? "photos_done: they were asked for photos. True if the latest message declines, skips, or says they are finished with photos, even if it also asks something."
       : "photos_done: always false.",
+    gasAsked
+      ? "gas_smell: they were asked whether they smell gas. 'no' ONLY if they said in words that they smell none; 'yes' if they smell it or are not sure; 'not_said' if they did not answer that question. " +
+        "'I did that', 'nothing changed', or an answer to a different question is 'not_said'."
+      : "gas_smell: always not_said.",
+    leakSeen
+      ? "leak_now: the water leak they reported. 'stopped' ONLY if they said in words that no water comes out any more, for example after closing the fixture's own valve, or that the spot is dry now. " +
+        "'running' if it still leaks or drips, came back, or they had to shut the main water for the whole house to stop it. 'not_said' if the latest message does not say. Sewage is never 'stopped'."
+      : "leak_now: always not_said.",
     "language: ISO 639-1 code of the language the homeowner writes in. Use en when unsure.",
     "warranty_question: ONLY if the latest message asks what the warranty, a policy or the builder's documents say (is it covered, who pays, how long, what is excluded, " +
       "how to claim, deadlines, how soon the builder answers, disputes, upkeep the homeowner must do and how often, can they sell or change something). Write that question as one short plain-English search query, spelling fixed and translated, " +
@@ -59,7 +67,7 @@ function systemPrompt(cards, currentTopicId, questions, issueFiled, steps, photo
   return [{ type: "text", text: topics, cache_control: { type: "ephemeral" } }, { type: "text", text: rules }];
 }
 
-export async function routeTopic({ companyId, cards, recent = "", newMsg = "", currentTopicId = null, questions = [], steps = [], issueFiled = false, photosAsked = false, call = defaultCall, timeoutMs = 10000 }) {
+export async function routeTopic({ companyId, cards, recent = "", newMsg = "", currentTopicId = null, questions = [], steps = [], issueFiled = false, photosAsked = false, gasAsked = false, leakSeen = false, call = defaultCall, timeoutMs = 10000 }) {
   const keep = { topicId: currentTopicId ?? null, escalateIndex: null, reading: null };
 
   let input;
@@ -71,7 +79,7 @@ export async function routeTopic({ companyId, cards, recent = "", newMsg = "", c
       companyId,
       fast: true,
       maxTokens: 300,
-      system: systemPrompt(cards, currentTopicId, questions, issueFiled, steps, photosAsked),
+      system: systemPrompt(cards, currentTopicId, questions, issueFiled, steps, photosAsked, gasAsked, leakSeen),
       messages: [{
         role: "user",
         content: `${recent ? `Conversation so far:\n${recent}\n\n` : ""}Homeowner's latest message:\n${newMsg}`,
@@ -93,12 +101,14 @@ export async function routeTopic({ companyId, cards, recent = "", newMsg = "", c
             wants_ticket: { type: "boolean" },
             worked_step: { type: "integer" },
             photos_done: { type: "boolean" },
+            gas_smell: { type: "string", enum: ["no", "yes", "not_said"] },
+            leak_now: { type: "string", enum: ["stopped", "running", "not_said"] },
             language: { type: "string" },
             warranty_question: { type: "string" },
             answered_questions: { type: "array", items: { type: "integer" } },
           },
           // The rest have defaults: writing them all out doubled the wait.
-          required: ["topic_id", "escalate_index", "describes_issue", "language", ...(issueFiled ? ["new_issue"] : []), ...(photosAsked ? ["photos_done"] : []), ...(questions.length ? ["answered_questions"] : [])],
+          required: ["topic_id", "escalate_index", "describes_issue", "language", ...(issueFiled ? ["new_issue"] : []), ...(photosAsked ? ["photos_done"] : []), ...(gasAsked ? ["gas_smell"] : []), ...(leakSeen ? ["leak_now"] : []), ...(questions.length ? ["answered_questions"] : [])],
         },
       },
     })]);
@@ -118,6 +128,8 @@ export async function routeTopic({ companyId, cards, recent = "", newMsg = "", c
     wantsTicket: input.wants_ticket === true,
     workedStep: steps[input.worked_step] ?? null,
     photosDone: photosAsked && input.photos_done === true,
+    gasSmell: (gasAsked && input.gas_smell) || "not_said",
+    leakNow: (leakSeen && input.leak_now) || "not_said",
     language: String(input.language || "").toLowerCase().match(/^[a-z]{2}\b/)?.[0] ?? null,
     warrantyQuestion: String(input.warranty_question || "").trim().slice(0, 200) || null,
     answered: (Array.isArray(input.answered_questions) ? input.answered_questions : []).filter((n) => questions.some((q) => q.q === n)),

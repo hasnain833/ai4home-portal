@@ -35,7 +35,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Settings,
   Plug,
   Shield,
   Database,
@@ -48,6 +47,13 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Loader2,
+  Cloud,
+  ShieldCheck,
+  Mail,
+  CircleAlert,
+  Lock,
+  GitCompareArrows,
+  ScrollText,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -119,6 +125,25 @@ function groupSyncLogs(logs: SyncLogEntry[]): GroupedSyncLog[] {
   }
   return grouped;
 }
+
+// Design (Sales Hub 16). Display only.
+const designCard = "gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const iconTile = "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const pillBase = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
+const pillOk = "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-500/15 dark:text-emerald-300";
+const pillWarn = "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-500/15 dark:text-amber-300";
+const pillBad = "bg-[#fdecea] text-[#b42318] dark:bg-red-500/15 dark:text-red-300";
+const pillMute = "bg-[#eef3f6] text-[#3d5468] dark:bg-white/10 dark:text-slate-300";
+const pillVio = "bg-[#efecfc] text-[#6d5bd0] dark:bg-violet-500/15 dark:text-violet-300";
+const th = "px-3 pt-4 pb-2.5 text-[10.5px] font-semibold tracking-[0.1em] whitespace-nowrap text-[#7890a3] uppercase";
+const cardTitle = "text-[18px] leading-[1.1] font-bold tracking-tight text-foreground";
+const cardSub = "mt-0.5 text-[13px] text-[#7890a3]";
+const tile = "rounded-[14px] border bg-[#f7fbfd] px-3.5 py-3 dark:bg-white/3";
+const tileLabel = "flex items-center gap-1.5 text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase";
+const gradientBtn = "border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95";
+const softBtn = "rounded-xl border-[#d5e2ea] bg-card text-[#0e2438] hover:bg-[#f7fbfd] dark:border-white/10 dark:text-foreground dark:hover:bg-white/5";
+const pillBtn = "h-8 gap-1.5 rounded-full border-[#d5e2ea] bg-card px-3 text-[12px] font-semibold text-[#00729e] hover:bg-[#f7fbfd] dark:border-white/10 dark:text-[#90e0ef] dark:hover:bg-white/5";
+const tabTrigger = "flex-auto shrink-0 gap-1.5 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold text-[#3d5468] data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-[0_1px_3px_rgba(14,36,56,.12)] dark:text-muted-foreground [&_svg]:size-[15px]";
 
 const fadeInUp = {
   hidden: { opacity: 0, y: 15 },
@@ -515,10 +540,10 @@ function SettingsPageContent() {
 
   const getLogStatusColor = (status: string) => {
     switch (status) {
-      case "SUCCESS": return "bg-green-50 text-green-700 dark:bg-green-950/20 dark:text-green-400";
-      case "WARNING": return "bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400";
-      case "ERROR": return "bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-400";
-      default: return "bg-slate-50 text-slate-700 dark:bg-slate-950/20 dark:text-slate-400";
+      case "SUCCESS": return pillOk;
+      case "WARNING": return pillWarn;
+      case "ERROR": return pillBad;
+      default: return pillMute;
     }
   };
 
@@ -533,26 +558,25 @@ function SettingsPageContent() {
           className="space-y-6 max-w-7xl mx-auto"
         >
           {/* Header */}
-          <motion.div variants={fadeInUp} className="flex justify-between items-center">
+          <motion.div variants={fadeInUp} className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
                 Integrations
               </h1>
-              <p className="text-muted-foreground text-sm mt-1">
+              <p className="mt-1.5 max-w-160 text-[15px] text-[#3d5468] dark:text-muted-foreground">
                 Configure Salesforce CRM connector integration, compliance rules, and custom fields metadata.
               </p>
             </div>
-            <Settings className="h-6 w-6 text-[#b48c3c]" />
           </motion.div>
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
             <motion.div variants={fadeInUp}>
-              <TabsList className="flex w-full max-w-6xl items-center justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 min-h-10 h-auto dark:bg-slate-900/60">
-                <TabsTrigger value="crm" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">CRM Integrations</TabsTrigger>
-                <TabsTrigger value="outreach" data-tour="outreach-tab" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">Outreach & Compliance</TabsTrigger>
-                <TabsTrigger value="messaging" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">Email &amp; SMS</TabsTrigger>
-                <TabsTrigger value="failed" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">Failed Sends</TabsTrigger>
-                <TabsTrigger value="privacy" className="flex-auto shrink-0 px-3 text-xs font-semibold rounded-lg">Privacy</TabsTrigger>
+              <TabsList className="flex h-auto min-h-10 w-full max-w-6xl items-center justify-start gap-1 overflow-x-auto rounded-[14px] bg-[#e4eef3] p-1 sm:w-fit dark:bg-white/10">
+                <TabsTrigger value="crm" className={tabTrigger}><Cloud aria-hidden="true" />CRM Integrations</TabsTrigger>
+                <TabsTrigger value="outreach" data-tour="outreach-tab" className={tabTrigger}><ShieldCheck aria-hidden="true" />Outreach & Compliance</TabsTrigger>
+                <TabsTrigger value="messaging" className={tabTrigger}><Mail aria-hidden="true" />Email &amp; SMS</TabsTrigger>
+                <TabsTrigger value="failed" className={tabTrigger}><CircleAlert aria-hidden="true" />Failed Sends</TabsTrigger>
+                <TabsTrigger value="privacy" className={tabTrigger}><Lock aria-hidden="true" />Privacy</TabsTrigger>
               </TabsList>
             </motion.div>
 
@@ -567,53 +591,49 @@ function SettingsPageContent() {
             </TabsContent>
             <TabsContent value="crm" className="space-y-6 focus-visible:outline-hidden">
               {!crmAllowed ? <FeatureLocked name="CRM integrations" upgradePlan={user?.upgradePlans?.["sales.salesforce"]} billingHref={user?.role === "admin" ? "/sales/billing" : null} /> : <>
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 space-y-6">
-                  <Card className="border border-border/80 shadow-xs">
-                    <CardHeader className="border-b border-border/40 bg-slate-50/40 dark:bg-slate-950/20">
-                      <div className="flex justify-between items-center">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2.5 bg-sky-50 dark:bg-sky-950/20 rounded-xl text-sky-600">
-                            <Plug className="h-5 w-5" />
-                          </div>
+              <div className="space-y-6">
+                  <Card className={designCard}>
+                    <CardHeader className="px-5 pt-5 sm:px-6">
+                      <div className="flex justify-between items-start gap-3">
+                        <div className="flex items-start gap-3">
+                          <span className={iconTile}>
+                            <Cloud className="h-[18px] w-[18px]" />
+                          </span>
                           <div>
-                            <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">Salesforce</CardTitle>
-                            <CardDescription className="text-xs">Your Salesforce leads sync here automatically.</CardDescription>
+                            <CardTitle className={cardTitle}>Salesforce</CardTitle>
+                            <CardDescription className={cardSub}>Your Salesforce leads sync here automatically.</CardDescription>
                           </div>
                         </div>
                         {loadingStatus ? (
-                          <Badge className="text-xs font-semibold px-2.5 py-0.5 rounded-full border border-none bg-slate-50 text-slate-500">
-                            <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                          <span className={`${pillBase} ${pillMute}`}>
+                            <Loader2 className="h-3 w-3 animate-spin" />
                             Loading...
-                          </Badge>
+                          </span>
                         ) : (
-                          <Badge className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border border-none ${isConnected
-                            ? "bg-green-50 text-green-700 dark:bg-green-950/20 dark:text-green-400"
-                            : "bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400"
-                            }`}>
-                            {isConnected ? "CONNECTED" : "DISCONNECTED"}
-                          </Badge>
+                          <span className={`${pillBase} ${isConnected ? pillOk : pillWarn}`}>
+                            {isConnected ? "Connected" : "Disconnected"}
+                          </span>
                         )}
                       </div>
                     </CardHeader>
                     {!isConnected && !loadingStatus ? (
-                    <CardContent className="p-5 space-y-5">
+                    <CardContent className="space-y-5 p-5 sm:px-6">
                       <ul className="grid gap-3 sm:grid-cols-3">
                         {[
                           { icon: ArrowDownToLine, title: "Leads come in", text: "New and updated Salesforce leads sync here every 15 minutes." },
                           { icon: ArrowUpFromLine, title: "Bookings go back", text: "AI-booked appointments and new leads show up in Salesforce." },
                           { icon: Shield, title: "Opt-outs respected", text: "Unsubscribes stay in step on both sides." },
                         ].map(({ icon: Icon, title, text }) => (
-                          <li key={title} className="rounded-lg border border-border/60 p-3 space-y-1">
-                            <Icon className="h-4 w-4 text-sky-600" />
-                            <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">{title}</p>
-                            <p className="text-[11px] text-muted-foreground leading-relaxed">{text}</p>
+                          <li key={title} className={`${tile} space-y-1.5`}>
+                            <Icon className="h-4 w-4 text-[#00729e] dark:text-[#90e0ef]" />
+                            <p className="text-[13px] font-semibold text-foreground">{title}</p>
+                            <p className="text-[12px] leading-relaxed text-[#7890a3]">{text}</p>
                           </li>
                         ))}
                       </ul>
 
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t">
-                        <div className="inline-flex rounded-lg border p-0.5 text-xs" role="radiogroup" aria-label="Which Salesforce">
+                        <div className="inline-flex rounded-xl bg-[#e4eef3] p-1 text-[13px] dark:bg-white/10" role="radiogroup" aria-label="Which Salesforce">
                           {(["production", "sandbox"] as const).map((env) => (
                             <button
                               key={env}
@@ -621,64 +641,64 @@ function SettingsPageContent() {
                               role="radio"
                               aria-checked={sfEnvironment === env}
                               onClick={() => setSfEnvironment(env)}
-                              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${sfEnvironment === env ? "bg-[#0F3B3D] text-white" : "text-muted-foreground hover:text-foreground"}`}
+                              className={`px-3 py-1.5 rounded-[10px] font-semibold transition-colors ${sfEnvironment === env ? "bg-card text-foreground shadow-[0_1px_3px_rgba(14,36,56,.12)]" : "text-[#3d5468] hover:text-foreground dark:text-muted-foreground"}`}
                             >
                               {env === "production" ? "Live Salesforce" : "Test (sandbox)"}
                             </button>
                           ))}
                         </div>
-                        <Button data-tour="sf-connect" onClick={handleConnectSF} disabled={connecting} className="bg-sky-600 text-white hover:bg-sky-700 h-9 text-xs gap-2 border-none">
+                        <Button data-tour="sf-connect" onClick={handleConnectSF} disabled={connecting} className={`h-10 gap-2 rounded-xl px-4 text-[13px] font-semibold ${gradientBtn}`}>
                           {connecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plug className="h-3.5 w-3.5" />}
                           {connecting ? "Opening Salesforce..." : "Connect with Salesforce"}
                         </Button>
                       </div>
 
-                      <div className="flex items-start gap-2 rounded-lg bg-slate-50 dark:bg-slate-900/40 p-3 text-[11px] text-muted-foreground">
-                        <AlertCircle className="h-3.5 w-3.5 mt-px shrink-0" />
+                      <div className="flex items-start gap-2.5 rounded-[14px] bg-[#00b4d8]/10 px-3.5 py-3 text-[13px] text-[#005f84] dark:text-[#90e0ef]">
+                        <AlertCircle className="h-4 w-4 mt-px shrink-0" />
                         <span>
                           Sign in as a Salesforce user who can see all your leads. If Salesforce says the app is blocked, your Salesforce admin approves &ldquo;AI4HB&rdquo; once under Setup &rarr; Connected Apps OAuth Usage.
                         </span>
                       </div>
                     </CardContent>
                     ) : (
-                    <CardContent className="p-5 space-y-5">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 rounded-xl border border-border/60 divide-y sm:divide-y-0 sm:divide-x divide-border/60">
-                        <div className="p-4 space-y-1">
-                          <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5"><Database className="h-3.5 w-3.5" /> Leads synced</p>
-                          <p className="text-2xl font-bold text-slate-800 dark:text-slate-100">{connectionStatus?.syncedLeadCount ?? 0}</p>
+                    <CardContent className="space-y-5 p-5 sm:px-6">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className={`${tile} space-y-1`}>
+                          <p className={tileLabel}><Database className="h-3.5 w-3.5" /> Leads synced</p>
+                          <p className="text-[18px] font-bold tabular-nums text-foreground">{connectionStatus?.syncedLeadCount ?? 0}</p>
                         </div>
-                        <div className="p-4 space-y-1">
-                          <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /> Last sync</p>
-                          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <div className={`${tile} space-y-1`}>
+                          <p className={tileLabel}><Clock className="h-3.5 w-3.5" /> Last sync</p>
+                          <p className="text-[18px] font-bold text-foreground flex flex-wrap items-center gap-2">
                             {formatTimeAgo(connectionStatus?.lastSyncAt || null)}
                             {connectionStatus?.lastSyncStatus && (
-                              <Badge className={`text-[9px] font-semibold px-1.5 py-0 border-none ${getLogStatusColor(connectionStatus.lastSyncStatus)}`}>
+                              <span className={`${pillBase} ${getLogStatusColor(connectionStatus.lastSyncStatus)}`}>
                                 {connectionStatus.lastSyncStatus}
-                              </Badge>
+                              </span>
                             )}
                           </p>
                         </div>
-                        <div className="p-4 space-y-1 min-w-0">
-                          <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5"><Plug className="h-3.5 w-3.5" /> Salesforce org</p>
-                          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                        <div className={`${tile} min-w-0 space-y-1`}>
+                          <p className={tileLabel}><Plug className="h-3.5 w-3.5" /> Salesforce org</p>
+                          <p className="text-[18px] font-bold text-foreground">
                             {connectionStatus?.environment === "production" ? "Live" : "Sandbox"}
                           </p>
                           {connectionStatus?.instanceUrl && (
-                            <p className="text-[11px] text-muted-foreground truncate" title={connectionStatus.instanceUrl}>
+                            <p className="text-[12px] text-[#7890a3] truncate" title={connectionStatus.instanceUrl}>
                               {connectionStatus.instanceUrl.replace("https://", "")}
                             </p>
                           )}
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-border/60 divide-y divide-border/60">
+                      <div className="rounded-[14px] border divide-y">
                         <div className="flex items-center justify-between gap-4 p-4">
                           <div className="space-y-0.5">
-                            <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">Sync schedule</p>
-                            <p className="text-[11px] text-muted-foreground">How often new and updated Salesforce leads come in.</p>
+                            <p className="text-[14px] font-semibold text-foreground">Sync schedule</p>
+                            <p className="text-[12px] text-[#7890a3]">How often new and updated Salesforce leads come in.</p>
                           </div>
                           <Select value={String(connectionStatus?.syncInterval || 15)} onValueChange={handleSyncIntervalChange}>
-                            <SelectTrigger className="h-8 w-44 shrink-0 text-xs"><SelectValue /></SelectTrigger>
+                            <SelectTrigger className="h-10 w-44 shrink-0 rounded-xl text-[13px]"><SelectValue /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="5">Every 5 minutes</SelectItem>
                               <SelectItem value="15">Every 15 minutes</SelectItem>
@@ -689,8 +709,8 @@ function SettingsPageContent() {
                         </div>
                         <div className="flex items-center justify-between gap-4 p-4">
                           <div className="space-y-0.5">
-                            <p id="sf-writeback-label" className="text-xs font-semibold text-slate-800 dark:text-slate-100">Write changes back to Salesforce</p>
-                            <p className="text-[11px] text-muted-foreground max-w-md">
+                            <p id="sf-writeback-label" className="text-[14px] font-semibold text-foreground">Write changes back to Salesforce</p>
+                            <p className="text-[12px] text-[#7890a3] max-w-md">
                               New leads, booked appointments, status changes and opt-outs from the portal are added to Salesforce.
                             </p>
                           </div>
@@ -700,7 +720,7 @@ function SettingsPageContent() {
                             aria-checked={!!connectionStatus?.writeBackEnabled}
                             aria-labelledby="sf-writeback-label"
                             onClick={() => handleWriteBackToggle(!connectionStatus?.writeBackEnabled)}
-                            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 ${connectionStatus?.writeBackEnabled ? "bg-emerald-600" : "bg-slate-300 dark:bg-slate-700"}`}
+                            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b4d8] focus-visible:ring-offset-2 ${connectionStatus?.writeBackEnabled ? "bg-[#00729e]" : "bg-[#d6e4ec] dark:bg-slate-700"}`}
                           >
                             <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${connectionStatus?.writeBackEnabled ? "translate-x-5" : "translate-x-0.5"}`} />
                           </button>
@@ -712,7 +732,7 @@ function SettingsPageContent() {
                           variant="ghost"
                           onClick={handleDisconnectSF}
                           disabled={disconnecting}
-                          className="text-red-500 hover:bg-red-500/10 h-9 text-xs"
+                          className="h-10 rounded-xl text-[13px] font-semibold text-[#b42318] hover:bg-[#fdecea] hover:text-[#b42318] dark:text-red-300 dark:hover:bg-red-500/10"
                         >
                           {disconnecting ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
                           Disconnect
@@ -722,7 +742,7 @@ function SettingsPageContent() {
                             variant="outline"
                             onClick={handleIncrementalSync}
                             disabled={syncingIncremental || bulkIngesting}
-                            className="gap-2 h-9 text-xs"
+                            className={`h-10 gap-2 text-[13px] font-semibold ${softBtn}`}
                             title="Bring in leads changed since the last sync"
                           >
                             <RefreshCw className={`h-3.5 w-3.5 ${syncingIncremental ? "animate-spin" : ""}`} />
@@ -731,7 +751,7 @@ function SettingsPageContent() {
                           <Button
                             onClick={handleBulkIngest}
                             disabled={bulkIngesting || syncingIncremental}
-                            className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90 gap-2 h-9 text-xs border-none"
+                            className={`h-10 gap-2 rounded-xl text-[13px] font-semibold ${gradientBtn}`}
                             title="Re-import every lead from Salesforce (can take a minute)"
                           >
                             <RefreshCw className={`h-3.5 w-3.5 ${bulkIngesting ? "animate-spin" : ""}`} />
@@ -743,22 +763,25 @@ function SettingsPageContent() {
                     )}
                   </Card>
 
-                  <Card className="border border-border/80 shadow-xs">
-                    <CardHeader>
-                      <div className="flex justify-between items-center">
-                        <div>
-                          <CardTitle className="text-sm font-bold flex items-center gap-2">
-                            <Database className="h-4.5 w-4.5 text-[#b48c3c]" />
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[3fr_2fr]">
+                  <Card className={`${designCard} min-w-0`}>
+                    <CardHeader className="px-5 pt-5 pb-2 sm:px-6">
+                      <div className="flex flex-wrap justify-between items-start gap-3">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                          <span className={iconTile}><GitCompareArrows className="h-[18px] w-[18px]" /></span>
+                          <div className="min-w-0">
+                          <CardTitle className={cardTitle}>
                             Salesforce SObject Field Mapping
                           </CardTitle>
-                          <CardDescription className="text-xs">Align Lead fields in the care portal database with Salesforce API field paths.</CardDescription>
+                          <CardDescription className={cardSub}>Align Lead fields in the care portal database with Salesforce API field paths.</CardDescription>
+                          </div>
                         </div>
                         <div className="flex items-center gap-2">
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => setMappingHistoryOpen(true)}
-                            className="gap-1.5 h-8 text-xs text-muted-foreground"
+                            className="h-8 gap-1.5 rounded-full text-[12px] font-semibold text-[#3d5468] dark:text-muted-foreground"
                           >
                             <History className="h-3.5 w-3.5" />
                             History
@@ -768,7 +791,7 @@ function SettingsPageContent() {
                               variant="outline"
                               size="sm"
                               onClick={() => setAddMappingOpen(true)}
-                              className="gap-1.5 h-8 text-xs"
+                              className={pillBtn}
                             >
                               <Plus className="h-3.5 w-3.5" />
                               Add Mapping
@@ -783,42 +806,42 @@ function SettingsPageContent() {
                           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                         </div>
                       ) : (
-                        <table className="w-full text-left text-xs border-collapse">
+                        <table className="w-full text-left text-sm border-collapse">
                           <thead>
-                            <tr className="bg-slate-50 dark:bg-slate-900/40 border-b border-border/50">
-                              <th className="py-2.5 px-4 font-semibold text-muted-foreground pl-6">Salesforce API Field</th>
-                              <th className="py-2.5 px-4 font-semibold text-muted-foreground">Care Portal Field (Destination)</th>
-                              <th className="py-2.5 px-4 font-semibold text-muted-foreground">Data Purpose</th>
-                              <th className="py-2.5 px-4 font-semibold text-muted-foreground">Type</th>
+                            <tr className="border-b">
+                              <th className={`${th} pl-6`}>Salesforce API Field</th>
+                              <th className={th}>Care Portal Field (Destination)</th>
+                              <th className={th}>Data Purpose</th>
+                              <th className={th}>Type</th>
                               {isConnected && (
-                                <th className="py-2.5 px-4 font-semibold text-muted-foreground text-right pr-6">Action</th>
+                                <th className={`${th} text-right pr-6`}>Action</th>
                               )}
                             </tr>
                           </thead>
                           <tbody>
                             {mappings.map((mapping, idx) => (
-                              <tr key={mapping.id || idx} className="border-b border-border/30 hover:bg-slate-50/40 dark:hover:bg-slate-900/10">
-                                <td className="py-2.5 px-4 pl-6 font-mono font-bold text-slate-800 dark:text-slate-200">{mapping.salesforceField}</td>
-                                <td className="py-2.5 px-4 font-mono font-bold text-[#b48c3c]">{mapping.portalField}</td>
-                                <td className="py-2.5 px-4 pr-6 text-muted-foreground">{mapping.description || "—"}</td>
-                                <td className="py-2.5 px-4">
+                              <tr key={mapping.id || idx} className="border-b last:border-b-0 hover:bg-[#f7fbfd] dark:hover:bg-white/3">
+                                <td className="py-3 px-3 pl-6 font-mono text-[12.5px] text-[#3d5468] dark:text-slate-300">{mapping.salesforceField}</td>
+                                <td className="py-3 px-3 font-semibold text-foreground">{mapping.portalField}</td>
+                                <td className="py-3 px-3 text-[13px] text-[#3d5468] dark:text-muted-foreground">{mapping.description || "—"}</td>
+                                <td className="py-3 px-3">
                                   {mapping.isConsentField ? (
-                                    <Badge className="bg-purple-50 text-purple-700 dark:bg-purple-950/20 dark:text-purple-400 text-[9px] border-none">
+                                    <span className={`${pillBase} ${pillVio}`}>
                                       Consent
-                                    </Badge>
+                                    </span>
                                   ) : (
-                                    <Badge variant="secondary" className="text-[9px] px-1.5 py-0">
+                                    <span className={`${pillBase} ${pillMute}`}>
                                       Data
-                                    </Badge>
+                                    </span>
                                   )}
                                 </td>
                                 {isConnected && (
-                                  <td className="py-2.5 px-4 text-right pr-6">
+                                  <td className="py-3 px-3 text-right pr-6">
                                     <Button
                                       variant="ghost"
                                       size="icon"
                                       onClick={() => mapping.id && handleDeleteMapping(mapping.id)}
-                                      className="h-7 w-7 text-red-500 hover:bg-red-500/10"
+                                      className="h-8 w-8 rounded-full text-[#b42318] hover:bg-[#fdecea] hover:text-[#b42318] dark:text-red-300 dark:hover:bg-red-500/10"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
@@ -828,7 +851,7 @@ function SettingsPageContent() {
                             ))}
                             {mappings.length === 0 && (
                               <tr>
-                                <td colSpan={5} className="py-8 text-center text-xs text-muted-foreground">
+                                <td colSpan={5} className="py-8 text-center text-[13px] text-[#7890a3]">
                                   {isConnected
                                     ? "No field mappings configured. Click 'Add Mapping' to create one."
                                     : "Connect to Salesforce to configure field mappings."
@@ -841,68 +864,71 @@ function SettingsPageContent() {
                       )}
                     </CardContent>
                   </Card>
-                </div>
 
                 <div className="space-y-6">
-                  <Card className="border border-border/80 shadow-xs">
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-xs font-bold flex items-center gap-2">
-                          <History className="h-4.5 w-4.5 text-[#0F3B3D]" />
-                          Sync Activity Logs
-                        </CardTitle>
+                  <Card className={designCard}>
+                    <CardHeader className="px-5 pt-5 pb-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span className={iconTile}><ScrollText className="h-[18px] w-[18px]" /></span>
+                          <div className="min-w-0">
+                            <CardTitle className={cardTitle}>
+                              Sync Activity Logs
+                            </CardTitle>
+                            <CardDescription className={cardSub}>Real-time audit trail of sync operations.</CardDescription>
+                          </div>
+                        </div>
                         <Button
                           variant="ghost"
                           size="icon"
                           onClick={fetchLogs}
-                          className="h-6 w-6"
+                          className="h-8 w-8 shrink-0 rounded-full text-[#00729e] hover:bg-[#00b4d8]/10 dark:text-[#90e0ef]"
                         >
-                          <RefreshCw className={`h-3 w-3 ${loadingLogs ? "animate-spin" : ""}`} />
+                          <RefreshCw className={`h-3.5 w-3.5 ${loadingLogs ? "animate-spin" : ""}`} />
                         </Button>
                       </div>
-                      <CardDescription className="text-[10px]">Real-time audit trail of sync operations.</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-3 pt-2">
+                    <CardContent className="space-y-2.5 px-5 pb-5">
                       {loadingLogs && syncLogs.length === 0 ? (
                         <div className="p-4 flex items-center justify-center">
                           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                         </div>
                       ) : syncLogs.length === 0 ? (
-                        <p className="text-[11px] text-muted-foreground text-center py-4">
+                        <p className="text-[13px] text-[#7890a3] text-center py-4">
                           No sync activity recorded yet.
                         </p>
                       ) : (
                         groupSyncLogs(syncLogs).map((log) => (
-                          <div key={log.id} className="p-2.5 border rounded-lg bg-slate-50/50 dark:bg-slate-900/10 text-[11px] space-y-1.5">
+                          <div key={log.id} className="rounded-[14px] border bg-[#f7fbfd] px-3.5 py-3 text-[12.5px] space-y-1.5 dark:bg-white/3">
                             <div className="flex justify-between items-center gap-2">
                               <div className="flex items-center gap-1.5 min-w-0">
                                 {log.direction === "OUTBOUND" ? (
-                                  <ArrowUpFromLine className="h-3 w-3 shrink-0 text-blue-500" />
+                                  <ArrowUpFromLine className="h-3.5 w-3.5 shrink-0 text-[#00729e] dark:text-[#90e0ef]" />
                                 ) : (
-                                  <ArrowDownToLine className="h-3 w-3 shrink-0 text-green-500" />
+                                  <ArrowDownToLine className="h-3.5 w-3.5 shrink-0 text-[#0f8a5f]" />
                                 )}
-                                <span className="font-semibold truncate text-slate-700 dark:text-slate-300">{log.action.replace(/_/g, " ")}</span>
+                                <span className="font-semibold truncate text-foreground">{log.action.replace(/_/g, " ")}</span>
                                 {log.occurrences > 1 && (
                                   <Badge
                                     variant="outline"
                                     title={`${log.occurrences} identical attempts, most recent ${formatTimeAgo(log.createdAt)}`}
-                                    className="shrink-0 text-[9px] font-semibold tracking-tight px-1.5 py-0 tabular-nums"
+                                    className={`${pillBase} ${pillMute} border-0 tabular-nums`}
                                   >
                                     &times;{log.occurrences}
                                   </Badge>
                                 )}
                               </div>
-                              <Badge className={`shrink-0 text-[9px] font-semibold tracking-tight border-none ${getLogStatusColor(log.status)}`}>
+                              <span className={`${pillBase} ${getLogStatusColor(log.status)}`}>
                                 {log.status}
-                              </Badge>
+                              </span>
                             </div>
-                            <div className="flex justify-between gap-2 text-[10px] text-muted-foreground font-medium">
+                            <div className="flex justify-between gap-2 text-[11.5px] text-[#7890a3] font-medium">
                               <span>
                                 {log.recordCount > 0 && (
                                   <>Ingested: <strong>{log.recordCount} leads</strong></>
                                 )}
                                 {log.errorCount > 0 && (
-                                  <span className="text-red-500 ml-2">({log.errorCount} errors)</span>
+                                  <span className="text-[#b42318] ml-2 dark:text-red-300">({log.errorCount} errors)</span>
                                 )}
                               </span>
                               <span className="shrink-0 text-right">
@@ -912,7 +938,7 @@ function SettingsPageContent() {
                               </span>
                             </div>
                             {log.message && log.status !== "SUCCESS" && (
-                              <p className="text-[10px] text-red-500 font-mono pt-1 border-t border-dashed leading-tight">
+                              <p className="text-[11px] text-[#b42318] font-mono pt-1.5 border-t border-dashed leading-tight dark:text-red-300">
                                 {log.message}
                               </p>
                             )}
@@ -922,6 +948,7 @@ function SettingsPageContent() {
                     </CardContent>
                   </Card>
                 </div>
+                </div>
 
               </div>
             </>}
@@ -929,13 +956,17 @@ function SettingsPageContent() {
 
             <TabsContent value="outreach" className="space-y-6 focus-visible:outline-hidden">
               <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
-              <Card className="border border-border/80 shadow-xs">
-                <CardHeader className="border-b">
-                  <CardTitle className="flex items-center gap-2 text-base font-semibold">
-                    <Shield className="h-4 w-4 text-[#b48c3c]" aria-hidden />
+              <Card className={designCard}>
+                <CardHeader className="border-b px-6 pt-5">
+                  <div className="flex items-start gap-3">
+                  <span className={iconTile}><Shield className="h-[18px] w-[18px]" aria-hidden /></span>
+                  <div>
+                  <CardTitle className={cardTitle}>
                     Outreach rules
                   </CardTitle>
-                  <CardDescription>Who gets new leads and bookings, how the AI sounds, and when texts may go out.</CardDescription>
+                  <CardDescription className={cardSub}>Who gets new leads and bookings, how the AI sounds, and when texts may go out.</CardDescription>
+                  </div>
+                  </div>
                 </CardHeader>
                 <CardContent className="divide-y p-0">
                   {/* One setting per row: label and hint left, control right. */}
@@ -983,23 +1014,23 @@ function SettingsPageContent() {
                       <span className="text-sm font-medium">Text only leads who agreed to texts</span>
                       <p className="mt-1 text-sm text-muted-foreground">Automatic texts skip any lead without SMS consent. Recommended for TCPA.</p>
                     </div>
-                    <input type="checkbox" id="consentEnforce" checked={complianceOptInRequired} onChange={(e) => setComplianceOptInRequired(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[#0F3B3D]" />
+                    <input type="checkbox" id="consentEnforce" checked={complianceOptInRequired} onChange={(e) => setComplianceOptInRequired(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[#00729e]" />
                   </label>
 
                   <div className="space-y-4 px-6 py-5">
                     <label className="flex cursor-pointer items-start justify-between gap-8">
                       <div>
-                        <span className="flex items-center gap-2 text-sm font-medium"><Clock className="h-4 w-4 text-[#b48c3c]" aria-hidden />Use my own texting hours</span>
+                        <span className="flex items-center gap-2 text-sm font-medium"><Clock className="h-4 w-4 text-[#00729e] dark:text-[#90e0ef]" aria-hidden />Use my own texting hours</span>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {smsQuietHoursEnabled
                             ? "Campaign and announcement texts outside these hours wait for the next allowed time; other texts are skipped. Texts still stay within 8am–9pm in the contact\u2019s local time."
                             : "Off: campaign, announcement and automation texts go out 8am–9pm in the contact\u2019s local time (11am–8pm Eastern when unknown). You remain responsible for TCPA compliance."}
                         </p>
                       </div>
-                      <input type="checkbox" checked={smsQuietHoursEnabled} onChange={(e) => setSmsQuietHoursEnabled(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[#0F3B3D]" />
+                      <input type="checkbox" checked={smsQuietHoursEnabled} onChange={(e) => setSmsQuietHoursEnabled(e.target.checked)} className="mt-1 size-4 shrink-0 accent-[#00729e]" />
                     </label>
                     {smsQuietHoursEnabled && (
-                      <div className="grid gap-3 rounded-lg border bg-muted/30 p-4 sm:grid-cols-3">
+                      <div className="grid gap-3 rounded-[14px] border bg-[#f7fbfd] p-4 sm:grid-cols-3 dark:bg-white/3">
                         <div className="space-y-1.5">
                           <Label className="text-xs text-muted-foreground">Send from</Label>
                           <Select value={String(quietHoursStart)} onValueChange={(v) => setQuietHoursStart(parseInt(v))}>
@@ -1028,7 +1059,7 @@ function SettingsPageContent() {
                   </div>
 
                   <div className="flex justify-end px-6 py-4">
-                    <Button data-tour="outreach-save" onClick={handleSaveOutreachSettings} disabled={savingOutreach} className="bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90">
+                    <Button data-tour="outreach-save" onClick={handleSaveOutreachSettings} disabled={savingOutreach} className={`h-10 rounded-xl px-5 font-semibold ${gradientBtn}`}>
                       {savingOutreach && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
                       Save rules
                     </Button>
@@ -1036,15 +1067,19 @@ function SettingsPageContent() {
                 </CardContent>
               </Card>
 
-              <Card className="border border-border/80 shadow-xs">
-                <CardHeader>
-                  <CardTitle className="text-sm font-bold flex items-center gap-2">
-                    <Database className="h-4 w-4 text-muted-foreground" aria-hidden />
+              <Card className={designCard}>
+                <CardHeader className="px-5 pt-5">
+                  <div className="flex items-start gap-3">
+                  <span className={iconTile}><Database className="h-[18px] w-[18px]" aria-hidden /></span>
+                  <div>
+                  <CardTitle className={cardTitle}>
                     Do-not-contact list
                   </CardTitle>
-                  <CardDescription>
+                  <CardDescription className={cardSub}>
                     These emails and phone numbers never get campaigns, texts or alerts. Unsubscribes, bounces and spam complaints are added automatically.
                   </CardDescription>
+                  </div>
+                  </div>
                 </CardHeader>
                 <CardContent className="p-5 space-y-4">
                   <div className="flex gap-2">
@@ -1065,7 +1100,7 @@ function SettingsPageContent() {
                     <Button
                       onClick={handleAddSuppression}
                       disabled={addingSuppression}
-                      className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white h-9 px-3 shrink-0"
+                      className={`h-9 shrink-0 rounded-xl px-3 font-semibold ${gradientBtn}`}
                     >
                       {addingSuppression ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
                       Add
@@ -1084,14 +1119,14 @@ function SettingsPageContent() {
                     />
                   </div>
 
-                  <div className="border border-border/40 rounded-lg overflow-hidden">
-                    <table className="w-full text-left text-xs border-collapse">
+                  <div className="border rounded-[14px] overflow-x-auto">
+                    <table className="w-full text-left text-sm border-collapse">
                       <thead>
-                        <tr className="bg-slate-50 dark:bg-slate-900/40 border-b border-border/40">
-                          <th className="py-2 px-3 font-semibold text-muted-foreground pl-4">Contact</th>
-                          <th className="py-2 px-3 font-semibold text-muted-foreground">Reason</th>
-                          <th className="py-2 px-3 font-semibold text-muted-foreground">Added</th>
-                          <th className="py-2 px-3 font-semibold text-muted-foreground text-right pr-4">Action</th>
+                        <tr className="border-b">
+                          <th className={`${th} pl-4`}>Contact</th>
+                          <th className={th}>Reason</th>
+                          <th className={th}>Added</th>
+                          <th className={`${th} text-right pr-4`}>Action</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1110,30 +1145,29 @@ function SettingsPageContent() {
                           </tr>
                         ) : (
                           suppressionList.map((item) => (
-                            <tr key={item.id} className="border-b border-border/30 hover:bg-slate-50/20 dark:hover:bg-slate-900/10">
-                              <td className="py-2 px-3 pl-4 font-medium text-slate-800 dark:text-slate-200">{item.value}</td>
-                              <td className="py-2 px-3">
-                                <Badge
-                                  variant="secondary"
-                                  className={`text-[9px] font-semibold px-2 py-0.5 ${item.reason === "BOUNCE"
-                                      ? "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/20 dark:text-amber-300"
+                            <tr key={item.id} className="border-b last:border-b-0 hover:bg-[#f7fbfd] dark:hover:bg-white/3">
+                              <td className="py-3 px-3 pl-4 font-semibold text-foreground">{item.value}</td>
+                              <td className="py-3 px-3">
+                                <span
+                                  className={`${pillBase} ${item.reason === "BOUNCE"
+                                      ? pillWarn
                                       : item.reason === "COMPLAINT"
-                                        ? "bg-red-100 text-red-800 border-red-200 dark:bg-red-950/20 dark:text-red-300"
-                                        : "bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-300"
+                                        ? pillBad
+                                        : pillMute
                                     }`}
                                 >
                                   {({ UNSUBSCRIBE: "Unsubscribed", BOUNCE: "Bounced", COMPLAINT: "Spam complaint" } as Record<string, string>)[item.reason] ?? item.reason}
-                                </Badge>
+                                </span>
                               </td>
-                              <td className="py-2 px-3 text-muted-foreground font-mono text-[10px]">
+                              <td className="py-3 px-3 text-[#7890a3] tabular-nums text-[12px] whitespace-nowrap">
                                 {new Date(item.createdAt).toLocaleDateString()} {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                               </td>
-                              <td className="py-2 px-3 text-right pr-4">
+                              <td className="py-3 px-3 text-right pr-4">
                                 <Button
                                   variant="ghost"
                                   size="icon"
                                   onClick={() => handleDeleteSuppression(item.id)}
-                                  className="h-6 w-6 text-red-500 hover:bg-red-500/10"
+                                  className="h-8 w-8 rounded-full text-[#b42318] hover:bg-[#fdecea] hover:text-[#b42318] dark:text-red-300 dark:hover:bg-red-500/10"
                                 >
                                   <Trash2 className="h-3 w-3" />
                                 </Button>
@@ -1152,11 +1186,11 @@ function SettingsPageContent() {
                         size="sm"
                         disabled={suppressionPage === 1 || loadingSuppression}
                         onClick={() => fetchSuppressionList(suppressionPage - 1, suppressionSearch)}
-                        className="h-7 text-[11px]"
+                        className="h-8 rounded-full px-3 text-[12px] font-semibold"
                       >
                         Previous
                       </Button>
-                      <span className="text-muted-foreground font-mono">
+                      <span className={`${pillBase} ${pillMute}`}>
                         Page {suppressionPage} of {suppressionTotalPages}
                       </span>
                       <Button
@@ -1164,7 +1198,7 @@ function SettingsPageContent() {
                         size="sm"
                         disabled={suppressionPage === suppressionTotalPages || loadingSuppression}
                         onClick={() => fetchSuppressionList(suppressionPage + 1, suppressionSearch)}
-                        className="h-7 text-[11px]"
+                        className="h-8 rounded-full px-3 text-[12px] font-semibold"
                       >
                         Next
                       </Button>
@@ -1188,7 +1222,7 @@ function SettingsPageContent() {
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Database className="h-5 w-5 text-[#b48c3c]" />
+                <GitCompareArrows className="h-5 w-5 text-[#00729e] dark:text-[#90e0ef]" />
                 Add Field Mapping
               </DialogTitle>
               <DialogDescription>
@@ -1233,7 +1267,7 @@ function SettingsPageContent() {
                   id="consentMapping"
                   checked={newIsConsent}
                   onChange={(e) => setNewIsConsent(e.target.checked)}
-                  className="h-4 w-4 rounded"
+                  className="h-4 w-4 rounded accent-[#00729e]"
                 />
                 <Label htmlFor="consentMapping" className="text-xs cursor-pointer font-medium">
                   This is a consent/opt-in field
@@ -1246,7 +1280,7 @@ function SettingsPageContent() {
               <Button
                 onClick={handleAddMapping}
                 disabled={savingMapping || !newSfField.trim() || !newPortalField.trim()}
-                className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90 border-none"
+                className={`rounded-xl font-semibold ${gradientBtn}`}
               >
                 {savingMapping ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
                 Save Mapping
