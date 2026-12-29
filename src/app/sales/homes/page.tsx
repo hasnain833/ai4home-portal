@@ -42,7 +42,13 @@ import {
   ChevronLeft,
   ChevronRight,
   SearchX,
+  Clock,
+  FileSignature,
+  BadgeCheck,
+  MapPinned,
+  ListFilter,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
@@ -88,22 +94,34 @@ interface Community {
 const STATUS_META: Record<Status, { label: string; cls: string }> = {
   AVAILABLE: {
     label: "Available",
-    cls: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900/50",
+    cls: "bg-[#e6f6ef] text-[#0f8a5f] border-transparent dark:bg-emerald-950/40 dark:text-emerald-300",
   },
   COMING_SOON: {
     label: "Coming soon",
-    cls: "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/20 dark:text-sky-400 dark:border-sky-900/50",
+    cls: "bg-[#00b4d8]/10 text-[#00729e] border-transparent dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
   },
   UNDER_CONTRACT: {
     label: "Under contract",
-    cls: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-900/50",
+    cls: "bg-[#fdf1dc] text-[#a15c07] border-transparent dark:bg-amber-950/40 dark:text-amber-300",
   },
   SOLD: {
     label: "Sold",
-    cls: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+    cls: "bg-[#eef3f6] text-[#3d5468] border-transparent dark:bg-muted dark:text-muted-foreground",
   },
 };
 const STATUSES = Object.keys(STATUS_META) as Status[];
+
+// Design (Sales Hub 04): summary card icons and shared card style. Display only.
+const STATUS_CARD: Record<Status, { icon: typeof Home; tone: string }> = {
+  AVAILABLE: { icon: Home, tone: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300" },
+  COMING_SOON: { icon: Clock, tone: "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]" },
+  UNDER_CONTRACT: { icon: FileSignature, tone: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300" },
+  SOLD: { icon: BadgeCheck, tone: "bg-[#efecfc] text-[#6d5bd0] dark:bg-violet-950/40 dark:text-violet-300" },
+};
+const designCard =
+  "rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const filterTrigger = "h-11 gap-2 rounded-xl bg-card text-[13.5px] font-semibold focus:ring-[#00b4d8]/25";
+const th = "px-3 pt-2 pb-2.5 text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase whitespace-nowrap";
 const PAGE_SIZE = 10;
 
 // Column headings the importer understands (it also accepts common variants,
@@ -434,26 +452,24 @@ export default function SalesHomesPage() {
       <PortalLayout workspace="sales">
         <div className="space-y-6 max-w-7xl mx-auto">
           {/* Header */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
                 Homes for Sale
               </h1>
-              <p className="text-muted-foreground text-sm mt-1 flex items-center gap-1.5">
-                <Home className="h-3.5 w-3.5" />
+              <p className="mt-1.5 max-w-2xl text-[15px] text-[#3d5468] dark:text-muted-foreground">
                 The AI Assistant offers available and coming-soon homes to buyers, and shows their photos.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={load} className="gap-2 h-9">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={load} className="h-10 gap-2 rounded-xl text-[13.5px] font-semibold">
                 <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
               </Button>
               {canManage && (
                 <>
                   <Button
                     variant="outline"
-                    size="sm"
-                    className="gap-2 h-9"
+                    className="h-10 gap-2 rounded-xl text-[13.5px] font-semibold"
                     data-tour="homes-import"
                     onClick={() => {
                       setImportFile(null);
@@ -463,7 +479,7 @@ export default function SalesHomesPage() {
                   >
                     <UploadCloud className="h-4 w-4" /> Import CSV
                   </Button>
-                  <Button size="sm" className="gap-2 h-9 bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white" onClick={openCreate}>
+                  <Button className="h-10 gap-2 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-[13.5px] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95" onClick={openCreate}>
                     <Plus className="h-4 w-4" /> Add Home
                   </Button>
                 </>
@@ -472,8 +488,10 @@ export default function SalesHomesPage() {
           </div>
 
           {/* Status summary */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {STATUSES.map((s) => (
+          <div className="grid grid-cols-2 gap-3 md:gap-[22px] lg:grid-cols-4">
+            {STATUSES.map((s) => {
+              const Icon = STATUS_CARD[s].icon;
+              return (
               <button
                 key={s}
                 type="button"
@@ -481,20 +499,31 @@ export default function SalesHomesPage() {
                   setStatusFilter(statusFilter === s ? "all" : s);
                   setPage(1);
                 }}
-                className={`rounded-xl border p-4 text-left transition hover:border-[#b48c3c]/60 ${
-                  statusFilter === s ? "border-[#b48c3c] bg-[#b48c3c]/5" : "border-border bg-card"
-                }`}
+                aria-pressed={statusFilter === s}
+                className={cn(
+                  designCard,
+                  "flex items-center gap-3 p-4 text-left transition-colors hover:border-[#00b4d8]/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8] md:p-[22px]",
+                  statusFilter === s && "border-[#00b4d8] ring-3 ring-[#00b4d8]/15",
+                )}
               >
-                <p className="text-xs font-semibold text-muted-foreground">{STATUS_META[s].label}</p>
-                <p className="mt-1 text-2xl font-bold">{counts[s] || 0}</p>
+                <span className={cn("flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl", STATUS_CARD[s].tone)}>
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-xs text-[#7890a3]">{STATUS_META[s].label}</span>
+                  <span className="block text-2xl leading-tight font-bold text-foreground tabular-nums">{counts[s] || 0}</span>
+                </span>
               </button>
-            ))}
+              );
+            })}
           </div>
 
-          {/* Filters */}
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          {/* List */}
+          <Card className={cn(designCard, "gap-0 overflow-hidden py-0")}>
+            {/* Filters (design: inside the homes card) */}
+            <div className="flex flex-wrap items-center gap-2.5 px-5 pt-5 pb-3 md:px-[22px]">
+            <div className="relative min-w-0 flex-1 basis-full sm:basis-60">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-[18px] w-[18px] -translate-y-1/2 text-[#7890a3]" />
               <Input
                 value={search}
                 onChange={(e) => {
@@ -502,11 +531,12 @@ export default function SalesHomesPage() {
                   setPage(1);
                 }}
                 placeholder="Search address, plan, lot or community…"
-                className="pl-9"
+                aria-label="Search homes"
+                className="h-11 rounded-[14px] bg-card pl-10 text-sm focus-visible:border-[#00b4d8] focus-visible:ring-[#00b4d8]/20"
               />
             </div>
             <Select value={communityFilter} onValueChange={(v) => { setCommunityFilter(v); setPage(1); }}>
-              <SelectTrigger className="sm:w-60"><SelectValue placeholder="All communities" /></SelectTrigger>
+              <SelectTrigger aria-label="Community" className={cn(filterTrigger, "w-full sm:w-56")}><MapPinned className="h-4 w-4 text-[#7890a3]" /><SelectValue placeholder="All communities" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All communities</SelectItem>
                 {communities.map((c) => (
@@ -515,7 +545,7 @@ export default function SalesHomesPage() {
               </SelectContent>
             </Select>
             <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
-              <SelectTrigger className="sm:w-44"><SelectValue placeholder="All statuses" /></SelectTrigger>
+              <SelectTrigger aria-label="Status" className={cn(filterTrigger, "w-full sm:w-44")}><ListFilter className="h-4 w-4 text-[#7890a3]" /><SelectValue placeholder="All statuses" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All statuses</SelectItem>
                 {STATUSES.map((s) => (
@@ -525,8 +555,6 @@ export default function SalesHomesPage() {
             </Select>
           </div>
 
-          {/* List */}
-          <Card>
             <CardContent className="p-0 overflow-x-auto">
               {loading && homes.length === 0 ? (
                 <div className="py-16 flex justify-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
@@ -583,25 +611,33 @@ export default function SalesHomesPage() {
                   />
                 )
               ) : (
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[880px] text-left text-sm">
                   <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-900 border-b text-xs font-semibold text-slate-400">
-                      <th className="py-3 px-4">Home</th>
-                      <th className="py-3 px-4">Community</th>
-                      <th className="py-3 px-4">Price</th>
-                      <th className="py-3 px-4">Size</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4">Photos</th>
-                      <th className="py-3 px-4"></th>
+                    <tr>
+                      <th className={cn(th, "pl-5 md:pl-[22px]")}>Home</th>
+                      <th className={th}>Community</th>
+                      <th className={th}>Price</th>
+                      <th className={th}>Size</th>
+                      <th className={th}>Status</th>
+                      <th className={th}>Photos</th>
+                      <th className={cn(th, "pr-5 md:pr-[22px]")}><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     {pageRows.map((h) => (
-                      <tr key={h.id} className="border-b dark:border-slate-800 hover:bg-slate-50/40 dark:hover:bg-slate-900/20">
-                        <td className="py-3 px-4">
+                      <tr key={h.id} className="border-t transition-colors hover:bg-[#f7fbfd] dark:hover:bg-muted/30">
+                        <td className="py-[13px] pr-3 pl-5 md:pl-[22px]">
+                          <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-[42px] w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-gradient-to-br from-[#cfe9f2] to-[#90e0ef] text-[#00729e]">
+                            {h.photos[0] ? (
+                              <img src={h.photos[0].url} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              <Home className="h-[18px] w-[18px]" aria-hidden="true" />
+                            )}
+                          </span>
                           <div className="min-w-0">
-                            <p className="font-semibold truncate">{h.address}</p>
-                            <p className="text-xs text-muted-foreground truncate">
+                            <p className="truncate font-bold text-foreground">{h.address}</p>
+                            <p className="truncate text-xs text-[#7890a3]">
                               {[
                                 [h.city, h.state].filter(Boolean).join(", "),
                                 h.planName && (/plan/i.test(h.planName) ? h.planName : `Plan ${h.planName}`),
@@ -610,25 +646,26 @@ export default function SalesHomesPage() {
                               ].filter(Boolean).join(" · ") || "—"}
                             </p>
                           </div>
+                          </div>
                         </td>
-                        <td className="py-3 px-4">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                        <td className="px-3 py-[13px]">
+                          <span className="inline-flex items-center gap-1.5 text-[13px] text-[#3d5468] dark:text-muted-foreground">
                             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: h.community?.color || "#0F3B3D" }} />
                             {h.community?.name}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-semibold whitespace-nowrap">{h.price != null ? money(h.price) : "—"}</td>
-                        <td className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
+                        <td className="px-3 py-[13px] font-bold whitespace-nowrap text-foreground tabular-nums">{h.price != null ? money(h.price) : "—"}</td>
+                        <td className="px-3 py-[13px] text-xs whitespace-nowrap text-[#3d5468] dark:text-muted-foreground">
                           {[
                             h.bedrooms != null && `${h.bedrooms} bd`,
                             h.bathrooms != null && `${h.bathrooms} ba`,
                             h.sqft != null && `${h.sqft.toLocaleString("en-US")} sf`,
                           ].filter(Boolean).join(" · ") || "—"}
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="px-3 py-[13px]">
                           {canManage ? (
                             <Select value={h.status} onValueChange={(v) => quickStatus(h, v as Status)}>
-                              <SelectTrigger className={`h-7 w-36 rounded-full border px-2.5 text-[11px] font-semibold ${STATUS_META[h.status].cls}`}>
+                              <SelectTrigger aria-label="Change status" className={`h-7 w-auto min-w-[120px] gap-1.5 rounded-full border px-2.5 text-[11.5px] font-semibold ${STATUS_META[h.status].cls}`}>
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -638,24 +675,24 @@ export default function SalesHomesPage() {
                               </SelectContent>
                             </Select>
                           ) : (
-                            <Badge variant="outline" className={`text-[11px] ${STATUS_META[h.status].cls}`}>{STATUS_META[h.status].label}</Badge>
+                            <Badge variant="outline" className={`rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold ${STATUS_META[h.status].cls}`}>{STATUS_META[h.status].label}</Badge>
                           )}
                         </td>
-                        <td className="py-3 px-4">
-                          <Button variant="ghost" size="sm" className="gap-1.5 h-8" onClick={() => setPhotoHomeId(h.id)}>
+                        <td className="px-3 py-[13px]">
+                          <Button variant="ghost" size="sm" className="h-8 gap-1.5 rounded-full text-[#3d5468] hover:bg-[#00b4d8]/10 hover:text-[#00729e] dark:text-muted-foreground" onClick={() => setPhotoHomeId(h.id)} aria-label={`Photos (${h.photos.length})`}>
                             <Images className="h-4 w-4" /> {h.photos.length}
                           </Button>
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="py-[13px] pr-5 pl-3 md:pr-[22px]">
                           {canManage && (
-                            <div className="flex justify-end gap-1">
-                              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(h)} aria-label="Edit home">
-                                <Pencil className="h-4 w-4" />
+                            <div className="flex items-center justify-end gap-1">
+                              <Button variant="outline" size="sm" className="h-8 gap-1.5 rounded-full px-3 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]" onClick={() => openEdit(h)} aria-label="Edit home">
+                                <Pencil className="h-3.5 w-3.5" /> Edit
                               </Button>
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-8 w-8 text-muted-foreground hover:text-rose-600"
+                                className="h-8 w-8 rounded-full text-[#7890a3] hover:bg-[#fdecea] hover:text-[#b42318]"
                                 onClick={() => deleteHome(h)}
                                 aria-label="Delete home"
                               >
@@ -671,16 +708,16 @@ export default function SalesHomesPage() {
               )}
             </CardContent>
             {visible.length > PAGE_SIZE && (
-              <div className="flex items-center justify-between gap-3 border-t px-4 py-3 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3.5 text-xs text-[#7890a3] md:px-[22px]">
                 <span>
                   {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, visible.length)} of {visible.length} homes
                 </span>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" className="h-8" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+                  <Button variant="outline" size="sm" className="h-9 rounded-xl text-[13px] font-semibold" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
                     <ChevronLeft className="h-4 w-4" /> Previous
                   </Button>
                   <span className="tabular-nums">Page {safePage} of {pageCount}</span>
-                  <Button variant="outline" size="sm" className="h-8" disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)}>
+                  <Button variant="outline" size="sm" className="h-9 rounded-xl text-[13px] font-semibold" disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)}>
                     Next <ChevronRight className="h-4 w-4" />
                   </Button>
                 </div>

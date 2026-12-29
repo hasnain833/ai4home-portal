@@ -90,12 +90,12 @@ export default function DeadLetterTab() {
   const pending = counts.PENDING || 0;
 
   return (
-    <Card className="border border-border/80 shadow-xs">
+    <Card className="border rounded-[20px] ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
       <CardHeader>
         <div className="flex justify-between items-start gap-4 flex-wrap">
           <div>
             <CardTitle className="text-sm font-bold flex items-center gap-2">
-              <Inbox className="h-4.5 w-4.5 text-[#b48c3c]" />
+              <Inbox className="h-4.5 w-4.5 text-[#00729e] dark:text-[#90e0ef]" />
               Failed Sends (Dead-Letter Queue)
             </CardTitle>
             <CardDescription className="text-xs">
@@ -133,7 +133,7 @@ export default function DeadLetterTab() {
                 }}
                 className={`px-2.5 py-1 rounded-md text-[10px] font-semibold transition-colors ${
                   filter === f
-                    ? "bg-[#0F3B3D] text-white"
+                    ? "bg-[#0e2438] text-white"
                     : "bg-slate-100 dark:bg-slate-900/60 text-muted-foreground hover:bg-slate-200 dark:hover:bg-slate-800"
                 }`}
               >

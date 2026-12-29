@@ -111,7 +111,7 @@ export default function MessagingSettingsTab() {
 
   return (
     <div className="space-y-6">
-      <Card>
+      <Card className="rounded-[20px] ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
           <div className="space-y-1">
             <CardTitle className="text-base">How your messages appear</CardTitle>
@@ -150,7 +150,7 @@ export default function MessagingSettingsTab() {
         const t = settings.textingNumber;
         const view = TEXTING_STATUS[t.status] ?? TEXTING_STATUS.NONE;
         return (
-          <Card>
+          <Card className="rounded-[20px] ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
             <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
               <CardTitle className="text-base">Your texting number</CardTitle>
               <Badge variant="outline" className={`border-0 ${view.className}`}>
@@ -167,7 +167,7 @@ export default function MessagingSettingsTab() {
               )}
               {t.status === "REJECTED" && (
                 <Button
-                  className="bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90"
+                  className="border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95"
                   onClick={() => setForm({ ...emptySmsRegistration({ name: settings.sender.name }), ...t.registration })}
                 >
                   Fix & resubmit
@@ -194,7 +194,7 @@ export default function MessagingSettingsTab() {
                 <Button variant="outline" onClick={() => setForm(null)}>
                   Cancel
                 </Button>
-                <Button className="bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90" disabled={submitting} onClick={submitRegistration}>
+                <Button className="border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95" disabled={submitting} onClick={submitRegistration}>
                   {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit to carriers"}
                 </Button>
               </DialogFooter>
@@ -211,7 +211,7 @@ export default function MessagingSettingsTab() {
             ? [{ icon: MessageSquare, title: "Your own texting number", body: "We'll register your business with the US carriers, get you a local number and move your texts to it, done for you. Until then texts go out from the shared platform number." }]
             : []),
         ].map(({ icon: Icon, title, body }) => (
-          <Card key={title}>
+          <Card key={title} className="rounded-[20px] ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
             <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
               <CardTitle className="flex items-center gap-2 text-base"><Icon className="h-4 w-4 text-muted-foreground" aria-hidden />{title}</CardTitle>
               <Badge variant="outline" className="border-0 bg-zinc-500/15 text-zinc-600 dark:text-zinc-400">Coming soon</Badge>

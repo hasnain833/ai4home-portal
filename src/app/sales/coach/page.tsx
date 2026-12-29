@@ -1,14 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Clock, Eye, GraduationCap, Loader2, Send, Shuffle, Users, X } from "lucide-react";
+import { ArrowLeft, Clock, Eye, GraduationCap, Loader2, Play, Send, Shuffle, Users, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
@@ -36,6 +35,25 @@ import {
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+// Design (Sales Hub 14). Display only.
+const designCard =
+  "rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const iconTile =
+  "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const pillBase = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
+const TONE = {
+  info: "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
+  ok: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+  warn: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300",
+  bad: "bg-[#fdecea] text-[#b42318] dark:bg-red-950/40 dark:text-red-300",
+  mute: "bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground",
+};
+/** Colour for a score, using the same bands as band(). */
+const scoreTone = (n: number) => (n >= 85 ? TONE.ok : n >= 70 ? TONE.info : n >= 50 ? TONE.warn : TONE.bad);
+const tabTrigger =
+  "rounded-[10px] px-3.5 py-2 text-[13px] font-semibold text-[#3d5468] data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-[0_1px_3px_rgba(14,36,56,.12)] dark:text-muted-foreground";
+const th = "text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase";
+
 const spinner = <Loader2 className="mx-auto my-10 h-5 w-5 animate-spin text-muted-foreground" />;
 
 /** Sales Coach: the builder's sales team practises selling homes to buyers. */
@@ -146,13 +164,13 @@ function SalesCoach() {
             onAsk={ask}
           />
         ) : (
-          <Card className="border-border bg-card shadow-sm">
-            <CardContent className="space-y-3 p-4">
+          <Card className={`${designCard} py-0`}>
+            <CardContent className="space-y-3 p-5 md:p-[22px]">
               <p className="text-sm text-muted-foreground">
                 This session wasn&apos;t scored{viewing.status === "ABANDONED" ? " (no activity for 24 hours)" : ""}.
               </p>
               {viewing.userId === user?.id && (
-                <Button onClick={scoreLater} disabled={scoring} className="gap-1.5 bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90">
+                <Button onClick={scoreLater} disabled={scoring} className="gap-1.5 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white hover:opacity-95">
                   {scoring && <Loader2 className="h-4 w-4 animate-spin" />} Score it now
                 </Button>
               )}
@@ -174,46 +192,45 @@ function SalesCoach() {
   }
 
   return (
-    <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-      {/* Same header as Prompt Lab: title left, tabs centred. */}
-      <div className="space-y-1">
-        <div className="grid grid-cols-1 items-center gap-x-4 gap-y-2 lg:grid-cols-[1fr_auto_1fr]">
-          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight">
-            <GraduationCap className="h-5 w-5 text-[#b48c3c]" />
-            Sales Coach
-          </h1>
-          <TabsList className="justify-self-center">
-            <TabsTrigger value="coach">Coach</TabsTrigger>
-            <TabsTrigger value="practice">Practice</TabsTrigger>
-            <TabsTrigger value="ask">Ask the Coach</TabsTrigger>
-            <TabsTrigger value="history">My history</TabsTrigger>
-            {isManager && <TabsTrigger value="team">Team</TabsTrigger>}
+    <Tabs value={tab} onValueChange={setTab} className="mx-auto max-w-7xl space-y-4">
+      <div className="space-y-[22px]">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
+              Sales Coach
+            </h1>
+            <p className="mt-1.5 max-w-160 text-[15px] text-[#3d5468] dark:text-muted-foreground">
+              Prep for your appointments, debrief after them, and practise the skills that need work.
+            </p>
+          </div>
+          <TabsList className="h-auto flex-wrap gap-1 rounded-[14px] bg-[#e4eef3] p-1 dark:bg-muted">
+            <TabsTrigger value="coach" className={tabTrigger}>Coach</TabsTrigger>
+            <TabsTrigger value="practice" className={tabTrigger}>Practice</TabsTrigger>
+            <TabsTrigger value="ask" className={tabTrigger}>Ask the Coach</TabsTrigger>
+            <TabsTrigger value="history" className={tabTrigger}>My history</TabsTrigger>
+            {isManager && <TabsTrigger value="team" className={tabTrigger}>Team</TabsTrigger>}
           </TabsList>
-          <div aria-hidden className="hidden lg:block" />
         </div>
         {/* FR-MG-05 */}
-        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-          Prep for your appointments, debrief after them, and practise the skills that need work.
-          <span className="inline-flex items-center gap-1">
-            <Eye className="h-3.5 w-3.5" /> Your manager can see your practice scores. Briefs and debriefs are yours.
-          </span>
+        <p className="flex items-start gap-2.5 rounded-[14px] bg-[#00b4d8]/10 px-4 py-3 text-[13px] text-[#005f84] dark:text-[#90e0ef]">
+          <Eye className="mt-0.5 h-4 w-4 shrink-0" /> Your manager can see your practice scores. Briefs and debriefs are yours.
         </p>
       </div>
 
-        <TabsContent value="coach" className="mt-4">
+        <TabsContent value="coach" className="mt-[22px]">
           <CoachHome firstName={(user?.name || "there").split(" ")[0]} onStart={setActive} onAsk={ask} />
         </TabsContent>
-        <TabsContent value="practice" className="mt-4">
+        <TabsContent value="practice" className="mt-[22px]">
           {scenarios ? <Library scenarios={scenarios} sessions={mine} onStart={setActive} /> : spinner}
         </TabsContent>
-        <TabsContent value="ask" className="mt-4">
+        <TabsContent value="ask" className="mt-[22px]">
           <AskCoach key={askSeed?.n ?? 0} seed={askSeed?.text ?? null} seedLead={askSeed?.lead ?? null} />
         </TabsContent>
-        <TabsContent value="history" className="mt-4">
+        <TabsContent value="history" className="mt-[22px]">
           <History scenarios={scenarios ?? []} onOpen={open} />
         </TabsContent>
         {isManager && (
-          <TabsContent value="team" className="mt-4">
+          <TabsContent value="team" className="mt-[22px]">
             {member ? (
               <div className="space-y-3">
                 <Button variant="ghost" size="sm" onClick={() => setMember(null)} className="gap-1.5">
@@ -237,8 +254,8 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-        on ? "border-[#0F3B3D] bg-[#0F3B3D] text-white" : "border-border text-muted-foreground hover:bg-muted"
+      className={`rounded-full border px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#00b4d8] ${
+        on ? "border-[#0e2438] bg-[#0e2438] text-white dark:border-[#00b4d8] dark:bg-[#00b4d8]/20 dark:text-[#90e0ef]" : "bg-card text-[#3d5468] hover:border-[#00b4d8] dark:text-muted-foreground"
       }`}
     >
       {children}
@@ -270,7 +287,7 @@ function Library({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Chip on={!level && !area && !untried} onClick={() => { setLevel(null); setArea(null); setUntried(false); }}>All</Chip>
           {DIFFICULTIES.map((d) => (
             <Chip key={d} on={level === d} onClick={() => setLevel(level === d ? null : d)}>{d}</Chip>
@@ -284,8 +301,7 @@ function Library({
         </div>
         <Button
           variant="outline"
-          size="sm"
-          className="gap-1.5"
+          className="h-10 gap-2 rounded-xl text-[13.5px] font-semibold"
           disabled={!list.length}
           onClick={() => onStart(list[Math.floor(Math.random() * list.length)])}
         >
@@ -294,47 +310,46 @@ function Library({
       </div>
 
       {list.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-[20px] border border-dashed bg-card py-12 text-center text-sm text-[#7890a3]">
           {untried && !level && !area ? "You've tried every scenario. Nice work." : "No scenarios match those filters."}
         </p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-[22px] sm:grid-cols-2 xl:grid-cols-3">
           {list.map((s) => (
             <button
               key={s.id}
               type="button"
               onClick={() => onStart(s)}
-              className="group flex flex-col rounded-xl border border-border bg-card p-4 text-left shadow-sm transition-all hover:border-[#b48c3c]/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b48c3c]/50"
+              className={`${designCard} group flex flex-col p-5 text-left transition-colors hover:border-[#00b4d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8] md:p-[22px]`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <DifficultyBadge level={s.difficulty} />
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Clock className="h-3 w-3" /> {s.minutes} min
-                </span>
-              </div>
-              <p className="mt-3 font-semibold text-foreground group-hover:text-[#b48c3c]">{s.title}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {s.persona.name} · {s.persona.role}
-              </p>
-              <p className="mt-3 flex-1 text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">Goal:</span> {s.goal}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {s.areas.map((a) => (
-                    <Badge key={a} variant="outline" className="text-[10px] font-normal text-muted-foreground">{a}</Badge>
+                    <span key={a} className={`${pillBase} ${TONE.mute}`}>{a}</span>
                   ))}
                 </div>
-                <span className="text-xs text-muted-foreground">
-                  {best.has(s.id) ? (
-                    <>
-                      Best <strong className="tabular-nums text-foreground">{best.get(s.id)}</strong> · {band(best.get(s.id)!).label}
-                    </>
-                  ) : tried.has(s.id) ? (
-                    "Not scored yet"
-                  ) : (
-                    "Not tried yet"
-                  )}
+                {best.has(s.id) ? (
+                  <span className={`${pillBase} ${scoreTone(best.get(s.id)!)}`} title={band(best.get(s.id)!).label}>
+                    Best <span className="tabular-nums">{best.get(s.id)}</span>
+                  </span>
+                ) : (
+                  <span className={`${pillBase} ${TONE.mute}`}>{tried.has(s.id) ? "Not scored yet" : "Not tried"}</span>
+                )}
+              </div>
+              <p className="mt-3 text-[15px] leading-snug font-bold text-foreground group-hover:text-[#00729e] dark:group-hover:text-[#90e0ef]">{s.title}</p>
+              <p className="mt-1 text-xs text-[#7890a3]">
+                {s.persona.name} · {s.persona.role}
+              </p>
+              <p className="mt-2 flex-1 text-[13px] text-[#3d5468] dark:text-muted-foreground">
+                <span className="font-semibold text-foreground">Goal:</span> {s.goal}
+              </p>
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]">
+                  <Play className="h-3 w-3" /> Practice
+                </span>
+                <span className="flex items-center gap-2 text-xs text-[#7890a3]">
+                  <DifficultyBadge level={s.difficulty} />
+                  <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {s.minutes} min</span>
                 </span>
               </div>
             </button>
@@ -370,7 +385,7 @@ function LeadPicker({ lead, onPick }: { lead: LeadPick | null; onPick: (l: LeadP
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         About
-        <span className="inline-flex items-center gap-1 rounded-full border border-[#0F3B3D]/30 bg-[#0F3B3D]/5 px-2.5 py-1 font-medium text-foreground">
+        <span className="inline-flex items-center gap-1 rounded-full border border-[#00729e]/30 bg-[#00729e]/5 px-2.5 py-1 font-medium text-foreground">
           {lead.name}
           <button type="button" aria-label={`Stop asking about ${lead.name}`} onClick={() => onPick(null)} className="rounded-full p-0.5 hover:bg-muted">
             <X className="h-3 w-3" />
@@ -444,8 +459,8 @@ function AskCoach({ seed, seedLead }: { seed: string | null; seedLead: LeadPick 
   };
 
   return (
-    <Card className="border-border bg-card shadow-sm">
-      <CardContent className="flex h-[60vh] flex-col p-4">
+    <Card className={`${designCard} py-0`}>
+      <CardContent className="flex h-[60vh] flex-col p-5 md:p-[22px]">
         <LeadPicker lead={lead} onPick={setLead} />
         <div className="mt-3 flex-1 space-y-3 overflow-y-auto pr-1">
           {messages.length === 0 && (
@@ -459,7 +474,7 @@ function AskCoach({ seed, seedLead }: { seed: string | null; seedLead: LeadPick 
                     key={s}
                     type="button"
                     onClick={() => send(s)}
-                    className="rounded-full border px-3 py-1.5 text-xs transition-colors hover:bg-muted"
+                    className="rounded-full border bg-card px-3.5 py-[7px] text-[13px] font-medium text-[#3d5468] transition-colors hover:border-[#00b4d8] hover:text-[#00729e] dark:text-muted-foreground"
                   >
                     {s}
                   </button>
@@ -471,7 +486,7 @@ function AskCoach({ seed, seedLead }: { seed: string | null; seedLead: LeadPick 
             <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
                 className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                  m.role === "user" ? "bg-[#0F3B3D] text-white" : "bg-muted text-foreground"
+                  m.role === "user" ? "bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white" : "bg-[#eef3f6] text-foreground dark:bg-muted"
                 }`}
               >
                 {m.role === "assistant" ? <Rich text={m.content} /> : m.content}
@@ -504,14 +519,14 @@ function AskCoach({ seed, seedLead }: { seed: string | null; seedLead: LeadPick 
             rows={1}
             placeholder="Ask the Coach…"
             aria-label="Your question"
-            className="max-h-32 flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F3B3D]/40"
+            className="max-h-32 flex-1 resize-none rounded-xl border bg-background px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#00b4d8]/40"
           />
           <Button
             type="submit"
             size="icon"
             disabled={busy || !input.trim()}
             aria-label="Send"
-            className="bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90"
+            className="rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white hover:opacity-95"
           >
             <Send className="h-4 w-4" />
           </Button>
@@ -555,9 +570,9 @@ function History({ userId, scenarios, onOpen }: { userId?: string; scenarios: Sc
 
   return (
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-      <Card className="border-border bg-card shadow-sm">
-        <CardContent className="space-y-3 p-5">
-          <p className="text-sm font-semibold text-foreground">{userId ? "Progress" : "My progress"}</p>
+      <Card className={`${designCard} py-0`}>
+        <CardContent className="space-y-3 p-5 md:p-[22px]">
+          <p className="text-lg leading-tight font-bold tracking-tight text-foreground">{userId ? "Progress" : "My progress"}</p>
           {!scored.length ? (
             <p className="text-xs text-muted-foreground">Score a session to see progress.</p>
           ) : (
@@ -570,41 +585,41 @@ function History({ userId, scenarios, onOpen }: { userId?: string; scenarios: Sc
                     </span>
                     <span className="tabular-nums text-muted-foreground">{sk.value.toFixed(1)}</span>
                   </div>
-                  <div className="mt-1 h-1.5 rounded-full bg-muted">
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#e4eef3] dark:bg-muted">
                     <div
-                      className={`h-1.5 rounded-full ${sk.key === weakest.key ? "bg-rose-500" : "bg-[#0F3B3D] dark:bg-[#b48c3c]"}`}
+                      className={`h-2 rounded-full ${sk.key === weakest.key ? "bg-[#b42318]" : "bg-gradient-to-r from-[#00729e] to-[#00b4d8]"}`}
                       style={{ width: `${sk.value * 20}%` }}
                     />
                   </div>
                 </div>
               ))}
-              <p className="rounded-lg bg-muted/60 p-2.5 text-xs text-muted-foreground">
-                Focus on <strong className="text-foreground">{weakest.label}</strong> next.
+              <p className="rounded-[14px] bg-[#fdf1dc] px-3.5 py-3 text-[13px] text-[#7a4505] dark:bg-amber-950/30 dark:text-amber-300">
+                Focus on <strong>{weakest.label}</strong> next.
               </p>
             </>
           )}
         </CardContent>
       </Card>
 
-      <Card className="border-border bg-card shadow-sm">
+      <Card className={`${designCard} overflow-hidden py-0`}>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Scenario</TableHead>
-                <TableHead className="text-right">Score</TableHead>
-                <TableHead>Goal</TableHead>
+                <TableHead className={`${th} pl-5 md:pl-[22px]`}>Date</TableHead>
+                <TableHead className={th}>Scenario</TableHead>
+                <TableHead className={`${th} text-right`}>Score</TableHead>
+                <TableHead className={`${th} pr-5 md:pr-[22px]`}>Goal</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sessions.map((s) => (
                 <TableRow key={s.id} className="cursor-pointer" onClick={() => onOpen(s.id)}>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{day(s.startedAt)}</TableCell>
+                  <TableCell className="whitespace-nowrap pl-5 text-[#3d5468] tabular-nums md:pl-[22px] dark:text-muted-foreground">{day(s.startedAt)}</TableCell>
                   <TableCell>
                     <button
                       type="button"
-                      className="text-left font-medium text-foreground hover:underline"
+                      className="text-left font-bold text-foreground hover:text-[#00729e] hover:underline"
                       onClick={(e) => {
                         e.stopPropagation();
                         onOpen(s.id);
@@ -616,18 +631,19 @@ function History({ userId, scenarios, onOpen }: { userId?: string; scenarios: Sc
                   <TableCell className="text-right tabular-nums">
                     {s.scorecard ? (
                       <>
-                        <span className="font-semibold">{s.scorecard.overall}</span>
-                        <span className="ml-1.5 text-xs text-muted-foreground">{band(s.scorecard.overall).label}</span>
+                        <span className={`${pillBase} ${scoreTone(s.scorecard.overall)}`}>
+                          {s.scorecard.overall} · {band(s.scorecard.overall).label}
+                        </span>
                       </>
                     ) : (
                       <span className="text-xs text-muted-foreground">{s.status === "IN_PROGRESS" ? "In progress" : "Not scored"}</span>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="pr-5 md:pr-[22px]">
                     {s.scorecard?.goalReached ? (
-                      <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">Reached</Badge>
+                      <span className={`${pillBase} ${TONE.ok}`}>Reached</span>
                     ) : (
-                      <Badge variant="outline" className="text-muted-foreground">Not reached</Badge>
+                      <span className={`${pillBase} ${TONE.mute}`}>Not reached</span>
                     )}
                   </TableCell>
                 </TableRow>
@@ -654,21 +670,25 @@ function Team({ onOpen }: { onOpen: (row: TeamRow) => void }) {
 
   if (!team) return spinner;
   return (
-    <Card className="border-border bg-card shadow-sm">
-      <CardHeader className="border-b border-border pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Users className="h-4 w-4 text-[#b48c3c]" /> Team practice this month
+    <Card className={`${designCard} gap-0 overflow-hidden py-0`}>
+      <CardHeader className="px-5 pt-[18px] pb-1.5 md:px-[22px]">
+        <CardTitle className="flex items-start gap-3">
+          <span className={iconTile}><Users className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+          <span className="min-w-0">
+            <span className="block text-lg leading-tight font-bold tracking-tight text-foreground">Team practice this month</span>
+            <span className="mt-0.5 block text-[13px] font-normal text-[#7890a3]">Who is practising, and what to work on.</span>
+          </span>
         </CardTitle>
       </CardHeader>
       <CardContent className="p-0">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Trainee</TableHead>
-              <TableHead className="text-right">Sessions</TableHead>
-              <TableHead className="text-right">Avg score</TableHead>
-              <TableHead>Last practice</TableHead>
-              <TableHead>Weakest skill</TableHead>
+              <TableHead className={`${th} pl-5 md:pl-[22px]`}>Trainee</TableHead>
+              <TableHead className={th}>Sessions</TableHead>
+              <TableHead className={th}>Avg score</TableHead>
+              <TableHead className={th}>Last practice</TableHead>
+              <TableHead className={`${th} pr-5 md:pr-[22px]`}>Weakest skill</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -681,11 +701,20 @@ function Team({ onOpen }: { onOpen: (row: TeamRow) => void }) {
             )}
             {team.map((t) => (
               <TableRow key={t.userId} className="cursor-pointer" onClick={() => onOpen(t)}>
-                <TableCell className="font-medium text-foreground">{t.name}</TableCell>
-                <TableCell className="text-right tabular-nums">{t.sessions}</TableCell>
-                <TableCell className="text-right tabular-nums">{t.avg ?? "—"}</TableCell>
-                <TableCell className="text-muted-foreground">{t.last ? day(t.last) : "Never"}</TableCell>
-                <TableCell className="text-muted-foreground">{t.weakest ?? "—"}</TableCell>
+                <TableCell className="pl-5 font-bold text-foreground md:pl-[22px]">{t.name}</TableCell>
+                <TableCell className="tabular-nums">{t.sessions}</TableCell>
+                <TableCell>
+                  {t.avg != null ? (
+                    <span className="flex items-center gap-2">
+                      <span className="h-2 w-20 overflow-hidden rounded-full bg-[#e4eef3] dark:bg-muted">
+                        <span className="block h-full rounded-full bg-gradient-to-r from-[#00729e] to-[#00b4d8]" style={{ width: `${Math.max(0, Math.min(100, Number(t.avg)))}%` }} />
+                      </span>
+                      <b className="tabular-nums">{t.avg}</b>
+                    </span>
+                  ) : "—"}
+                </TableCell>
+                <TableCell className="text-[#3d5468] tabular-nums dark:text-muted-foreground">{t.last ? day(t.last) : "Never"}</TableCell>
+                <TableCell className="pr-5 md:pr-[22px]">{t.weakest ? <span className={`${pillBase} ${TONE.warn}`}>{t.weakest}</span> : "—"}</TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -104,7 +104,7 @@ export default function MappingHistoryDialog({
       <DialogContent className="sm:max-w-2xl max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <History className="h-5 w-5 text-[#b48c3c]" />
+            <History className="h-5 w-5 text-[#00729e] dark:text-[#90e0ef]" />
             Field Mapping History
           </DialogTitle>
           <DialogDescription>
@@ -225,7 +225,7 @@ export default function MappingHistoryDialog({
                                     <td className="py-1 pr-3 font-mono">
                                       {m.salesforceField}
                                     </td>
-                                    <td className="py-1 pr-3 font-mono text-[#b48c3c]">
+                                    <td className="py-1 pr-3 font-mono text-[#00729e] dark:text-[#90e0ef]">
                                       {m.portalField}
                                     </td>
                                     <td className="py-1 text-muted-foreground">

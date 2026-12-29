@@ -18,8 +18,8 @@ export default function PromptSuggestions({
   if (!items.length) return null;
 
   return (
-    <div className="mb-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900/60">
-      <p className="mb-2 text-xs font-semibold text-slate-700 dark:text-slate-200">{title}</p>
+    <div className="mb-2 rounded-2xl border border-[#dbe8ef] bg-[#f7fbfd] p-3 dark:border-slate-800 dark:bg-slate-900/60">
+      <p className="mb-2 text-xs font-semibold text-[#3d5468] dark:text-slate-200">{title}</p>
       <div className="flex flex-wrap gap-2">
         {items.map((item) => (
           <button
@@ -28,9 +28,9 @@ export default function PromptSuggestions({
             disabled={disabled}
             onClick={() => onSelect(item)}
             title={item}
-            className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#dbe8ef] bg-white px-3 py-1.5 text-xs text-[#0e2438] transition-colors hover:border-[#90e0ef] hover:bg-[#00b4d8]/10 hover:text-[#00729e] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <Sparkles size={12} className="shrink-0 text-slate-400" />
+            <Sparkles size={12} className="shrink-0 text-[#00b4d8]" />
             <span className="truncate">{item}</span>
           </button>
         ))}

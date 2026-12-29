@@ -6,7 +6,6 @@ import Link from "next/link";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +42,18 @@ import {
   SearchX,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
+
+// Design (Warranty Care 03). Display only.
+const designCard = "gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const iconTile = "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const pillBase = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
+const pillOk = "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-500/15 dark:text-emerald-300";
+const pillWarn = "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-500/15 dark:text-amber-300";
+const pillMute = "bg-[#eef3f6] text-[#3d5468] dark:bg-white/10 dark:text-slate-300";
+const pillInfo = "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const th = "h-auto px-3 pt-4 pb-2.5 text-[10.5px] font-semibold tracking-[0.1em] whitespace-nowrap text-[#7890a3] uppercase";
+const gradientBtn = "border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95";
+const iconBtn = "h-8 w-8 rounded-full border border-[#dbe8ef] bg-card text-[#7890a3] hover:bg-[#f7fbfd] hover:text-[#00729e] dark:border-white/10 dark:hover:bg-white/5 dark:hover:text-[#90e0ef]";
 import { ErrorState } from "@/components/ui/error-state";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { motion, AnimatePresence } from "framer-motion";
@@ -336,12 +347,12 @@ export default function PropertiesPage() {
           className="space-y-6 p-4 sm:p-6 md:p-8 max-w-7xl mx-auto"
         >
           {/* Header */}
-          <motion.div variants={fadeInUp} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <motion.div variants={fadeInUp} className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
                 {isHomeowner ? "My Covered Properties" : "Builder Properties"}
               </h1>
-              <p className="text-muted-foreground mt-1">
+              <p className="mt-1.5 max-w-160 text-[15px] text-[#3d5468] dark:text-muted-foreground">
                 {isHomeowner
                   ? "Track active warranty coverages, COE milestones, and property specifications."
                   : "Manage all properties under builder warranty coverage."}
@@ -361,7 +372,7 @@ export default function PropertiesPage() {
             {(isHomeowner || canManage) && (
               <Button
                 onClick={openAddModal}
-                className="bg-primary hover:bg-primary/90 text-white gap-2 font-semibold self-start sm:self-auto"
+                className={`h-10 gap-2 rounded-xl px-4 font-semibold self-start sm:self-auto ${gradientBtn}`}
               >
                 <Plus className="h-4 w-4" /> Add Property
               </Button>
@@ -390,43 +401,37 @@ export default function PropertiesPage() {
                   const coverage = getCoverageState(p.coverageTerm);
                   return (
                     <motion.div key={p.id} whileHover={{ y: -4 }} transition={{ duration: 0.2 }}>
-                      <Card className="overflow-hidden hover:shadow-lg transition-all border-l-4 border-l-[#0F3B3D] bg-white dark:bg-slate-900/60 dark:border-l-[#a0c5c7]">
-                        <div className="bg-gray-50/50 dark:bg-slate-950/20 px-5 pt-5 pb-4 border-b dark:border-slate-800/40">
+                      <Card className={`${designCard} overflow-hidden transition-shadow hover:shadow-lg`}>
+                        <div className="px-5 pt-5 pb-4 border-b">
                           <div className="flex justify-between items-start gap-4">
                             <div className="flex items-center gap-3">
-                              <div className="bg-[#0F3B3D]/10 dark:bg-[#0f3b3d]/30 p-2.5 rounded-xl text-[#0F3B3D] dark:text-[#a0c5c7]">
-                                <Building2 className="h-5 w-5" />
-                              </div>
+                              <span className={iconTile}>
+                                <Building2 className="h-[18px] w-[18px]" />
+                              </span>
                               <div>
-                                <h3 className="font-bold text-[#0F3B3D] dark:text-slate-100 text-lg leading-tight">{p.address}</h3>
-                                <p className="text-xs text-muted-foreground mt-0.5">
+                                <h3 className="font-bold text-foreground text-lg leading-tight tracking-tight">{p.address}</h3>
+                                <p className="text-[13px] text-[#7890a3] mt-0.5">
                                   {p.city || ""}, {p.state || ""} {p.zipCode || ""}
                                 </p>
                               </div>
                             </div>
-                            <Badge
-                              className={`shrink-0 text-white ${
-                                coverage.active
-                                  ? "bg-[#0F3B3D] dark:bg-[#b48c3c]"
-                                  : "bg-gray-400 dark:bg-gray-600"
-                              }`}
-                            >
+                            <span className={`${pillBase} ${coverage.active ? pillOk : pillMute}`}>
                               {coverage.label}
-                            </Badge>
+                            </span>
                           </div>
                         </div>
                         <CardContent className="pt-5 space-y-4">
                           <div className="grid grid-cols-2 gap-4 text-sm dark:border-slate-800 pb-4">
                             <div>
-                              <span className="text-gray-400 dark:text-slate-500 block text-xs uppercase font-medium">Warranty Start (COE)</span>
-                              <span className="font-semibold text-gray-700 dark:text-slate-300 flex items-center gap-1.5 mt-1">
-                                <Calendar className="h-4 w-4 text-[#0F3B3D] dark:text-[#a0c5c7]" />
+                              <span className="block text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Warranty Start (COE)</span>
+                              <span className="font-semibold text-foreground flex items-center gap-1.5 mt-1">
+                                <Calendar className="h-4 w-4 text-[#00729e] dark:text-[#90e0ef]" />
                                 {p.coeDate ? new Date(p.coeDate).toLocaleDateString(undefined, { timeZone: "UTC" }) : "N/A"}
                               </span>
                             </div>
                             <div>
-                              <span className="text-gray-400 dark:text-slate-500 block text-xs uppercase font-medium">Coverage Ends</span>
-                              <span className="font-semibold text-[#b48c3c] mt-1 block">
+                              <span className="block text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Coverage Ends</span>
+                              <span className="font-semibold text-[#00729e] dark:text-[#90e0ef] mt-1 block">
                                 {coverage.endsOn ?? "N/A"}
                               </span>
                             </div>
@@ -438,7 +443,7 @@ export default function PropertiesPage() {
                 })
               ) : (
                 <EmptyState
-                  className="col-span-2 rounded-2xl border bg-card"
+                  className="col-span-2 rounded-[20px] border bg-card"
                   icon={Building2}
                   title="No properties on your account yet"
                   description="Add your home to see its warranty coverage dates and report issues against it."
@@ -453,20 +458,19 @@ export default function PropertiesPage() {
             </motion.div>
           ) : (
             // ADMIN / STAFF TABLE WITH CRUD
-            <motion.div variants={fadeInUp} className="space-y-4">
-
-              <div className="flex flex-col sm:flex-row gap-3">
+            <motion.div variants={fadeInUp} className="space-y-5">
+              <div className="flex flex-col sm:flex-row gap-2.5 rounded-[20px] border bg-card p-4 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
                 <div className="relative flex-1">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7890a3]" />
                   <Input
                     placeholder="Search by address, community, homeowner name, or city..."
-                    className="pl-10"
+                    className="h-11 rounded-[14px] pl-10"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
                 </div>
                 <Select value={communityFilter} onValueChange={setCommunityFilter}>
-                  <SelectTrigger className="sm:w-64">
+                  <SelectTrigger className="h-11! rounded-xl sm:w-64">
                     <SelectValue placeholder="All communities" />
                   </SelectTrigger>
                   <SelectContent>
@@ -480,91 +484,104 @@ export default function PropertiesPage() {
                 </Select>
               </div>
 
-              <Card className="overflow-hidden">
+              <Card className={`${designCard} overflow-hidden`}>
+                <div className="flex items-start gap-3 px-5 pt-5 pb-2 md:px-[22px]">
+                  <span className={iconTile}><Building2 className="h-[18px] w-[18px]" /></span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-[18px] leading-[1.1] font-bold tracking-tight text-foreground">Properties</h2>
+                    <p className="mt-0.5 text-[13px] text-[#7890a3]">Homes under warranty coverage</p>
+                  </div>
+                  <span className={`${pillBase} ${pillInfo}`}>{filteredProperties.length}</span>
+                </div>
                 <CardContent className="p-0 overflow-x-auto">
                   {filteredProperties.length > 0 ? (
                     <Table className="min-w-225 md:min-w-full">
                       <TableHeader>
-                        <TableRow>
-                          <TableHead>Property Address</TableHead>
-                          <TableHead>Community</TableHead>
-                          <TableHead>City &amp; Zip</TableHead>
-                          <TableHead>Units</TableHead>
-                          <TableHead>Homeowner</TableHead>
-                          <TableHead>Coverage Term</TableHead>
-                          <TableHead>Tickets</TableHead>
-                          <TableHead className="text-right">Actions</TableHead>
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead className={`${th} pl-5 md:pl-[22px]`}>Property Address</TableHead>
+                          <TableHead className={th}>Community</TableHead>
+                          <TableHead className={th}>City &amp; Zip</TableHead>
+                          <TableHead className={th}>Units</TableHead>
+                          <TableHead className={th}>Homeowner</TableHead>
+                          <TableHead className={th}>Coverage Term</TableHead>
+                          <TableHead className={th}>Tickets</TableHead>
+                          <TableHead className={`${th} text-right pr-5 md:pr-[22px]`}>Actions</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {filteredProperties.map((p) => {
                           const coverage = getCoverageState(p.coverageTerm);
                           return (
-                            <TableRow key={p.id}>
-                              <TableCell className="font-semibold text-gray-800 dark:text-slate-100">
-                                <div className="flex items-center gap-2">
-                                  <Building2 className="h-4 w-4 text-[#0F3B3D] dark:text-[#a0c5c7] shrink-0" />
+                            <TableRow key={p.id} className="hover:bg-[#f7fbfd] dark:hover:bg-white/3">
+                              <TableCell className="py-3 pl-5 font-semibold text-foreground md:pl-[22px]">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                                    <Building2 className="h-4 w-4" />
+                                  </span>
                                   {p.address}
                                 </div>
                               </TableCell>
                               <TableCell>
                                 {p.community ? (
                                   <div className="flex flex-col">
-                                    <span className="flex items-center gap-1.5 font-medium text-gray-700 dark:text-slate-200">
+                                    <span className="flex items-center gap-[7px] font-medium text-foreground">
                                       <span
-                                        className="h-2 w-2 rounded-full shrink-0"
+                                        className="h-[9px] w-[9px] rounded-full shrink-0"
                                         style={{ backgroundColor: p.community.color }}
                                       />
                                       {p.community.name}
                                     </span>
-                                    <span className="text-xs text-gray-400 dark:text-slate-400">
+                                    <span className="text-[12px] text-[#7890a3]">
                                       {COMMUNITY_TYPE_LABELS[p.community.type]}
                                     </span>
                                   </div>
                                 ) : (
-                                  <span className="text-xs text-amber-600">Unassigned</span>
+                                  <span className={`${pillBase} ${pillWarn}`}>Unassigned</span>
                                 )}
                               </TableCell>
-                              <TableCell className="text-gray-500 dark:text-slate-400">
+                              <TableCell className="text-[#3d5468] dark:text-muted-foreground">
                                 {p.city || "N/A"}{p.zipCode ? `, ${p.zipCode}` : ""}
                               </TableCell>
-                              <TableCell className="text-gray-500 dark:text-slate-400">
+                              <TableCell className="tabular-nums text-[#3d5468] dark:text-muted-foreground">
                                 {p.units ?? "N/A"}
                               </TableCell>
                               <TableCell>
                                 <div className="flex flex-col">
-                                  <span className="font-medium text-gray-700 dark:text-slate-200">{p.homeowner?.name || "N/A"}</span>
-                                  <span className="text-xs text-gray-400 dark:text-slate-400">{p.homeowner?.email}</span>
+                                  <span className="font-medium text-foreground">{p.homeowner?.name || "N/A"}</span>
+                                  <span className="text-[12px] text-[#7890a3]">{p.homeowner?.email}</span>
                                 </div>
                               </TableCell>
                               <TableCell>
-                                <Badge className="bg-[#0F3B3D]/10 text-[#0F3B3D] hover:bg-[#0F3B3D]/15 dark:bg-[#0F3B3D]/25 dark:text-[#a0c5c7] dark:hover:bg-[#0F3B3D]/35 font-semibold border-none">
+                                <span
+                                  className={`${pillBase} ${coverage.active ? pillOk : pillMute}`}
+                                  title={coverage.label}
+                                >
                                   {coverage.endsOn ?? "N/A"}
-                                </Badge>
+                                </span>
                               </TableCell>
                               <TableCell>
                                 {p.openTicketCount ? (
                                   <Link
                                     href={ticketsHref(p)}
                                     title={`View ${p.openTicketCount} open ticket${p.openTicketCount === 1 ? "" : "s"} for ${p.address}`}
-                                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-500/25 dark:text-amber-400"
+                                    className={`${pillBase} ${pillInfo} hover:opacity-85`}
                                   >
                                     <TicketIcon className="h-3.5 w-3.5" />
                                     {p.openTicketCount} open
                                   </Link>
                                 ) : (
-                                  <span className="text-xs text-gray-400 dark:text-slate-500">
+                                  <span className="text-[12px] text-[#7890a3]">
                                     None open
                                   </span>
                                 )}
                               </TableCell>
-                              <TableCell className="text-right">
-                                <div className="flex items-center justify-end gap-1">
+                              <TableCell className="text-right pr-5 md:pr-[22px]">
+                                <div className="flex items-center justify-end gap-1.5">
                                   <Button
                                     asChild
                                     variant="ghost"
                                     size="icon"
-                                    className="h-8 w-8 text-gray-500 hover:text-[#0F3B3D] hover:bg-[#0F3B3D]/10 dark:text-slate-400 dark:hover:text-[#a0c5c7] dark:hover:bg-[#0F3B3D]/20"
+                                    className={iconBtn}
                                     title="View tickets for this property"
                                   >
                                     <Link href={ticketsHref(p)}>
@@ -574,7 +591,7 @@ export default function PropertiesPage() {
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-8 w-8 text-gray-500 hover:text-[#0F3B3D] hover:bg-[#0F3B3D]/10 dark:text-slate-400 dark:hover:text-[#a0c5c7] dark:hover:bg-[#0F3B3D]/20"
+                                    className={iconBtn}
                                     onClick={() => openEditModal(p)}
                                     title="Edit property"
                                   >
@@ -583,7 +600,7 @@ export default function PropertiesPage() {
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-8 w-8 text-gray-500 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-rose-950/20"
+                                    className="h-8 w-8 rounded-full border border-[#dbe8ef] bg-card text-[#b42318] hover:bg-[#fdecea] hover:text-[#b42318] dark:border-white/10 dark:text-red-300 dark:hover:bg-red-500/10"
                                     onClick={() => setDeleteTarget(p)}
                                     title="Delete property"
                                   >
@@ -645,7 +662,7 @@ export default function PropertiesPage() {
                   initial={{ scale: 0.95, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.95, opacity: 0 }}
-                  className="bg-white dark:bg-gray-900 rounded-3xl p-6 w-full max-w-lg shadow-2xl relative border dark:border-gray-800"
+                  className="bg-card rounded-[24px] p-6 w-full max-w-lg shadow-2xl relative border"
                 >
                   <button
                     onClick={cancelModal}
@@ -654,15 +671,15 @@ export default function PropertiesPage() {
                     <X className="h-5 w-5" />
                   </button>
 
-                  <div className="flex items-center gap-3 mb-5 border-b dark:border-gray-800 pb-4">
-                    <div className="bg-[#0F3B3D] p-2.5 rounded-2xl text-white">
-                      <Building2 className="h-5 w-5" />
-                    </div>
+                  <div className="flex items-center gap-3 mb-5 border-b pb-4">
+                    <span className={iconTile}>
+                      <Building2 className="h-[18px] w-[18px]" />
+                    </span>
                     <div>
-                      <h3 className="text-lg font-bold text-[#0F3B3D] dark:text-[#E8B86B]">
+                      <h3 className="text-lg font-bold tracking-tight text-foreground">
                         {editingProperty ? "Edit Property" : "Register Property"}
                       </h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                      <p className="text-[13px] text-[#7890a3]">
                         {editingProperty ? "Update the property details below." : "Add a new property to warranty coverage."}
                       </p>
                     </div>
@@ -822,19 +839,19 @@ export default function PropertiesPage() {
                     </div>
 
                     {formError && (
-                      <div className="text-red-600 bg-red-50 p-3 rounded-xl text-sm font-semibold">
+                      <div className="text-[#b42318] bg-[#fdecea] p-3 rounded-[14px] text-sm font-semibold dark:bg-red-500/10 dark:text-red-300">
                         {formError}
                       </div>
                     )}
 
-                    <div className="flex gap-3 justify-end pt-3 border-t dark:border-gray-800">
+                    <div className="flex gap-3 justify-end pt-3 border-t">
                       <Button type="button" variant="ghost" onClick={cancelModal} className="text-gray-600">
                         Cancel
                       </Button>
                       <Button
                         type="submit"
                         disabled={submitting}
-                        className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white font-semibold gap-2"
+                        className={`rounded-xl font-semibold gap-2 ${gradientBtn}`}
                       >
                         {submitting ? (
                           <><Loader2 className="h-4 w-4 animate-spin" /> Saving...</>
@@ -855,10 +872,10 @@ export default function PropertiesPage() {
                   initial={{ scale: 0.95, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.95, opacity: 0 }}
-                  className="bg-white dark:bg-gray-900 rounded-2xl p-6 w-full max-w-sm shadow-2xl border dark:border-gray-800"
+                  className="bg-card rounded-[24px] p-6 w-full max-w-sm shadow-2xl border"
                 >
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="bg-red-100 p-2.5 rounded-xl text-red-600">
+                    <div className="flex h-[38px] w-[38px] items-center justify-center rounded-xl bg-[#fdecea] text-[#b42318] dark:bg-red-500/15 dark:text-red-300">
                       <AlertTriangle className="h-5 w-5" />
                     </div>
                     <div>

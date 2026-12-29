@@ -4,15 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -29,6 +21,11 @@ import {
   RefreshCw,
   Video,
   CalendarCheck,
+  CalendarDays,
+  CalendarClock,
+  CircleCheck,
+  CircleX,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   Select,
@@ -57,6 +54,29 @@ const APPOINTMENT_MODES = [
   { value: "SIMPLE", label: "Send booking link only" },
   { value: "OFF", label: "Off (no auto-scheduling)" },
 ];
+
+// Design (Sales Hub 08). Display only.
+const designCard =
+  "rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const iconTile =
+  "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const pillBase = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
+const TONE = {
+  info: "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
+  ok: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+  warn: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300",
+  bad: "bg-[#fdecea] text-[#b42318] dark:bg-red-950/40 dark:text-red-300",
+  mute: "bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground",
+};
+const statusTone = (status: string) =>
+  status === "CONFIRMED" ? TONE.ok : status === "CANCELLED" ? TONE.bad : status === "COMPLETED" ? TONE.mute : TONE.info;
+const th = "px-3 pt-4 pb-2.5 text-[10.5px] font-semibold tracking-[0.1em] whitespace-nowrap text-[#7890a3] uppercase";
+const fieldLabel = "text-xs font-semibold text-[#7890a3]";
+const fieldInput = "h-11 rounded-xl";
+const tabBtn = (on: boolean) =>
+  `inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#00b4d8] ${
+    on ? "bg-card text-foreground shadow-[0_1px_3px_rgba(14,36,56,.12)]" : "text-[#3d5468] hover:text-foreground dark:text-muted-foreground"
+  }`;
 
 type Slot = { iso: string; label: string };
 type Appointment = {
@@ -150,6 +170,20 @@ export default function AppointmentsPage() {
   const agentFilter = agentChoice === "default" ? (user?.role === "staff" ? "me" : "all") : agentChoice;
   const shownAppointments = agentFilter === "me" ? appointments.filter((a) => a.agentId === user?.id) : appointments;
   const [loadingAppts, setLoadingAppts] = useState(true);
+
+  // Summary cards: counted from the list already loaded above (no extra request).
+  const apptStats = (() => {
+    const now = new Date();
+    const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const weekEnd = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7);
+    const active = shownAppointments.filter((a) => a.status !== "CANCELLED");
+    return {
+      week: active.filter((a) => { const t = new Date(a.time); return t >= weekStart && t < weekEnd; }).length,
+      confirmed: shownAppointments.filter((a) => a.status === "CONFIRMED").length,
+      upcoming: active.filter((a) => new Date(a.time) >= now).length,
+      cancelled: shownAppointments.filter((a) => a.status === "CANCELLED").length,
+    };
+  })();
 
   const [reschedule, setReschedule] = useState<{
     open: boolean;
@@ -324,71 +358,78 @@ export default function AppointmentsPage() {
     <ProtectedRoute allowedRoles={["admin", "staff"]}>
       <PortalLayout workspace="sales">
         {unsavedDialog}
-        <div className="space-y-6 max-w-7xl mx-auto">
-          <div className="flex justify-between items-center">
+        <div className="mx-auto max-w-7xl space-y-[22px]">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
                 Appointment Scheduling
               </h1>
-              <p className="text-muted-foreground text-sm mt-1">
-                Manage virtual and on-site model home visits, and coordinate
-                agent hours.
+              <p className="mt-1.5 max-w-160 text-[15px] text-[#3d5468] dark:text-muted-foreground">
+                Booked visits, and the hours buyers can book with your team.
               </p>
             </div>
-            <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
-              <Button
-                variant={activeTab === "list" ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setActiveTab("list")}
-                className="h-8 text-xs font-semibold rounded-lg">
-                Booked Slots
-              </Button>
-              <Button
-                variant={activeTab === "settings" ? "default" : "ghost"}
-                size="sm"
-                data-tour="availability"
-                onClick={() => setActiveTab("settings")}
-                className="h-8 text-xs font-semibold rounded-lg">
-                Availability Settings
-              </Button>
+            <div className="inline-flex flex-wrap gap-1 rounded-[14px] bg-[#e4eef3] p-1 dark:bg-muted">
+              <button type="button" onClick={() => setActiveTab("list")} aria-pressed={activeTab === "list"} className={tabBtn(activeTab === "list")}>
+                <CalendarCheck className="h-[15px] w-[15px]" /> Booked Slots
+              </button>
+              <button type="button" data-tour="availability" onClick={() => setActiveTab("settings")} aria-pressed={activeTab === "settings"} className={tabBtn(activeTab === "settings")}>
+                <SlidersHorizontal className="h-[15px] w-[15px]" /> Availability Settings
+              </button>
             </div>
           </div>
 
           {activeTab === "list" ? (
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-sm font-bold">
-                  Scheduled Visits
-                </CardTitle>
-                <div className="flex items-center gap-2">
-                  <Select value={agentFilter} onValueChange={setAgentChoice}>
-                    <SelectTrigger className="h-7 w-44 text-xs" aria-label="Whose appointments">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="me">My appointments</SelectItem>
-                      <SelectItem value="all">Everyone&apos;s appointments</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={loadAppointments}
-                    className="h-7 text-xs gap-1">
-                    <RefreshCw className="h-3.5 w-3.5" /> Refresh
-                  </Button>
+            <>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-[22px]">
+              {([
+                ["This week", apptStats.week, CalendarDays, TONE.info],
+                ["Confirmed", apptStats.confirmed, CircleCheck, TONE.ok],
+                ["Upcoming", apptStats.upcoming, Clock, TONE.warn],
+                ["Cancelled", apptStats.cancelled, CircleX, TONE.bad],
+              ] as const).map(([label, value, Icon, tone]) => (
+                <div key={label} className={`${designCard} flex items-center gap-3 p-4 md:p-5`}>
+                  <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl ${tone}`}>
+                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs text-[#7890a3]">{label}</p>
+                    <p className="text-2xl leading-tight font-bold text-foreground tabular-nums">{loadingAppts ? "—" : value}</p>
+                  </div>
                 </div>
-              </CardHeader>
-              <CardContent className="p-0 overflow-x-auto">
-                <table className="w-full text-left text-sm">
+              ))}
+            </div>
+            <section className={`${designCard} overflow-hidden`}>
+              <div className="flex flex-wrap items-center gap-3 px-5 pt-[18px] pb-1.5 md:px-[22px]">
+                <div className="flex min-w-[60%] flex-1 items-start gap-3">
+                  <span className={iconTile}><CalendarClock className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                  <div className="min-w-0">
+                    <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Scheduled Visits</h2>
+                    <p className="mt-0.5 text-[13px] text-[#7890a3]">Upcoming and recent appointments.</p>
+                  </div>
+                </div>
+                <div className="inline-flex gap-1 rounded-[14px] bg-[#e4eef3] p-1 dark:bg-muted" role="group" aria-label="Whose appointments">
+                  <button type="button" onClick={() => setAgentChoice("me")} aria-pressed={agentFilter === "me"} className={tabBtn(agentFilter === "me")}>My appointments</button>
+                  <button type="button" onClick={() => setAgentChoice("all")} aria-pressed={agentFilter === "all"} className={tabBtn(agentFilter === "all")}>Everyone&apos;s</button>
+                </div>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Refresh"
+                  onClick={loadAppointments}
+                  className="h-10 w-10 rounded-xl">
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-215 text-left text-sm">
                   <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-900 border-b text-xs font-semibold text-slate-400">
-                      <th className="py-3 px-6">Lead Name</th>
-                      <th className="py-3 px-4">Visit Type</th>
-                      <th className="py-3 px-4">Time Slot</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4">Assigned Agent</th>
-                      <th className="py-3 px-6 text-right">Actions</th>
+                    <tr>
+                      <th className={`${th} pl-5 md:pl-[22px]`}>Lead Name</th>
+                      <th className={th}>Visit Type</th>
+                      <th className={th}>Time Slot</th>
+                      <th className={th}>Status</th>
+                      <th className={th}>Assigned Agent</th>
+                      <th className={`${th} pr-5 text-right md:pr-[22px]`}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -396,7 +437,7 @@ export default function AppointmentsPage() {
                       <tr>
                         <td
                           colSpan={6}
-                          className="py-10 text-center text-slate-400 text-xs">
+                          className="border-t py-10 text-center text-xs text-[#7890a3]">
                           Loading appointments…
                         </td>
                       </tr>
@@ -404,7 +445,7 @@ export default function AppointmentsPage() {
                       <tr>
                         <td
                           colSpan={6}
-                          className="py-10 text-center text-slate-400 text-xs">
+                          className="border-t py-10 text-center text-xs text-[#7890a3]">
                           {agentFilter === "me" && appointments.length > 0
                             ? "No appointments are booked with you."
                             : "No appointments booked yet."}
@@ -414,57 +455,50 @@ export default function AppointmentsPage() {
                       shownAppointments.map((appt) => (
                         <tr
                           key={appt.id}
-                          className="border-b dark:border-slate-800 hover:bg-slate-50/20 dark:hover:bg-slate-900/10 transition">
-                          <td className="py-3.5 px-6 font-semibold">
-                            <div>
-                              <p>
-                                {appt.lead?.firstName} {appt.lead?.lastName}
-                              </p>
-                              <p className="text-[10px] text-slate-400 font-normal mt-0.5">
-                                {appt.lead?.email}
-                              </p>
-                            </div>
+                          className="border-t transition-colors hover:bg-[#f7fbfd] dark:hover:bg-muted/30">
+                          <td className="py-3 pr-3 pl-5 md:pl-[22px]">
+                            <p className="font-bold text-foreground">
+                              {appt.lead?.firstName} {appt.lead?.lastName}
+                            </p>
+                            <p className="mt-0.5 text-[11.5px] text-[#7890a3]">
+                              {appt.lead?.email}
+                            </p>
                           </td>
-                          <td className="py-3.5 px-4 text-xs font-medium">
+                          <td className="px-3 py-3 text-[#3d5468] dark:text-muted-foreground">
                             <div className="flex items-center gap-1.5">
                               {appt.locationType === "VIRTUAL" && (
-                                <Video className="h-3.5 w-3.5 text-slate-400" />
+                                <Video className="h-3.5 w-3.5 text-[#7890a3]" />
                               )}
                               {appt.title}
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 text-xs">
-                            <span className="flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5 text-slate-400" />{" "}
+                          <td className="px-3 py-3 whitespace-nowrap text-[#3d5468] tabular-nums dark:text-muted-foreground">
+                            <span className="flex items-center gap-1.5">
+                              <Clock className="h-3.5 w-3.5 text-[#7890a3]" />
                               {fmt(appt.time)}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4">
-                            <Badge
-                              className={
-                                appt.status === "CONFIRMED"
-                                  ? "bg-green-50 text-green-700 border-green-200/50 dark:bg-green-950/20 dark:text-green-400"
-                                  : "bg-yellow-50 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300"
-                              }>
+                          <td className="px-3 py-3">
+                            <span className={`${pillBase} ${statusTone(appt.status)}`}>
                               {appt.status}
-                            </Badge>
+                            </span>
                           </td>
-                          <td className="py-3.5 px-4 text-xs text-slate-500">
+                          <td className="px-3 py-3 text-[#3d5468] dark:text-muted-foreground">
                             {appt.agent?.name || "—"}
                           </td>
-                          <td className="py-3.5 px-6 text-right whitespace-nowrap">
+                          <td className="py-3 pr-5 pl-3 text-right whitespace-nowrap md:pr-[22px]">
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
                               onClick={() => openReschedule(appt)}
-                              className="text-xs">
+                              className="h-7 rounded-full px-3 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]">
                               Reschedule
-                            </Button>
+                            </Button>{" "}
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
                               onClick={() => doCancel(appt)}
-                              className="text-red-500 hover:bg-red-50 text-xs">
+                              className="h-7 rounded-full px-3 text-xs font-semibold text-[#b42318] hover:bg-[#fdecea] hover:text-[#b42318]">
                               Cancel
                             </Button>
                           </td>
@@ -473,24 +507,26 @@ export default function AppointmentsPage() {
                     )}
                   </tbody>
                 </table>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
+            </>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div className="grid grid-cols-1 items-start gap-[22px] lg:grid-cols-2">
               {!canEdit ? (
-                <Card className="border border-border/80 shadow-xs">
-                  <CardHeader className="border-b">
-                    <CardTitle className="text-sm font-bold">
-                      Booking Window
-                    </CardTitle>
-                    <CardDescription className="text-xs">
-                      Set by your builder&apos;s admin. Your slots below are
-                      offered inside this window, minus anything already on your
-                      calendar.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="p-6">
-                    <dl className="space-y-3 text-xs">
+                <section className={`${designCard} p-5 md:p-[22px]`}>
+                  <div className="mb-4 flex items-start gap-3">
+                    <span className={iconTile}><Clock className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                    <div className="min-w-0">
+                      <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Booking Window</h2>
+                      <p className="mt-0.5 text-[13px] text-[#7890a3]">
+                        Set by your builder&apos;s admin. Your slots are
+                        offered inside this window, minus anything already on your
+                        calendar.
+                      </p>
+                    </div>
+                  </div>
+                  <div>
+                    <dl className="space-y-3 text-[13px]">
                       {[
                         ["Hours", `${settings.dayStart} – ${settings.dayEnd}`],
                         [
@@ -506,34 +542,34 @@ export default function AppointmentsPage() {
                       ].map(([label, value]) => (
                         <div
                           key={label}
-                          className="flex items-center justify-between gap-4 border-b border-border/60 pb-2 last:border-0">
-                          <dt className="text-muted-foreground">{label}</dt>
-                          <dd className="font-semibold text-right">{value}</dd>
+                          className="flex items-center justify-between gap-4 border-b pb-2 last:border-0">
+                          <dt className="text-[#7890a3]">{label}</dt>
+                          <dd className="text-right font-semibold text-foreground">{value}</dd>
                         </div>
                       ))}
                     </dl>
-                  </CardContent>
-                </Card>
+                  </div>
+                </section>
               ) : (
-                <Card className="border border-border/80 shadow-xs">
-                  <CardHeader className="border-b">
-                    <CardTitle className="text-sm font-bold">
-                      Define Work Hours & Time Zones
-                    </CardTitle>
-                    <CardDescription className="text-xs">
-                      Used by the AI conversational agent and the public booking
-                      page to offer slots.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="p-6">
-                    <form onSubmit={handleSaveSettings} className="space-y-4">
-                      <div className="grid grid-cols-2 gap-4">
+                <section className={`${designCard} p-5 md:p-[22px]`}>
+                  <div className="mb-4 flex items-start gap-3">
+                    <span className={iconTile}><Clock className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                    <div className="min-w-0">
+                      <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Booking Window</h2>
+                      <p className="mt-0.5 text-[13px] text-[#7890a3]">
+                        Work hours and time zone. Used by the AI agent and the public booking page to offer slots.
+                      </p>
+                    </div>
+                  </div>
+                  <div>
+                    <form onSubmit={handleSaveSettings} className="space-y-3">
+                      <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
-                          <Label htmlFor="startTime" className="font-semibold">
+                          <Label htmlFor="startTime" className={fieldLabel}>
                             Day Starts At
                           </Label>
                           <Input
-                            id="startTime"
+                            id="startTime" className={fieldInput}
                             type="time"
                             value={settings.dayStart}
                             onChange={(e) =>
@@ -546,11 +582,11 @@ export default function AppointmentsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="endTime" className="font-semibold">
+                          <Label htmlFor="endTime" className={fieldLabel}>
                             Day Ends At
                           </Label>
                           <Input
-                            id="endTime"
+                            id="endTime" className={fieldInput}
                             type="time"
                             value={settings.dayEnd}
                             onChange={(e) =>
@@ -564,13 +600,13 @@ export default function AppointmentsPage() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
-                          <Label htmlFor="buffer" className="font-semibold">
+                          <Label htmlFor="buffer" className={fieldLabel}>
                             Buffer Time (Minutes)
                           </Label>
                           <Input
-                            id="buffer"
+                            id="buffer" className={fieldInput}
                             type="number"
                             min={0}
                             value={settings.bufferMinutes}
@@ -584,11 +620,11 @@ export default function AppointmentsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="duration" className="font-semibold">
+                          <Label htmlFor="duration" className={fieldLabel}>
                             Slot Length (Minutes)
                           </Label>
                           <Input
-                            id="duration"
+                            id="duration" className={fieldInput}
                             type="number"
                             min={5}
                             step={5}
@@ -605,13 +641,13 @@ export default function AppointmentsPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className="font-semibold">TimeZone</Label>
+                        <Label className={fieldLabel}>TimeZone</Label>
                         <Select
                           value={settings.timezone}
                           onValueChange={(val) =>
                             setSettings((s) => ({ ...s, timezone: val }))
                           }>
-                          <SelectTrigger>
+                          <SelectTrigger className="h-11 w-full rounded-xl">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -625,17 +661,18 @@ export default function AppointmentsPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className="font-semibold">Working Days</Label>
-                        <div className="flex flex-wrap gap-1.5">
+                        <Label className={fieldLabel}>Working Days</Label>
+                        <div className="flex flex-wrap gap-2">
                           {DAYS.map((day) => (
                             <button
                               key={day}
                               type="button"
                               onClick={() => toggleDay(day)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                              aria-pressed={settings.workingDays.includes(day)}
+                              className={`rounded-full border px-3.5 py-[7px] text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[#00b4d8] ${
                                 settings.workingDays.includes(day)
-                                  ? "bg-[#0F3B3D] text-white border-[#0F3B3D]"
-                                  : "bg-transparent text-slate-500 border-slate-200 dark:border-slate-700"
+                                  ? "border-[#0e2438] bg-[#0e2438] text-white dark:border-[#00b4d8] dark:bg-[#00b4d8]/20 dark:text-[#90e0ef]"
+                                  : "bg-card text-[#3d5468] dark:text-muted-foreground"
                               }`}>
                               {day}
                             </button>
@@ -644,7 +681,7 @@ export default function AppointmentsPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label className="font-semibold">
+                        <Label className={fieldLabel}>
                           When a lead replies, the agent should…
                         </Label>
                         <Select
@@ -652,7 +689,7 @@ export default function AppointmentsPage() {
                           onValueChange={(val) =>
                             setSettings((s) => ({ ...s, appointmentMode: val }))
                           }>
-                          <SelectTrigger>
+                          <SelectTrigger className="h-11 w-full rounded-xl">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -666,7 +703,7 @@ export default function AppointmentsPage() {
                       </div>
 
                       {settings.appointmentMode === "AI" && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="rounded-[14px] bg-[#00b4d8]/10 px-3.5 py-3 text-[13px] text-[#005f84] dark:text-[#90e0ef]">
                           The agent keeps the conversation going for as long as it
                           is useful. It hands over to a team member when someone
                           asks to speak to a person, or raises a complaint or
@@ -674,31 +711,31 @@ export default function AppointmentsPage() {
                         </p>
                       )}
 
+                      <div className="flex justify-end pt-1">
                       <Button
                         type="submit"
                         disabled={savingSettings}
-                        className="w-full bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90 gap-1.5 font-semibold">
+                        className="h-10 gap-2 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] px-4 text-[13.5px] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
                         <Save className="h-4 w-4" />{" "}
                         {savingSettings
                           ? "Saving…"
                           : "Save Availability Settings"}
                       </Button>
+                      </div>
                     </form>
-                  </CardContent>
-                </Card>
+                  </div>
+                </section>
               )}
 
-              <Card className="border border-border/80 shadow-xs">
-                <CardHeader className="border-b">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <CardTitle className="text-sm font-bold flex items-center gap-1.5">
-                        <CalendarCheck className="h-4 w-4 text-[#b48c3c]" />{" "}
-                        Available Slots
-                      </CardTitle>
-                      <CardDescription className="text-xs">
+              <section className={`${designCard} p-5 md:p-[22px]`}>
+                <div className="mb-4">
+                  <div className="flex items-start gap-3">
+                    <span className={iconTile}><CalendarCheck className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Available Slots</h2>
+                      <p className="mt-0.5 text-[13px] text-[#7890a3]">
                         Next 14 days, with existing appointments already removed.
-                      </CardDescription>
+                      </p>
                     </div>
                     <Button
                       type="button"
@@ -706,22 +743,22 @@ export default function AppointmentsPage() {
                       size="sm"
                       onClick={fetchSlotPreview}
                       disabled={slotPreview.loading}
-                      className="h-8 gap-1.5 text-xs shrink-0">
+                      className="h-9 shrink-0 gap-1.5 rounded-xl text-xs font-semibold">
                       <RefreshCw
                         className={`h-3.5 w-3.5 ${slotPreview.loading ? "animate-spin" : ""}`}
                       />
                       Refresh
                     </Button>
                   </div>
-                </CardHeader>
-                <CardContent className="pt-4">
+                </div>
+                <div>
                   {slotPreview.loading ? (
                     <p className="text-sm text-muted-foreground py-10 text-center animate-pulse">
                       Calculating slots…
                     </p>
                   ) : slotPreview.slots.length === 0 ? (
-                    <div className="text-center py-10 px-4 border border-dashed rounded-lg">
-                      <Clock className="h-8 w-8 mx-auto text-slate-300 dark:text-slate-700" />
+                    <div className="rounded-[14px] border border-dashed px-4 py-10 text-center">
+                      <Clock className="mx-auto h-8 w-8 text-[#00b4d8]" />
                       <p className="text-sm font-semibold mt-3">
                         No slots available
                       </p>
@@ -733,7 +770,7 @@ export default function AppointmentsPage() {
                     </div>
                   ) : (
                     <>
-                      <p className="text-xs text-muted-foreground mb-3">
+                      <p className="mb-3 text-xs text-[#7890a3]">
                         <span className="font-semibold text-foreground">
                           {slotPreview.slots.length}
                         </span>{" "}
@@ -746,14 +783,14 @@ export default function AppointmentsPage() {
                           settings.timezone,
                         ).map(([day, slots]) => (
                           <div key={day}>
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5 sticky top-0 bg-card py-1">
+                            <p className="sticky top-0 mb-1.5 bg-card py-1 text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">
                               {day}
                             </p>
                             <div className="grid grid-cols-3 gap-1.5">
                               {slots.map((slot) => (
                                 <span
                                   key={slot.iso}
-                                  className="px-2 py-1.5 rounded-md text-[11px] font-medium text-center border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40">
+                                  className="rounded-[10px] bg-[#00b4d8]/10 px-2 py-1.5 text-center text-xs font-semibold text-[#00729e] tabular-nums dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
                                   {formatSlotTime(slot.iso, settings.timezone)}
                                 </span>
                               ))}
@@ -763,8 +800,8 @@ export default function AppointmentsPage() {
                       </div>
                     </>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             </div>
           )}
         </div>
@@ -798,10 +835,10 @@ export default function AppointmentsPage() {
                     onClick={() =>
                       setReschedule((r) => ({ ...r, selected: slot.iso }))
                     }
-                    className={`px-3 py-2 rounded-lg text-xs font-medium border text-left transition ${
+                    className={`rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors ${
                       reschedule.selected === slot.iso
-                        ? "bg-[#0F3B3D] text-white border-[#0F3B3D]"
-                        : "border-slate-200 dark:border-slate-700 hover:border-[#b48c3c]"
+                        ? "border-[#00729e] bg-[#00729e] text-white"
+                        : "hover:border-[#00b4d8] hover:bg-[#00b4d8]/5"
                     }`}>
                     {slot.label}
                   </button>
@@ -825,7 +862,7 @@ export default function AppointmentsPage() {
               <Button
                 onClick={doReschedule}
                 disabled={!reschedule.selected}
-                className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90">
+                className="rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white hover:opacity-95">
                 Confirm reschedule
               </Button>
             </DialogFooter>

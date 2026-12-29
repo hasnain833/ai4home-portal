@@ -5,7 +5,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Database, Zap, Plug, Loader2, Trash2 } from "lucide-react";
+import { Database, Zap, Plug, Loader2, Trash2, Info } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 
@@ -57,36 +57,37 @@ export default function ErpIntegrationsCard() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Builder ERP Integrations</h2>
-        <p className="text-xs text-muted-foreground">Sync leads and warranty tickets with your construction management platform.</p>
+        <h2 className="text-[20px] font-bold tracking-tight text-foreground">Builder ERP Integrations</h2>
+        <p className="mt-1 text-[14px] text-[#7890a3]">Sync leads and warranty tickets with your construction management platform.</p>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[22px]">
         {PLATFORMS.map(({ id, label, description, icon: Icon }) => (
-          <Card key={id} className="flex flex-col border border-border/80 shadow-xs">
-            <CardHeader className="border-b border-border/40 bg-slate-50/40 dark:bg-slate-950/20">
+          <Card key={id} className="flex flex-col gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
+            <CardHeader className="px-5 pt-5 pb-0 md:px-[22px] md:pt-[22px]">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="p-2.5 rounded-xl bg-[#0F3B3D]/10 shrink-0">
-                    <Icon className="h-5 w-5 text-[#0F3B3D] dark:text-[#b48c3c]" />
-                  </div>
-                  <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">{label}</CardTitle>
+                  <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                    <Icon className="h-[18px] w-[18px]" />
+                  </span>
+                  <CardTitle className="text-[18px] leading-[1.1] font-bold tracking-tight text-foreground">{label}</CardTitle>
                 </div>
-                <Badge variant="outline" className="text-[10px] text-[#b48c3c] border-[#b48c3c]/40 shrink-0">
+                <Badge variant="outline" className="shrink-0 rounded-full border-0 bg-[#fdf1dc] px-2.5 py-[3px] text-[11.5px] font-semibold text-[#a15c07] dark:bg-amber-500/15 dark:text-amber-300">
                   Coming soon
                 </Badge>
               </div>
-              <CardDescription className="text-xs">{description}</CardDescription>
+              <CardDescription className="mt-3 text-[14px] text-[#3d5468] dark:text-muted-foreground">{description}</CardDescription>
             </CardHeader>
             {/* The credential form (API key, secret, environment, test) goes here once the platform is live. */}
-            <CardContent className="flex-1 flex flex-col justify-between gap-3 pt-4">
-              <p className="text-xs text-muted-foreground">
-                The {label} connection is on the way. Nothing is sent to {label} yet.
+            <CardContent className="flex-1 flex flex-col justify-between gap-3 px-5 pt-3.5 pb-5 md:px-[22px] md:pb-[22px]">
+              <p className="flex items-start gap-2.5 rounded-[14px] bg-[#00b4d8]/10 px-3.5 py-3 text-[13px] text-[#005f84] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                <Info className="mt-px h-[18px] w-[18px] shrink-0" />
+                <span>The {label} connection is on the way. Nothing is sent to {label} yet.</span>
               </p>
               {configured.includes(id) && (
                 <Button
                   size="sm"
                   variant="outline"
-                  className="w-full gap-1.5 text-xs text-red-500 hover:text-red-700"
+                  className="w-full gap-1.5 rounded-xl border-[#dbe8ef] text-xs text-[#b42318] hover:bg-[#fdecea] hover:text-[#b42318] dark:border-white/10 dark:text-red-300 dark:hover:bg-red-500/10"
                   onClick={() => handleRemove(id, label)}
                   disabled={deleting === id}
                 >

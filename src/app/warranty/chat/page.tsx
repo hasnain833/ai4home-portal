@@ -20,6 +20,10 @@ import { Button } from "@/components/ui/button";
 
 import WarrantyChat from "@/components/warranty/WarrantyChat";
 
+// Inside the portal the assistant uses the portal colour. The company's saved
+// "Chatbot Theme Color" (the picker below) still styles the website widget.
+const PORTAL_CHAT_COLOR = "#00729e";
+
 export default function AIChatPage() {
   const { user, isLoading } = useAuth();
   const [copied, setCopied] = useState(false);
@@ -72,8 +76,8 @@ export default function AIChatPage() {
           <div className="flex flex-row items-center justify-between gap-4 shrink-0">
             <div>
               <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-3">
-                <Bot className="h-7 w-7 md:h-8 md:w-8 text-[#0F3B3D] dark:text-[#b48c3c]" />
-                <span className="bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
+                <Bot className="h-7 w-7 md:h-8 md:w-8 text-[#00729e] dark:text-[#90e0ef]" />
+                <span className="text-foreground">
                   {isHomeowner ? "Warranty Assistant" : "AI Assistant"}
                 </span>
               </h1>
@@ -85,7 +89,7 @@ export default function AIChatPage() {
                 <DialogTrigger asChild>
                   <Button
                     data-tour="widget-embed"
-                    className="gap-2 bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white font-medium"
+                    className="gap-2 rounded-xl font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95"
                     size="sm"
                     // Unavailable until the company is known, so the snippet on
                     // the other side is never built from an empty id.
@@ -99,7 +103,7 @@ export default function AIChatPage() {
                 <DialogContent className="sm:max-w-2xl grid-cols-[minmax(0,1fr)] bg-card border border-border shadow-xl w-full overflow-hidden">
                   <DialogHeader className="border-b border-border/50 pb-4">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-xl bg-[#0F3B3D]/10 dark:bg-[#b48c3c]/10 text-primary dark:text-[#b48c3c]">
+                      <div className="p-2 rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
                         <Bot className="h-6 w-6" />
                       </div>
                       <div>
@@ -127,7 +131,7 @@ export default function AIChatPage() {
                     aria-hidden={widgetOff || undefined}
                   >
                     {/* Color Customizer */}
-                    <div className="bg-[#0F3B3D]/5 dark:bg-[#b48c3c]/5 border border-border/50 rounded-xl p-4 space-y-3">
+                    <div className="bg-[#f7fbfd] dark:bg-white/5 border border-[#dbe8ef] dark:border-white/10 rounded-xl p-4 space-y-3">
                       <div className="flex flex-col gap-0.5">
                         <span className="text-xs font-semibold text-foreground">Chatbot Theme Color</span>
                         <span className="text-[10px] text-muted-foreground">Select a custom color matching your company branding color scheme.</span>
@@ -155,7 +159,7 @@ export default function AIChatPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/30 p-1">
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#e4eef3] dark:bg-white/10 p-1">
                       <button
                         type="button"
                         onClick={() => setEmbedMode("widget")}
@@ -187,12 +191,12 @@ export default function AIChatPage() {
                       <Button
                         data-tour="widget-copy"
                         onClick={() => copyToClipboard()}
-                        className="gap-2 bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 text-white font-medium"
+                        className="gap-2 rounded-xl font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95"
                         size="sm"
                       >
                         {copied ? (
                           <>
-                            <Check className="h-4 w-4 text-green-400" />
+                            <Check className="h-4 w-4 text-white" />
                             Copied!
                           </>
                         ) : (
@@ -203,7 +207,7 @@ export default function AIChatPage() {
                         )}
                       </Button>
                     </div>
-                    <div className="relative rounded-xl border border-slate-800 bg-[#020617] p-4 text-xs font-mono text-slate-300 overflow-x-auto max-h-50 w-full">
+                    <div className="relative rounded-xl border border-[#0e2438] bg-[#050f1b] p-4 text-xs font-mono text-[#90e0ef] overflow-x-auto max-h-50 w-full">
                       <pre className="whitespace-pre-wrap break-all">{embedScriptCode}</pre>
                     </div>
                     {embedMode === "fullscreen" && (
@@ -213,22 +217,22 @@ export default function AIChatPage() {
                           <Button
                             onClick={() => copyToClipboard(fullScreenUrl)}
                             variant="outline"
-                            className="gap-2 font-medium"
+                            className="gap-2 rounded-xl border-[#dbe8ef] font-semibold text-[#00729e] hover:bg-[#f7fbfd] hover:text-[#00729e] dark:border-white/10 dark:text-[#90e0ef]"
                             size="sm"
                           >
                             <Copy className="h-4 w-4" />
                             Copy URL
                           </Button>
                         </div>
-                        <div className="relative rounded-xl border border-border bg-muted/40 p-3 text-xs font-mono text-muted-foreground overflow-x-auto w-full">
+                        <div className="relative rounded-xl border border-[#dbe8ef] bg-[#f7fbfd] p-3 text-xs font-mono text-[#3d5468] overflow-x-auto w-full dark:border-white/10 dark:bg-white/5 dark:text-muted-foreground">
                           <pre className="whitespace-pre-wrap break-all">{fullScreenUrl}</pre>
                         </div>
                       </div>
                     )}
-                    <div className="bg-[#0F3B3D]/5 dark:bg-[#b48c3c]/5 border border-[#0F3B3D]/25 dark:border-[#b48c3c]/25 rounded-xl p-4 flex items-start gap-3 w-full">
-                      <Info className="h-5 w-5 text-[#0F3B3D] dark:text-[#b48c3c] shrink-0 mt-0.5" />
-                      <div className="text-xs text-muted-foreground space-y-1">
-                        <p className="font-semibold text-foreground">How to use this script:</p>
+                    <div className="bg-[#00b4d8]/10 dark:bg-[#00b4d8]/15 rounded-xl p-4 flex items-start gap-3 w-full">
+                      <Info className="h-5 w-5 text-[#00729e] dark:text-[#90e0ef] shrink-0 mt-0.5" />
+                      <div className="text-xs text-[#005f84] dark:text-[#90e0ef] space-y-1">
+                        <p className="font-semibold">How to use this script:</p>
                         <p>1. Copy the script code block above.</p>
                         <p>2. Paste the snippet into the HTML of your external website, preferably before the closing <code className="px-1 py-0.5 rounded bg-muted font-mono">&lt;/body&gt;</code> tag.</p>
                         <p>3. Widget mode shows the floating chat bubble. Full Screen mode fills the browser window.</p>
@@ -247,7 +251,7 @@ export default function AIChatPage() {
             <div className="flex-1 min-w-0 overflow-hidden rounded-3xl shadow-2xl p-0 flex flex-col min-h-0">
               <WarrantyChat
                 companyId={companyId}
-                themeColor={themeColor}
+                themeColor={PORTAL_CHAT_COLOR}
                 botName={botName}
                 logoUrl={user?.companyLogo}
                 avatarUrl="/avatars/warranty-assistant.svg"

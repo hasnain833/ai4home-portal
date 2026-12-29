@@ -5,6 +5,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
 import { Toaster } from "sonner";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import FirstOpenSplash from "@/components/auth/FirstOpenSplash";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -40,6 +41,7 @@ export default function RootLayout({
       className={`${dmSans.variable} ${cormorant.variable}`}
     >
       <body className="antialiased">
+        <FirstOpenSplash />
         <AuthProvider>
           <ThemeProvider>
             <ConfirmDialogProvider>{children}</ConfirmDialogProvider>

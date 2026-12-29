@@ -5,11 +5,9 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { SALES_PERMISSION } from "@/lib/sales-permissions";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -31,16 +29,31 @@ import {
   Plus,
   Trash2,
   GitFork,
-  ArrowRight,
   ShieldCheck,
   Zap,
   AlertTriangle,
-  Clock,
+  Power,
+  Activity,
 } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { api, errorMessage } from "@/lib/api";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
+
+// Design (Sales Hub 13). Display only.
+const designCard =
+  "rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const iconTile =
+  "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const pillBase = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
+const TONE = {
+  info: "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
+  ok: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+  warn: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300",
+  mute: "bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground",
+};
+const tile = "rounded-[14px] border bg-[#f7fbfd] px-3.5 py-3 dark:bg-muted/40";
+const tileLabel = "mb-0.5 text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase";
 
 interface AutomationRule {
   id: string;
@@ -344,277 +357,227 @@ export default function AutomationsPage() {
           variants={staggerContainer}
           initial="hidden"
           animate="visible"
-          className="space-y-6 max-w-7xl mx-auto"
+          className="mx-auto max-w-7xl space-y-[22px]"
         >
           {/* Header */}
-          <motion.div variants={fadeInUp} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <motion.div variants={fadeInUp} className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
                 Workflow Automation Builder
               </h1>
-              <p className="text-muted-foreground text-sm mt-1">
+              <p className="mt-1.5 max-w-160 text-[15px] text-[#3d5468] dark:text-muted-foreground">
                 Configure automated rules (Trigger → Condition → Action) to coordinate campaign enrollment and Salesforce routing.
               </p>
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 onClick={toggleKillSwitch}
-                className={`gap-2 h-9 text-xs font-semibold ${killSwitch ? "border-red-300 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20" : "text-muted-foreground"}`}
+                aria-pressed={killSwitch}
+                className={`h-10 gap-2 rounded-xl text-[13.5px] font-semibold ${killSwitch ? "border-[#b42318]/40 text-[#b42318] hover:bg-[#fdecea] hover:text-[#b42318]" : ""}`}
                 title="Instantly pause or resume ALL automations for your account"
               >
-                <AlertTriangle className="h-3.5 w-3.5" />
-                {killSwitch ? "Automations Paused — Resume" : "Kill Switch"}
+                <Power className="h-4 w-4" />
+                {killSwitch ? "Automations Paused — Resume" : "Kill switch"}
+                <span className={`relative ml-1 inline-block h-[22px] w-[38px] shrink-0 rounded-full transition-colors ${killSwitch ? "bg-[#b42318]" : "bg-[#d6e4ec] dark:bg-muted"}`} aria-hidden="true">
+                  <span className={`absolute top-[3px] h-4 w-4 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.2)] transition-all ${killSwitch ? "left-[19px]" : "left-[3px]"}`} />
+                </span>
               </Button>
-              <Button onClick={() => handleOpenRuleModal()} className="bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90 gap-2 h-9 border-none">
+              <Button onClick={() => handleOpenRuleModal()} className="h-10 gap-2 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-[13.5px] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
                 <Plus className="h-4 w-4" /> Create Automation Rule
               </Button>
             </div>
           </motion.div>
 
           {killSwitch && (
-            <motion.div variants={fadeInUp} className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/20 dark:border-red-900/40 px-4 py-3 text-sm text-red-700 dark:text-red-400 flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
+            <motion.div variants={fadeInUp} className="flex items-start gap-2.5 rounded-[14px] bg-[#fdecea] px-4 py-3 text-[13px] text-[#b42318] dark:bg-red-950/30 dark:text-red-300">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               The kill switch is ON — no automations will run for your account until you turn it off.
             </motion.div>
           )}
 
           {/* Compliance & Safeguard Banner */}
-          <motion.div variants={fadeInUp}>
-            <Card className="bg-[#0F3B3D]/5 border border-l-4 border-l-[#b48c3c]/80 text-[#0F3B3D] dark:text-[#a0c5c7]">
-              <CardContent className="py-4 flex flex-col sm:flex-row items-start gap-3">
-                <ShieldCheck className="h-5 w-5 text-[#b48c3c] shrink-0 mt-0.5" />
-                <div>
-                  <h4 className="font-bold text-xs">Automated Compliance Guardrails Active</h4>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed mt-1">
-                    Every automation automatically respects quiet hours (9:00 PM to 8:00 AM recipient timezone) and checks suppression lists before executing text messages. Loop-prevention cooling thresholds block recursive execution chains.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+          <motion.div variants={fadeInUp} className="flex items-start gap-2.5 rounded-[14px] bg-[#e6f6ef] px-4 py-3 text-[13px] text-[#0b6b4a] dark:bg-emerald-950/30 dark:text-emerald-300">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              <b>Automated Compliance Guardrails Active.</b>{" "}
+              Every automation automatically respects quiet hours (9:00 PM to 8:00 AM recipient timezone) and checks suppression lists before executing text messages. Loop-prevention cooling thresholds block recursive execution chains.
+            </span>
           </motion.div>
 
           {/* Analytics panel (SW-AMK-005) */}
           {analytics && (
-            <motion.div variants={fadeInUp}>
-              <Card className="border border-border/80 shadow-xs">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm font-bold flex items-center gap-2">
-                    <Zap className="h-4 w-4 text-[#b48c3c]" />
-                    Automation Activity
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Rule evaluations over the last 30 days.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    <div className="rounded-lg border border-border/60 p-3">
-                      <p className="text-[11px] text-muted-foreground">Total evaluations</p>
-                      <p className="text-xl font-bold">{analytics.totalRuns}</p>
-                    </div>
-                    <div className="rounded-lg border border-border/60 p-3">
-                      <p className="text-[11px] text-muted-foreground">Matched &amp; executed</p>
-                      <p className="text-xl font-bold">{analytics.matchedRuns}</p>
-                    </div>
-                    <div className="rounded-lg border border-border/60 p-3">
-                      <p className="text-[11px] text-muted-foreground">Match rate</p>
-                      <p className="text-xl font-bold">
-                        {analytics.totalRuns > 0
-                          ? Math.round((analytics.matchedRuns / analytics.totalRuns) * 100)
-                          : 0}
-                        %
-                      </p>
-                    </div>
-                  </div>
+            <motion.section variants={fadeInUp} className={`${designCard} p-5 md:p-[22px]`}>
+              <div className="mb-4 flex items-start gap-3">
+                <span className={iconTile}><Activity className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                <div className="min-w-0">
+                  <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Automation Activity</h2>
+                  <p className="mt-0.5 text-[13px] text-[#7890a3]">Rule evaluations over the last 30 days.</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className={tile}>
+                  <p className={tileLabel}>Total evaluations</p>
+                  <p className="text-lg font-bold text-foreground tabular-nums">{analytics.totalRuns}</p>
+                </div>
+                <div className={tile}>
+                  <p className={tileLabel}>Matched &amp; executed</p>
+                  <p className="text-lg font-bold text-foreground tabular-nums">{analytics.matchedRuns}</p>
+                </div>
+                <div className={tile}>
+                  <p className={tileLabel}>Match rate</p>
+                  <p className="text-lg font-bold text-[#00729e] tabular-nums dark:text-[#90e0ef]">
+                    {analytics.totalRuns > 0
+                      ? Math.round((analytics.matchedRuns / analytics.totalRuns) * 100)
+                      : 0}
+                    %
+                  </p>
+                </div>
+              </div>
 
-                  {analytics.recent.length > 0 ? (
-                    <div className="rounded-lg border border-border/60 divide-y divide-border/40 max-h-64 overflow-y-auto">
-                      {analytics.recent.slice(0, 15).map((r) => (
-                        <div key={r.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
-                          <div className="min-w-0">
-                            <p className="font-semibold truncate">{r.rule}</p>
-                            <p className="text-[11px] text-muted-foreground">
-                              {r.triggerEvent} · {new Date(r.createdAt).toLocaleString()}
-                            </p>
-                          </div>
-                          <Badge
-                            variant="outline"
-                            className={`shrink-0 text-[10px] ${r.matched ? "border-emerald-300 text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}`}
-                          >
-                            {r.outcome || (r.matched ? "MATCHED" : "SKIPPED")}
-                          </Badge>
-                        </div>
-                      ))}
+              {analytics.recent.length > 0 ? (
+                <div className="mt-4 max-h-64 divide-y overflow-y-auto rounded-[14px] border">
+                  {analytics.recent.slice(0, 15).map((r) => (
+                    <div key={r.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-foreground">{r.rule}</p>
+                        <p className="text-[11.5px] text-[#7890a3]">
+                          {r.triggerEvent} · {new Date(r.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <span className={`${pillBase} ${r.matched ? TONE.ok : TONE.mute}`}>
+                        {r.outcome || (r.matched ? "MATCHED" : "SKIPPED")}
+                      </span>
                     </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      No automation activity yet. Runs appear here once your rules start firing.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            </motion.div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-4 text-xs text-[#7890a3]">
+                  No automation activity yet. Runs appear here once your rules start firing.
+                </p>
+              )}
+            </motion.section>
           )}
 
           {/* List of Rules */}
-          <motion.div variants={fadeInUp} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <motion.div variants={fadeInUp} className="grid grid-cols-1 items-start gap-[22px] xl:grid-cols-[minmax(0,1fr)_340px]">
 
-            {/* Visual Canvas Representation */}
-            <div className="lg:col-span-2 space-y-4">
+            {/* Rules */}
+            <div className="grid grid-cols-1 gap-[22px] lg:grid-cols-2">
               {rules.map((rule) => (
-                <Card key={rule.id} className={`overflow-hidden border transition-all ${rule.isActive ? "border-border shadow-xs" : "border-dashed opacity-75 bg-slate-50/20"
-                  }`}>
-                  <CardHeader className="pb-3 border-b border-border/40 bg-slate-50/50 dark:bg-slate-900/35">
-                    <div className="flex justify-between items-center">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] text-muted-foreground">{rule.id}</span>
-                        <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">{rule.name}</CardTitle>
+                <section key={rule.id} className={`${designCard} flex min-w-0 items-start gap-3 p-5 transition-opacity md:p-[22px] ${rule.isActive ? "" : "opacity-80"}`}>
+                  <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl ${rule.isActive ? TONE.info : TONE.warn}`}>
+                    <Zap className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <b className="block text-[15px] leading-snug font-bold break-words text-foreground">{rule.name}</b>
+                        {rule.description && <p className="mt-0.5 text-xs leading-relaxed text-[#7890a3]">{rule.description}</p>}
                       </div>
-                      <div className="flex items-center gap-3">
-                        <Badge variant="outline" className={`text-[10px] font-semibold ${rule.isActive ? "border-green-300 text-green-700 bg-green-50/30" : "border-gray-300 text-gray-500"
-                          }`}>
-                          {rule.isActive ? "Active Monitoring" : "Paused"}
-                        </Badge>
-
-                        {/* Custom Switch Toggle */}
-                        <button
-                          onClick={() => toggleRuleActive(rule.id)}
-                          className={`w-9 h-5 flex items-center rounded-full p-0.5 cursor-pointer transition-colors outline-hidden ${rule.isActive ? "bg-green-600" : "bg-slate-300"
-                            }`}
-                        >
-                          <div className={`bg-white w-4 h-4 rounded-full shadow-xs transform transition-transform ${rule.isActive ? "translate-x-4" : "translate-x-0"
-                            }`} />
-                        </button>
-                      </div>
+                      {/* Custom Switch Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => toggleRuleActive(rule.id)}
+                        role="switch"
+                        aria-checked={rule.isActive}
+                        aria-label={rule.isActive ? `Pause ${rule.name}` : `Turn on ${rule.name}`}
+                        title={rule.isActive ? "Active — click to pause" : "Paused — click to turn on"}
+                        className={`relative mt-0.5 inline-block h-[22px] w-[38px] shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00b4d8] ${rule.isActive ? "bg-[#00729e]" : "bg-[#d6e4ec] dark:bg-muted"}`}
+                      >
+                        <span className={`absolute top-[3px] h-4 w-4 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.2)] transition-all ${rule.isActive ? "left-[19px]" : "left-[3px]"}`} />
+                      </button>
                     </div>
-                    <CardDescription className="text-xs mt-1 leading-relaxed">
-                      {rule.description}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="p-4 space-y-4">
 
-                    {/* Visual T-C-A steps cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-11 items-center gap-2 text-xs">
-
-                      {/* Trigger Block */}
-                      <div className="md:col-span-3 p-3 bg-indigo-50/50 dark:bg-indigo-950/10 border border-indigo-200/50 rounded-xl">
-                        <p className="text-[10px] font-mono uppercase font-bold text-indigo-500 flex items-center gap-1">
-                          <Zap className="h-3 w-3" /> Trigger Event
-                        </p>
-                        <p className="font-bold text-slate-800 dark:text-slate-200 mt-1">{rule.trigger.event}</p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">{rule.trigger.description}</p>
-                      </div>
-
-                      <div className="md:col-span-1 flex justify-center text-slate-400">
-                        <ArrowRight className="h-4 w-4 rotate-90 md:rotate-0" />
-                      </div>
-
-                      {/* Condition Block */}
-                      <div className="md:col-span-3 p-3 bg-amber-50/50 dark:bg-amber-950/10 border border-amber-200/50 rounded-xl">
-                        <p className="text-[10px] font-mono uppercase font-bold text-amber-500 flex items-center gap-1">
-                          <GitFork className="h-3 w-3" /> Filter Conditions
-                        </p>
-                        {rule.conditions.length > 0 ? (
-                          <div className="space-y-1 mt-1 font-semibold text-slate-800 dark:text-slate-200">
-                            {rule.conditions.map((cond, i) => (
-                              <p key={i} className="text-[11px]">
-                                {cond.field} <span className="text-amber-600 font-mono text-[9px]">{cond.operator}</span> &ldquo;{cond.value}&rdquo;
-                              </p>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="text-[10px] text-muted-foreground mt-1">Execute unconditionally</p>
-                        )}
-                      </div>
-
-                      <div className="md:col-span-1 flex justify-center text-slate-400">
-                        <ArrowRight className="h-4 w-4 rotate-90 md:rotate-0" />
-                      </div>
-
-                      {/* Action Block */}
-                      <div className="md:col-span-3 p-3 bg-green-50/50 dark:bg-green-950/10 border border-green-200/50 rounded-xl">
-                        <p className="text-[10px] font-mono uppercase font-bold text-green-500 flex items-center gap-1">
-                          <Play className="h-3 w-3" /> Actions ( {rule.actions.length} )
-                        </p>
-                        <div className="mt-1 space-y-1 font-bold">
+                    <div className="mt-3 space-y-1.5 text-[13px]">
+                      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <span className={`${pillBase} ${TONE.info}`}>When</span>
+                        <span className="text-[#3d5468] dark:text-muted-foreground">
+                          <b className="font-semibold text-foreground">{rule.trigger.event}</b>
+                          {rule.trigger.description ? ` — ${rule.trigger.description}` : ""}
+                        </span>
+                      </p>
+                      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <span className={`${pillBase} ${TONE.warn}`}>If</span>
+                        <span className="text-[#3d5468] dark:text-muted-foreground">
+                          {rule.conditions.length > 0
+                            ? rule.conditions.map((cond, i) => (
+                              <span key={i}>
+                                {i > 0 && " · "}
+                                {cond.field} <span className="font-mono text-[11px] text-[#a15c07]">{cond.operator}</span> &ldquo;{cond.value}&rdquo;
+                              </span>
+                            ))
+                            : "Execute unconditionally"}
+                        </span>
+                      </p>
+                      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <span className={`${pillBase} ${TONE.ok}`}>Then</span>
+                        <span className="min-w-0 text-[#3d5468] dark:text-muted-foreground">
                           {rule.actions.map((act, i) => (
-                            <div key={i} className="text-[11px] text-slate-800 dark:text-slate-200">
-                              • {act.type}
+                            <span key={i}>
+                              {i > 0 && " · "}
+                              <b className="font-semibold text-foreground">{act.type}</b>
                               {Object.keys(act.params).length > 0 && (
-                                <span className="block text-[9px] font-mono text-slate-400 font-medium pl-2">
-                                  {JSON.stringify(act.params).replace(/[{}"]/g, "")}
-                                </span>
+                                <span className="font-mono text-[11px] break-all text-[#7890a3]"> ({JSON.stringify(act.params).replace(/[{}"]/g, "")})</span>
                               )}
-                            </div>
+                            </span>
                           ))}
-                        </div>
-                      </div>
-
+                        </span>
+                      </p>
                     </div>
 
                     {/* Footer Limits */}
-                    <div className="flex flex-wrap justify-between items-center pt-3 border-t border-dashed border-border/80 text-[10px] text-muted-foreground">
-                      <div className="flex gap-4">
-                        <p className="flex items-center gap-1">
-                          <ShieldCheck className="h-3 w-3 text-[#b48c3c]" /> Limit: <strong>{rule.rateLimitCount} run/{rule.rateLimitWindow}</strong>
-                        </p>
-                        <p className="flex items-center gap-1">
-                          <Clock className="h-3 w-3 text-[#0F3B3D]" /> Cooldown: <strong>{rule.cooldownPeriod}h</strong>
-                        </p>
-                        {rule.lastTriggered && (
-                          <p className="text-slate-400">Last run: {rule.lastTriggered}</p>
-                        )}
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[11.5px] text-[#7890a3]">
+                      <div className="flex flex-wrap gap-x-3.5 gap-y-1">
+                        <span className="inline-flex items-center gap-1"><Activity className="h-3 w-3" /> Runs: {rule.totalRuns}</span>
+                        <span>Limit: {rule.rateLimitCount} per {rule.rateLimitWindow.toLowerCase()}</span>
+                        <span>Cooldown: {rule.cooldownPeriod}h</span>
+                        {rule.lastTriggered && <span>Last run: {rule.lastTriggered}</span>}
                       </div>
-                      <div className="flex gap-2 items-center">
-                        <span className="font-semibold text-slate-700 dark:text-slate-300">Runs: {rule.totalRuns}</span>
-                        <Button variant="ghost" size="sm" onClick={() => handleOpenRuleModal(rule)} className="h-7 px-2 text-[#b48c3c] hover:bg-[#b48c3c]/10 text-xs">
-                          Edit Rule
-                        </Button>
-                      </div>
+                      <Button variant="outline" size="sm" onClick={() => handleOpenRuleModal(rule)} className="h-7 gap-1 rounded-full px-3 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]">
+                        <Settings className="h-3 w-3" /> Edit Rule
+                      </Button>
                     </div>
-
-                  </CardContent>
-                </Card>
+                  </div>
+                </section>
               ))}
             </div>
 
             {/* Sidebar Guidelines */}
-            <div className="space-y-6">
+            <div className="space-y-[22px]">
 
               {/* Trigger list helper */}
-              <Card className="border border-border/80 shadow-xs">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-bold flex items-center gap-2">
-                    <Zap className="h-4.5 w-4.5 text-indigo-500" />
-                    Available Inbound Webhooks
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3.5 text-xs">
+              <section className={`${designCard} p-5 md:p-[22px]`}>
+                <div className="mb-4 flex items-start gap-3">
+                  <span className={iconTile}><Zap className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                  <div className="min-w-0">
+                    <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Available Inbound Webhooks</h2>
+                    <p className="mt-0.5 text-[13px] text-[#7890a3]">Events a rule can start from.</p>
+                  </div>
+                </div>
+                <div className="divide-y">
                   {standardTriggers.map((t) => (
-                    <div key={t.value} className="space-y-1">
-                      <p className="font-bold text-slate-800 dark:text-slate-200 flex justify-between">
+                    <div key={t.value} className="space-y-1 py-3 first:pt-0 last:pb-0">
+                      <p className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-bold text-foreground">
                         <span>{t.label}</span>
-                        <span className="font-mono text-[9px] text-[#b48c3c]">{t.value}</span>
+                        <span className="font-mono text-[10.5px] font-semibold text-[#00729e] dark:text-[#90e0ef]">{t.value}</span>
                       </p>
-                      <p className="text-[10px] text-muted-foreground leading-relaxed">{t.desc}</p>
+                      <p className="text-xs leading-relaxed text-[#7890a3]">{t.desc}</p>
                     </div>
                   ))}
-                </CardContent>
-              </Card>
+                </div>
+              </section>
 
               {/* Loop prevention advice */}
-              <Card className="border border-border/60">
-                <CardContent className="p-4 space-y-2.5">
-                  <div className="flex items-center gap-2 text-amber-600 font-bold text-xs">
-                    <AlertTriangle className="h-4 w-4" />
-                    Loop-Prevention Safe Mode
-                  </div>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Recursive loops (e.g. Rule A modifies status $\rightarrow$ triggers Rule B $\rightarrow$ Rule B modifies status $\rightarrow$ triggers Rule A) are detected automatically. The engine blocks execution when a single contact trips the same rule more than 5 times in 10 minutes.
-                  </p>
-                </CardContent>
-              </Card>
+              <section className="rounded-[14px] bg-[#fdf1dc] px-4 py-3.5 text-[13px] text-[#7a4505] dark:bg-amber-950/30 dark:text-amber-300">
+                <p className="flex items-center gap-2 font-bold">
+                  <AlertTriangle className="h-4 w-4" />
+                  Loop-Prevention Safe Mode
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed">
+                  Recursive loops (e.g. Rule A modifies status → triggers Rule B → Rule B modifies status → triggers Rule A) are detected automatically. The engine blocks execution when a single contact trips the same rule more than 5 times in 10 minutes.
+                </p>
+              </section>
 
             </div>
 
@@ -627,7 +590,7 @@ export default function AutomationsPage() {
           <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto pr-2">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Settings className="h-5 w-5 text-[#b48c3c]" />
+                <Settings className="h-5 w-5 text-[#00729e]" />
                 {selectedRule ? "Edit this rule" : "New automation rule"}
               </DialogTitle>
               <DialogDescription>
@@ -677,7 +640,7 @@ export default function AutomationsPage() {
 
               <div className="space-y-1.5 border-t pt-3 border-border/80">
                 <Label htmlFor="ruleTriggerSelect" className="font-bold text-xs flex items-center gap-1.5">
-                  <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#0F3B3D] text-[9px] font-bold text-white">1</span>
+                  <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#00729e] text-[9px] font-bold text-white">1</span>
                   When this happens *
                 </Label>
                 <Select value={ruleTrigger} onValueChange={setRuleTrigger}>
@@ -804,7 +767,7 @@ export default function AutomationsPage() {
 
               {/* Loop Safeguards Section */}
               <div className="space-y-2 border-t pt-3 border-border/80">
-                <Label className="font-bold text-xs text-[#b48c3c] flex items-center gap-1 mb-1">
+                <Label className="font-bold text-xs text-[#00729e] flex items-center gap-1 mb-1">
                   <ShieldCheck className="h-3.5 w-3.5" /> Safety limits
                 </Label>
                 <p className="text-[11px] text-muted-foreground">
@@ -855,7 +818,7 @@ export default function AutomationsPage() {
                 </Button>
               )}
               <Button type="button" variant="ghost" onClick={() => changeRuleOpen(false)}>Cancel</Button>
-              <Button onClick={handleSaveRule} className="bg-[#0F3B3D] text-white">
+              <Button onClick={handleSaveRule} className="rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white hover:opacity-95">
                 {selectedRule ? "Save changes" : "Turn on this rule"}
               </Button>
             </DialogFooter>

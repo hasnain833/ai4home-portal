@@ -124,7 +124,7 @@ export function CoachHome({
                 className="group flex w-full items-start justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60"
               >
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-foreground group-hover:text-[#0F3B3D] dark:group-hover:text-[#b48c3c]">{s.title}</span>
+                  <span className="block text-sm font-medium text-foreground group-hover:text-[#00729e] dark:group-hover:text-[#90e0ef]">{s.title}</span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">{s.goal}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
@@ -160,7 +160,7 @@ function Section({
     <Card className="overflow-hidden border-border bg-card shadow-sm">
       <CardHeader className="space-y-0.5 border-b border-border px-4 py-3">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-          <Icon className="h-4 w-4 text-[#b48c3c]" /> {title}
+          <Icon className="h-4 w-4 text-[#00729e]" /> {title}
         </CardTitle>
         <p className="text-xs text-muted-foreground">{hint}</p>
       </CardHeader>
@@ -288,7 +288,7 @@ function BriefList({ title, items, ordered, empty }: { title: string; items: str
 
 function Callout({ label, strong, children }: { label: string; strong?: boolean; children: React.ReactNode }) {
   return (
-    <div className={`rounded-lg border-l-2 px-3 py-2 ${strong ? "border-[#0F3B3D] bg-[#0F3B3D]/5" : "border-[#b48c3c] bg-[#b48c3c]/5"}`}>
+    <div className={`rounded-lg border-l-2 px-3 py-2 ${strong ? "border-[#00729e] bg-[#00729e]/5" : "border-[#00729e] bg-[#00729e]/5"}`}>
       <span className="text-xs font-semibold uppercase text-muted-foreground">{label}</span>
       <p className="mt-0.5 text-foreground">{children}</p>
     </div>
@@ -356,7 +356,7 @@ function DebriefRow({ appt, onStart, onDone }: { appt: ApptCard; onStart: (s: Sc
               size="sm"
               disabled={busy || notes.trim().length < 15}
               onClick={() => void submit()}
-              className="gap-1.5 bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90"
+              className="gap-1.5 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white hover:opacity-95"
             >
               {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Get coaching
             </Button>
@@ -433,7 +433,7 @@ function Skills({ summary }: { summary: SkillSummary | null }) {
                 </div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
                   <div
-                    className={`h-full rounded-full ${summary.weakest === s.key ? "bg-amber-500" : "bg-[#0F3B3D] dark:bg-[#b48c3c]"}`}
+                    className={`h-full rounded-full ${summary.weakest === s.key ? "bg-amber-500" : "bg-[#00729e] dark:bg-[#00b4d8]"}`}
                     style={{ width: `${((s.avg ?? 0) / 5) * 100}%` }}
                   />
                 </div>

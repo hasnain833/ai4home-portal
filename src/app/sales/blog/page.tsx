@@ -6,13 +6,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { SALES_PERMISSION } from "@/lib/sales-permissions";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +42,7 @@ import {
   ExternalLink,
   Send,
   SearchX,
+  Library,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
@@ -92,12 +90,29 @@ interface LibraryArticle {
 }
 
 const STATUS_STYLES: Record<BlogStatus, string> = {
-  DRAFT: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  PENDING_REVIEW: "bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400",
-  APPROVED: "bg-blue-50 text-blue-700 dark:bg-blue-950/20 dark:text-blue-400",
-  SCHEDULED: "bg-purple-50 text-purple-700 dark:bg-purple-950/20 dark:text-purple-400",
-  PUBLISHED: "bg-green-50 text-green-700 dark:bg-green-950/20 dark:text-green-400",
+  DRAFT: "bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground",
+  PENDING_REVIEW: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300",
+  APPROVED: "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
+  SCHEDULED: "bg-[#efecfc] text-[#6d5bd0] dark:bg-violet-950/40 dark:text-violet-300",
+  PUBLISHED: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
 };
+
+// Design (Sales Hub 11). Display only.
+const STATUS_ICON: Record<BlogStatus, typeof FileText> = {
+  DRAFT: Pencil,
+  PENDING_REVIEW: Clock,
+  APPROVED: CheckCircle2,
+  SCHEDULED: Calendar,
+  PUBLISHED: Globe,
+};
+const designCard =
+  "rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const iconTile =
+  "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const pillBase = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap capitalize";
+const AI_PILL = "bg-[#efecfc] text-[#6d5bd0] dark:bg-violet-950/40 dark:text-violet-300";
+const rowBtn = "h-7 gap-1 rounded-full px-3 text-xs font-semibold text-[#00729e] dark:text-[#90e0ef]";
+const iconBtn = "h-7 w-7 rounded-full text-[#7890a3] hover:bg-[#00b4d8]/10 hover:text-[#00729e]";
 
 const fadeInUp = {
   hidden: { opacity: 0, y: 15 },
@@ -294,149 +309,169 @@ export default function BlogDraftingPage() {
   return (
     <ProtectedRoute allowedRoles={["admin", "staff"]} requiredPermission={SALES_PERMISSION.blogManage}>
       <PortalLayout workspace="sales">
-        <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="space-y-6 max-w-7xl mx-auto">
-          <motion.div variants={fadeInUp} className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="max-w-2xl">
-              <h1 className="text-2xl md:text-3xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
+        <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="mx-auto max-w-7xl space-y-[22px]">
+          <motion.div variants={fadeInUp} className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-160">
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
                 Blog
               </h1>
-              <p className="text-muted-foreground text-sm mt-1">
+              <p className="mt-1.5 text-[15px] text-[#3d5468] dark:text-muted-foreground">
                 Add articles written and approved by the AI for Homebuilders team, with your company name filled in. Approve, then publish to your hosted blog or export.
               </p>
             </div>
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-start lg:shrink-0 lg:flex-nowrap lg:justify-end">
+            <div className="flex flex-wrap items-center gap-2">
               {publicBlogUrl && (
-                <Button asChild variant="outline" className="h-9 justify-center gap-2">
+                <Button asChild variant="outline" className="h-10 gap-2 rounded-xl text-[13.5px] font-semibold">
                   <a href={publicBlogUrl} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="h-4 w-4" /> View
+                    <ExternalLink className="h-4 w-4" /> View blog
                   </a>
                 </Button>
               )}
-              <Button onClick={openLibrary} className="h-9 justify-center gap-2 border-none bg-[#b48c3c] text-white hover:bg-[#b48c3c]/90">
+              <Button onClick={openLibrary} className="h-10 gap-2 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-[13.5px] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
                 <Plus className="h-4 w-4" /> From AI4Home
               </Button>
             </div>
           </motion.div>
 
-          <motion.div variants={fadeInUp}>
-            <Card className="border border-border/80 shadow-xs">
-              <CardHeader className="pb-2">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full sm:w-auto">
-                    <TabsList className="bg-slate-100/80 dark:bg-slate-900 grid grid-cols-4 h-9 p-1 rounded-lg">
-                      <TabsTrigger value="all" className="text-xs rounded-md">All</TabsTrigger>
-                      <TabsTrigger value="draft" className="text-xs rounded-md">Drafts</TabsTrigger>
-                      <TabsTrigger value="approved" className="text-xs rounded-md">Approved</TabsTrigger>
-                      <TabsTrigger value="published" className="text-xs rounded-md">Published</TabsTrigger>
-                    </TabsList>
-                  </Tabs>
-                  <div className="relative w-full sm:w-60">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                    <Input placeholder="Search posts or tags..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-8 h-9 text-xs" />
-                  </div>
+          <motion.div variants={fadeInUp} className="grid grid-cols-1 items-start gap-[22px] xl:grid-cols-[3fr_2fr]">
+            <section className={`${designCard} min-w-0 p-5 md:p-[22px]`}>
+              <div className="mb-[22px] flex flex-wrap items-center gap-3">
+                <div className="relative min-w-0 flex-1 basis-60">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#7890a3]" />
+                  <Input placeholder="Search posts or tags..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="h-11 rounded-[14px] pl-10" />
                 </div>
-              </CardHeader>
-              <CardContent className="pt-4">
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+                  {([
+                    ["all", "All"],
+                    ["draft", "Drafts"],
+                    ["approved", "Approved"],
+                    ["published", "Published"],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setActiveTab(value)}
+                      aria-pressed={activeTab === value}
+                      className={`rounded-full border px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#00b4d8] ${
+                        activeTab === value
+                          ? "border-[#0e2438] bg-[#0e2438] text-white dark:border-[#00b4d8] dark:bg-[#00b4d8]/20 dark:text-[#90e0ef]"
+                          : "bg-card text-[#3d5468] hover:border-[#00b4d8] dark:text-muted-foreground"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
                 {loading ? (
                   <div className="space-y-3" aria-busy="true" aria-label="Loading posts">
                     {[1, 2, 3].map((i) => (
-                      <Skeleton key={i} className="h-24 w-full rounded-xl" />
+                      <Skeleton key={i} className="h-20 w-full rounded-[14px]" />
                     ))}
                   </div>
                 ) : (
                   <AnimatePresence mode="popLayout">
                     {filtered.length > 0 ? (
-                      <div className="space-y-4">
+                      <div className="divide-y">
                         {filtered.map((post) => (
                           <motion.div
                             key={post.id}
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -10 }}
-                            className="p-4 border border-border/60 hover:border-border rounded-xl bg-white dark:bg-slate-900/30 flex flex-col md:flex-row justify-between gap-4 transition-all"
+                            className="flex flex-wrap items-start gap-3 py-3.5 first:pt-0 last:pb-0"
                           >
-                            <div className="space-y-2 flex-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <Badge className={`text-[9px] font-semibold tracking-tight px-2 py-0.5 border-none rounded-md ${STATUS_STYLES[post.status]}`}>
-                                  {post.status.replace("_", " ")}
-                                </Badge>
-                                <Badge variant="outline" className="text-[9px] px-1.5 py-0">{post.category}</Badge>
-                                {post.platformContentId ? (
-                                  <Badge className="bg-[#b48c3c]/10 text-[#b48c3c] border-none text-[9px] gap-1 px-1.5 py-0">
-                                    <Sparkles className="h-2.5 w-2.5" /> From AI4Home
-                                  </Badge>
-                                ) : post.aiAssisted && (
-                                  <Badge className="bg-[#b48c3c]/10 text-[#b48c3c] border-none text-[9px] gap-1 px-1.5 py-0">
-                                    <Sparkles className="h-2.5 w-2.5" /> AI Draft
-                                  </Badge>
-                                )}
-                              </div>
-                              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 hover:text-[#b48c3c] transition cursor-pointer" onClick={() => openEditor(post)}>
+                            {(() => {
+                              const StatusIcon = STATUS_ICON[post.status] || FileText;
+                              return (
+                                <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl ${STATUS_STYLES[post.status]}`}>
+                                  <StatusIcon className="h-[18px] w-[18px]" aria-hidden="true" />
+                                </span>
+                              );
+                            })()}
+                            <div className="min-w-50 flex-1 space-y-1">
+                              <h3 className="cursor-pointer font-bold text-foreground transition-colors hover:text-[#00729e] dark:hover:text-[#90e0ef]" onClick={() => openEditor(post)}>
                                 {post.title}
                               </h3>
-                              <p className="text-xs text-muted-foreground leading-relaxed">{post.excerpt}</p>
-                              <div className="flex gap-1.5 pt-1.5 flex-wrap">
-                                {post.tags.map((t, i) => (
-                                  <span key={i} className="text-[9px] bg-slate-50 dark:bg-slate-800/40 text-slate-500 font-mono px-2 py-0.5 rounded-md border border-slate-100 dark:border-slate-800">#{t}</span>
-                                ))}
-                              </div>
-                              {Array.isArray(post.citations) && post.citations.length > 0 && (
-                                <p className="text-[10px] text-muted-foreground pt-1">
-                                  <Globe className="h-3 w-3 inline mr-1" />{post.citations.length} source citation{post.citations.length > 1 ? "s" : ""}
-                                </p>
-                              )}
-                              {Array.isArray(post.kbCitations) && post.kbCitations.length > 0 && (
-                                <p className="text-[10px] text-muted-foreground pt-1" title={post.kbCitations.map((c) => c.name).join(", ")}>
-                                  <BookOpen className="h-3 w-3 inline mr-1" />{post.kbCitations.length} KB document{post.kbCitations.length > 1 ? "s" : ""} referenced
-                                </p>
+                              <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#7890a3]">
+                                <span>{post.category}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Calendar className="h-3 w-3" />
+                                  {post.publishedAt ? `Published ${new Date(post.publishedAt).toLocaleDateString()}` : "Not scheduled"}
+                                </span>
+                                {post.readTime && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {post.readTime}</span>
+                                  </>
+                                )}
+                              </p>
+                              {post.excerpt && <p className="line-clamp-2 text-[13px] leading-relaxed text-[#3d5468] dark:text-muted-foreground">{post.excerpt}</p>}
+                              {(post.tags.length > 0 || (Array.isArray(post.citations) && post.citations.length > 0) || (Array.isArray(post.kbCitations) && post.kbCitations.length > 0)) && (
+                                <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11.5px] text-[#7890a3]">
+                                  {post.tags.map((t, i) => (
+                                    <span key={i} className="rounded-full bg-[#eef3f6] px-2 py-0.5 text-[#3d5468] dark:bg-muted dark:text-muted-foreground">#{t}</span>
+                                  ))}
+                                  {Array.isArray(post.citations) && post.citations.length > 0 && (
+                                    <span className="inline-flex items-center gap-1"><Globe className="h-3 w-3" />{post.citations.length} source citation{post.citations.length > 1 ? "s" : ""}</span>
+                                  )}
+                                  {Array.isArray(post.kbCitations) && post.kbCitations.length > 0 && (
+                                    <span className="inline-flex items-center gap-1" title={post.kbCitations.map((c) => c.name).join(", ")}>
+                                      <BookOpen className="h-3 w-3" />{post.kbCitations.length} KB document{post.kbCitations.length > 1 ? "s" : ""} referenced
+                                    </span>
+                                  )}
+                                </div>
                               )}
                             </div>
 
-                            <div className="flex flex-col justify-between items-start md:items-end gap-3 md:min-w-52 border-t md:border-t-0 pt-3 md:pt-0 border-dashed border-border/80">
-                              <div className="text-[10px] text-muted-foreground space-y-1 md:text-right">
-                                <p className="flex items-center gap-1 md:justify-end"><Clock className="h-3 w-3" /> {post.readTime}</p>
-                                <p className="flex items-center gap-1 md:justify-end">
-                                  <Calendar className="h-3 w-3" />
-                                  {post.publishedAt ? `Published ${new Date(post.publishedAt).toLocaleDateString()}`
-                                    : "Not scheduled"}
-                                </p>
-                              </div>
-
-                              <div className="flex gap-1 flex-wrap md:justify-end">
-                                {post.status === "PUBLISHED" && getPublicPostUrl(post) && (
-                                  <Button asChild variant="ghost" size="icon" className="h-7 w-7 text-slate-600 hover:bg-slate-500/10" title="View published post">
-                                    <a href={getPublicPostUrl(post)} target="_blank" rel="noopener noreferrer">
-                                      <ExternalLink className="h-3.5 w-3.5" />
-                                    </a>
-                                  </Button>
-                                )}
-                                {(post.status === "DRAFT" || post.status === "PENDING_REVIEW") && (
-                                  <Button variant="ghost" size="sm" disabled={busyId === post.id} className="h-7 px-2 text-blue-600 hover:bg-blue-500/10 text-[11px]" onClick={() => handleApprove(post)} title="Approve (required before publishing)">
-                                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Approve
-                                  </Button>
-                                )}
-                                {(post.status === "APPROVED") && (
-                                  <Button variant="ghost" size="sm" disabled={busyId === post.id} className="h-7 px-2 text-green-600 hover:bg-green-500/10 text-[11px]" onClick={() => handlePublish(post)} title="Publish to hosted blog">
-                                    <Send className="h-3.5 w-3.5 mr-1" /> Publish
-                                  </Button>
-                                )}
-                                {post.approvedAt && (
-                                  <>
-                                    <Button variant="ghost" size="icon" disabled={busyId === post.id} className="h-7 w-7 text-slate-500 hover:bg-slate-500/10" onClick={() => handleExport(post, "md")} title="Export Markdown">
-                                      <Download className="h-3.5 w-3.5" />
-                                    </Button>
-                                    <Button variant="ghost" size="icon" disabled={busyId === post.id} className="h-7 w-7 text-slate-500 hover:bg-slate-500/10" onClick={() => handleExport(post, "html")} title="Export HTML">
-                                      <FileText className="h-3.5 w-3.5" />
-                                    </Button>
-                                  </>
-                                )}
-                                <Button variant="ghost" size="icon" className="h-7 w-7 text-[#b48c3c] hover:bg-[#b48c3c]/10" onClick={() => openEditor(post)} title={post.platformContentId ? "Read" : "Edit"}>
-                                  {post.platformContentId ? <BookOpen className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
+                            <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                              <span className={`${pillBase} ${STATUS_STYLES[post.status]}`}>
+                                {post.status.replace("_", " ")}
+                              </span>
+                              {post.platformContentId ? (
+                                <span className={`${pillBase} ${AI_PILL}`}>
+                                  <Sparkles className="h-3 w-3" /> From AI4Home
+                                </span>
+                              ) : post.aiAssisted && (
+                                <span className={`${pillBase} ${AI_PILL}`}>
+                                  <Sparkles className="h-3 w-3" /> AI Draft
+                                </span>
+                              )}
+                              {post.status === "PUBLISHED" && getPublicPostUrl(post) && (
+                                <Button asChild variant="outline" size="sm" className={rowBtn} title="View published post">
+                                  <a href={getPublicPostUrl(post)} target="_blank" rel="noopener noreferrer">
+                                    <ExternalLink className="h-3 w-3" /> View
+                                  </a>
                                 </Button>
-                                <Button variant="ghost" size="icon" disabled={busyId === post.id} className="h-7 w-7 text-red-500 hover:bg-red-500/10" onClick={() => handleDelete(post)} title="Delete">
-                                  <Trash2 className="h-3.5 w-3.5" />
+                              )}
+                              {(post.status === "DRAFT" || post.status === "PENDING_REVIEW") && (
+                                <Button variant="outline" size="sm" disabled={busyId === post.id} className={rowBtn} onClick={() => handleApprove(post)} title="Approve (required before publishing)">
+                                  <CheckCircle2 className="h-3 w-3" /> Approve
                                 </Button>
-                              </div>
+                              )}
+                              {(post.status === "APPROVED") && (
+                                <Button variant="outline" size="sm" disabled={busyId === post.id} className={`${rowBtn} text-[#0f8a5f] hover:bg-[#e6f6ef] hover:text-[#0f8a5f]`} onClick={() => handlePublish(post)} title="Publish to hosted blog">
+                                  <Send className="h-3 w-3" /> Publish
+                                </Button>
+                              )}
+                              <Button variant="outline" size="sm" className={rowBtn} onClick={() => openEditor(post)} title={post.platformContentId ? "Read" : "Edit"}>
+                                {post.platformContentId ? <><BookOpen className="h-3 w-3" /> Read</> : <><Pencil className="h-3 w-3" /> Edit</>}
+                              </Button>
+                              {post.approvedAt && (
+                                <>
+                                  <Button variant="ghost" size="icon" disabled={busyId === post.id} className={iconBtn} onClick={() => handleExport(post, "md")} title="Export Markdown" aria-label="Export Markdown">
+                                    <Download className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" disabled={busyId === post.id} className={iconBtn} onClick={() => handleExport(post, "html")} title="Export HTML" aria-label="Export HTML">
+                                    <FileText className="h-3.5 w-3.5" />
+                                  </Button>
+                                </>
+                              )}
+                              <Button variant="ghost" size="icon" disabled={busyId === post.id} className={`${iconBtn} hover:bg-[#fdecea] hover:text-[#b42318]`} onClick={() => handleDelete(post)} title="Delete" aria-label="Delete">
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
                             </div>
                           </motion.div>
                         ))}
@@ -463,7 +498,7 @@ export default function BlogDraftingPage() {
                       />
                     ) : (
                       <EmptyState
-                        className="rounded-xl border-2 border-dashed"
+                        className="rounded-[14px] border border-dashed"
                         icon={FileText}
                         title="No blog posts yet"
                         description="Pick a ready-made article from the AI for Homebuilders library. Your company name is filled in for you."
@@ -477,8 +512,24 @@ export default function BlogDraftingPage() {
                     )}
                   </AnimatePresence>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
+
+            <section className={`${designCard} p-5 md:p-[22px]`}>
+              <div className="mb-4 flex items-start gap-3">
+                <span className={iconTile}><Library className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">From AI4Home</h2>
+                  <p className="mt-0.5 text-[13px] text-[#7890a3]">Articles from AI4Home, ready to post.</p>
+                </div>
+              </div>
+              <p className="rounded-[14px] bg-[#00b4d8]/10 px-3.5 py-3 text-[13px] text-[#005f84] dark:text-[#90e0ef]">
+                Written and approved by the AI for Homebuilders team. Your company name is filled in for you.
+              </p>
+              <Button variant="ghost" onClick={openLibrary} className="mt-3 h-10 gap-2 rounded-xl px-3 text-[13.5px] font-semibold text-[#00729e] hover:bg-[#00b4d8]/10 dark:text-[#90e0ef]">
+                <BookOpen className="h-4 w-4" /> Browse articles
+              </Button>
+            </section>
           </motion.div>
         </motion.div>
 
@@ -486,7 +537,7 @@ export default function BlogDraftingPage() {
         <Dialog open={!!library} onOpenChange={(open) => !open && setLibrary(null)}>
           <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-[#b48c3c]" /> Articles from AI4Home</DialogTitle>
+              <DialogTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-[#00b4d8]" /> Articles from AI4Home</DialogTitle>
               <DialogDescription>Written and approved by the AI for Homebuilders team. Your company name is filled in; the text can&apos;t be changed.</DialogDescription>
             </DialogHeader>
             {library?.length === 0 ? (
@@ -497,20 +548,20 @@ export default function BlogDraftingPage() {
                 description="New ones appear here when the AI for Homebuilders team publishes them."
               />
             ) : (
-              <div className="divide-y rounded-lg border">
+              <div className="divide-y rounded-[14px] border">
                 {library?.map((a) => (
                   <div key={a.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline" className="text-[9px] px-1.5 py-0">{a.category}</Badge>
-                        <span className="text-[10px] text-muted-foreground">{a.readTime}</span>
+                        <span className={`${pillBase} bg-[#eef3f6] text-[#3d5468] normal-case dark:bg-muted dark:text-muted-foreground`}>{a.category}</span>
+                        <span className="text-[11.5px] text-[#7890a3]">{a.readTime}</span>
                       </div>
-                      <p className="text-sm font-semibold">{a.title}</p>
+                      <p className="font-bold text-foreground">{a.title}</p>
                       {a.excerpt && <p className="text-xs text-muted-foreground">{a.excerpt}</p>}
                     </div>
                     <div className="flex shrink-0 gap-1.5">
-                      <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setReading(a)}>Read</Button>
-                      <Button size="sm" className="h-7 text-xs bg-[#0F3B3D] text-white hover:bg-[#0F3B3D]/90" disabled={a.used || busyId === a.id} onClick={() => addArticle(a)}>
+                      <Button variant="outline" size="sm" className={rowBtn} onClick={() => setReading(a)}>Read</Button>
+                      <Button size="sm" className="h-7 rounded-full border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] px-3 text-xs font-semibold text-white hover:opacity-95" disabled={a.used || busyId === a.id} onClick={() => addArticle(a)}>
                         {a.used ? "Added" : "Use this"}
                       </Button>
                     </div>
@@ -531,7 +582,7 @@ export default function BlogDraftingPage() {
             <DialogFooter>
               <Button variant="ghost" onClick={() => setReading(null)}>Close</Button>
               {reading && !reading.used && (
-                <Button className="bg-[#0F3B3D] text-white" disabled={busyId === reading.id} onClick={() => addArticle(reading)}>Use this</Button>
+                <Button className="rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white hover:opacity-95" disabled={busyId === reading.id} onClick={() => addArticle(reading)}>Use this</Button>
               )}
             </DialogFooter>
           </DialogContent>
@@ -543,7 +594,7 @@ export default function BlogDraftingPage() {
           <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto pr-2">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                {locked ? <BookOpen className="h-5 w-5 text-[#0F3B3D]" /> : <Pencil className="h-5 w-5 text-[#0F3B3D]" />} {locked ? "Article from AI4Home" : "Edit Post"}
+                {locked ? <BookOpen className="h-5 w-5 text-[#00729e]" /> : <Pencil className="h-5 w-5 text-[#00729e]" />} {locked ? "Article from AI4Home" : "Edit Post"}
               </DialogTitle>
               <DialogDescription>
                 {locked
@@ -553,16 +604,16 @@ export default function BlogDraftingPage() {
             </DialogHeader>
             <fieldset disabled={locked} className="space-y-4 pt-2">
               <div className="space-y-1.5">
-                <Label className="font-semibold text-xs">Title *</Label>
+                <Label className="text-xs font-semibold text-[#7890a3]">Title *</Label>
                 <Input value={editorTitle} onChange={(e) => setEditorTitle(e.target.value)} placeholder="Enter a catching title..." />
               </div>
               <div className="space-y-1.5">
-                <Label className="font-semibold text-xs">Excerpt / Subtitle</Label>
+                <Label className="text-xs font-semibold text-[#7890a3]">Excerpt / Subtitle</Label>
                 <Input value={editorExcerpt} onChange={(e) => setEditorExcerpt(e.target.value)} placeholder="Short summary for cards & SEO" />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-xs">Category</Label>
+                  <Label className="text-xs font-semibold text-[#7890a3]">Category</Label>
                   <Select value={editorCategory} onValueChange={setEditorCategory}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -574,29 +625,29 @@ export default function BlogDraftingPage() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-xs">Tags (comma-separated)</Label>
+                  <Label className="text-xs font-semibold text-[#7890a3]">Tags (comma-separated)</Label>
                   <Input value={editorTags} onChange={(e) => setEditorTags(e.target.value)} placeholder="ROI, energy, DIY" />
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-xs">SEO Meta Title</Label>
+                  <Label className="text-xs font-semibold text-[#7890a3]">SEO Meta Title</Label>
                   <Input value={editorMetaTitle} onChange={(e) => setEditorMetaTitle(e.target.value)} placeholder="≤ 60 chars" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-xs">SEO Meta Description</Label>
+                  <Label className="text-xs font-semibold text-[#7890a3]">SEO Meta Description</Label>
                   <Input value={editorMetaDesc} onChange={(e) => setEditorMetaDesc(e.target.value)} placeholder="≤ 160 chars" />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label className="font-semibold text-xs">Body (Markdown)</Label>
-                <Textarea rows={12} className="border focus-visible:ring-1 focus-visible:ring-[#b48c3c] text-xs font-mono" placeholder="## Start drafting in markdown..." value={editorContent} onChange={(e) => setEditorContent(e.target.value)} />
+                <Label className="text-xs font-semibold text-[#7890a3]">Body (Markdown)</Label>
+                <Textarea rows={12} className="rounded-xl border font-mono text-xs focus-visible:ring-1 focus-visible:ring-[#00b4d8]" placeholder="## Start drafting in markdown..." value={editorContent} onChange={(e) => setEditorContent(e.target.value)} />
               </div>
             </fieldset>
             <DialogFooter className="pt-2">
               <Button type="button" variant="ghost" onClick={() => changeEditorOpen(false)} disabled={saving}>{locked ? "Close" : "Cancel"}</Button>
               {!locked && (
-                <Button onClick={handleSave} disabled={saving} className="bg-[#0F3B3D] text-white gap-2">
+                <Button onClick={handleSave} disabled={saving} className="gap-2 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white hover:opacity-95">
                   <Check className="h-4 w-4" /> Save Changes
                 </Button>
               )}

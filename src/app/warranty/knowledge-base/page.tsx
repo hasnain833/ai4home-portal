@@ -29,6 +29,9 @@ import {
   Trash2,
   Search,
   File,
+  CloudUpload,
+  Database,
+  FileSpreadsheet,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -203,13 +206,13 @@ export default function KnowledgeBasePage() {
     <ProtectedRoute allowedRoles={["admin", "staff"]}>
       <PortalLayout>
 
-        <div className="space-y-6 p-4 sm:p-6 md:p-8 max-w-7xl mx-auto">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="space-y-[22px] p-4 sm:p-6 md:p-8 max-w-7xl mx-auto">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
                 Knowledge Base
               </h1>
-              <p className="text-muted-foreground mt-1">
+              <p className="mt-1.5 max-w-160 text-[15px] text-[#3d5468] dark:text-muted-foreground">
                 {isAdmin
                   ? "View builder documents the warranty AI assistant answers from"
                   : "Upload KB documents for each community, or shared by all"}
@@ -218,22 +221,26 @@ export default function KnowledgeBasePage() {
           </div>
 
           {!isAdmin && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-[22px]">
               {/* Upload Zone */}
-              <Card className="md:col-span-3 shadow-sm">
-                <CardHeader>
-                  <CardTitle className="text-lg">Upload Document</CardTitle>
+              <Card className="md:col-span-3 gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
+                <CardHeader className="flex flex-row flex-wrap items-start gap-3 space-y-0 px-5 pt-5 pb-4 md:px-[22px] md:pt-[22px]">
+                  <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                    <Upload className="h-[18px] w-[18px]" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <CardTitle className="text-[18px] leading-[1.1] font-bold tracking-tight">Upload Document</CardTitle>
+                    <p className="mt-0.5 text-[13px] text-[#7890a3]">The warranty AI assistant answers homeowners from these documents.</p>
+                  </div>
+                  <Link href="/warranty/communities" className="rounded-xl px-2 py-1.5 text-[12px] font-semibold text-[#00729e] hover:bg-[#00b4d8]/10 dark:text-[#90e0ef]">
+                    Manage communities
+                  </Link>
                 </CardHeader>
-                <CardContent>
-                  <div className="mb-4">
-                    <div className="flex items-center justify-between mb-1">
-                      <label htmlFor="kb-community" className="text-sm font-medium">Select Community</label>
-                      <Link href="/warranty/communities" className="text-xs font-semibold text-[#b48c3c] hover:underline">
-                        Manage communities
-                      </Link>
-                    </div>
+                <CardContent className="px-5 pb-5 md:px-[22px] md:pb-[22px]">
+                  <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
+                    <label htmlFor="kb-community" className="text-[12px] font-semibold text-[#3d5468] dark:text-muted-foreground">Select Community:</label>
                     <Select value={selectedCommunityId || "__shared__"} onValueChange={(value) => setSelectedCommunityId(value === "__shared__" ? "" : value)}>
-                      <SelectTrigger id="kb-community" className="h-10"><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="kb-community" className="h-10 w-full rounded-xl border-[#dbe8ef] bg-card text-[13.5px] sm:w-auto sm:min-w-72 dark:border-white/10"><SelectValue /></SelectTrigger>
                       <SelectContent align="start">
                         <SelectItem value="__shared__">Shared / Common (All Communities)</SelectItem>
                         {communities.map((community) => <SelectItem key={community.id} value={community.id}>{community.name}</SelectItem>)}
@@ -250,16 +257,18 @@ export default function KnowledgeBasePage() {
                     onClick={() => {
                       fileInputRef.current?.click();
                     }}
-                    className={`border-2 border-dashed rounded-lg p-10 text-center cursor-pointer transition-colors ${
+                    className={`border-[1.5px] border-dashed rounded-2xl p-7 text-center cursor-pointer transition-colors ${
                       isDragActive
-                        ? "border-primary bg-primary/5"
-                        : "border-muted-foreground/25 hover:border-primary/50"
+                        ? "border-[#00729e] bg-[#00b4d8]/10"
+                        : "border-[#00729e]/35 bg-[#f7fbfd] hover:bg-[#00b4d8]/5 dark:bg-white/5"
                     }`}>
-                    <Upload className="mx-auto h-10 w-10 text-muted-foreground mb-4" />
-                    <h3 className="font-medium text-lg mb-1">
+                    <span className="mx-auto mb-2.5 flex h-[46px] w-[46px] items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                      <CloudUpload className="h-5 w-5" />
+                    </span>
+                    <h3 className="font-bold text-[16px] text-foreground">
                       Drag & Drop files here
                     </h3>
-                    <p className="text-sm text-muted-foreground mb-4">
+                    <p className="mt-1 text-[12px] text-[#7890a3]">
                       or click to browse (PDF, DOCX, XLSX or CSV — max 10MB)
                     </p>
 
@@ -288,33 +297,39 @@ export default function KnowledgeBasePage() {
           )}
 
           {/* Documents Table */}
-          <Card className="shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-xl flex items-center gap-2">
-                <FileText className="h-5 w-5 text-primary" /> Documents
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="mb-6 relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Card className="overflow-hidden gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
+            <CardHeader className="flex flex-row flex-wrap items-start gap-3 space-y-0 px-5 pt-[18px] pb-1.5 md:px-[22px]">
+              <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                <Database className="h-[18px] w-[18px]" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <CardTitle className="text-[18px] leading-[1.1] font-bold tracking-tight">Documents</CardTitle>
+                <p className="mt-0.5 text-[13px] text-[#7890a3]">
+                  {filteredDocuments.length} document{filteredDocuments.length !== 1 ? "s" : ""}
+                </p>
+              </div>
+              <div className="relative w-full sm:w-auto sm:min-w-[260px]">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[#7890a3]" />
                 <Input
                   placeholder="Search by doc or community..."
-                  className="pl-9 pr-4"
+                  className="h-10 rounded-[14px] border-[#dbe8ef] bg-card pl-9 pr-4 dark:border-white/10"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
+            </CardHeader>
+            <CardContent className="px-0 pb-0">
 
-              <div className="overflow-x-auto rounded-lg border">
+              <div className="overflow-x-auto">
                 <Table className="min-w-160">
                   <TableHeader>
-                    <TableRow className="bg-muted/50">
-                      <TableHead>Name</TableHead>
-                      <TableHead>Community</TableHead>
-                      <TableHead>Size</TableHead>
-                      <TableHead>Uploaded</TableHead>
+                    <TableRow className="border-0 hover:bg-transparent">
+                      <TableHead className="h-auto px-3 pt-4 pb-2.5 text-[10.5px] font-semibold tracking-[0.1em] whitespace-nowrap text-[#7890a3] uppercase pl-5 md:pl-[22px]">Name</TableHead>
+                      <TableHead className="h-auto px-3 pt-4 pb-2.5 text-[10.5px] font-semibold tracking-[0.1em] whitespace-nowrap text-[#7890a3] uppercase">Community</TableHead>
+                      <TableHead className="h-auto px-3 pt-4 pb-2.5 text-[10.5px] font-semibold tracking-[0.1em] whitespace-nowrap text-[#7890a3] uppercase">Size</TableHead>
+                      <TableHead className="h-auto px-3 pt-4 pb-2.5 text-[10.5px] font-semibold tracking-[0.1em] whitespace-nowrap text-[#7890a3] uppercase">Uploaded</TableHead>
                       {!isAdmin && canEdit && (
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead className="h-auto px-3 pt-4 pb-2.5 text-[10.5px] font-semibold tracking-[0.1em] whitespace-nowrap text-[#7890a3] uppercase pr-5 text-right md:pr-[22px]">Actions</TableHead>
                       )}
                     </TableRow>
                   </TableHeader>
@@ -324,7 +339,7 @@ export default function KnowledgeBasePage() {
                         <TableRow>
                           <TableCell
                             colSpan={5}
-                            className="text-center py-8 text-muted-foreground">
+                            className="text-center py-8 text-[#7890a3]">
                             No documents found
                           </TableCell>
                         </TableRow>
@@ -335,11 +350,13 @@ export default function KnowledgeBasePage() {
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
-                            className="border-b hover:bg-muted/30 transition-colors">
-                            <TableCell className="font-medium">
-                              <div className="flex items-center gap-2">
-                                <FileText className="h-4 w-4 text-muted-foreground" />
-                                <span className="truncate max-w-50">
+                            className="border-t border-[#dbe8ef] hover:bg-[#f7fbfd] transition-colors dark:border-white/10 dark:hover:bg-white/5">
+                            <TableCell className="py-3 pl-5 font-bold md:pl-[22px]">
+                              <div className="flex items-center gap-2.5">
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                                  {/\.(xlsx|csv)$/i.test(doc.name) ? <FileSpreadsheet className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+                                </span>
+                                <span className="truncate max-w-64">
                                   {doc.name}
                                 </span>
                               </div>
@@ -348,28 +365,30 @@ export default function KnowledgeBasePage() {
                               {doc.community ? (
                                 <Badge
                                   variant="outline"
+                                  className="gap-1.5 rounded-full border-0 px-2.5 py-[3px] text-[11.5px] font-semibold"
                                   style={{
-                                    borderColor: doc.community.color,
+                                    backgroundColor: `color-mix(in srgb, ${doc.community.color} 10%, transparent)`,
                                     color: doc.community.color,
                                   }}>
+                                  <span className="h-[7px] w-[7px] rounded-full" style={{ backgroundColor: doc.community.color }} />
                                   {doc.community.name}
                                 </Badge>
                               ) : (
                                 <Badge
                                   variant="secondary"
-                                  className="bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                                  className="rounded-full border-0 bg-[#eef3f6] px-2.5 py-[3px] text-[11.5px] font-semibold text-[#3d5468] dark:bg-white/10 dark:text-slate-300">
                                   Shared / Common
                                 </Badge>
                               )}
                             </TableCell>
-                            <TableCell className="text-muted-foreground text-sm">
+                            <TableCell className="text-[#3d5468] text-sm tabular-nums dark:text-muted-foreground">
                               {doc.size}
                             </TableCell>
-                            <TableCell className="text-muted-foreground text-sm">
+                            <TableCell className="text-[#3d5468] text-sm tabular-nums dark:text-muted-foreground">
                               {doc.uploaded}
                             </TableCell>
                             {!isAdmin && canEdit && (
-                              <TableCell className="text-right">
+                              <TableCell className="pr-5 text-right md:pr-[22px]">
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -377,8 +396,8 @@ export default function KnowledgeBasePage() {
                                     setDeleteConfirmId(doc.id);
                                     setDeleteConfirmName(doc.name);
                                   }}
-                                  className="text-red-600 h-8 w-8 p-0">
-                                  <Trash2 className="h-4 w-4" />
+                                  className="h-8 w-8 rounded-full border border-[#dbe8ef] bg-card p-0 text-[#b42318] hover:bg-[#fdecea] hover:text-[#b42318] dark:border-white/10 dark:text-red-300 dark:hover:bg-red-500/10">
+                                  <Trash2 className="h-[15px] w-[15px]" />
                                 </Button>
                               </TableCell>
                             )}
@@ -399,7 +418,7 @@ export default function KnowledgeBasePage() {
           onOpenChange={(open) => {
             if (!open) setDeleteConfirmId(null);
           }}>
-          <DialogContent className="sm:max-w-md bg-card border border-border shadow-xl">
+          <DialogContent className="sm:max-w-md rounded-[24px] bg-card border border-border shadow-xl">
             <DialogHeader>
               <DialogTitle className="text-lg font-bold text-foreground">
                 Delete Document
@@ -415,12 +434,13 @@ export default function KnowledgeBasePage() {
             <DialogFooter className="mt-4 gap-2 sm:gap-0">
               <Button
                 variant="outline"
+                className="rounded-xl"
                 onClick={() => setDeleteConfirmId(null)}>
                 Cancel
               </Button>
               <Button
                 variant="destructive"
-                className="bg-red-600 hover:bg-red-700 text-white font-medium"
+                className="rounded-xl bg-[#b42318] hover:bg-[#9a1d14] text-white font-semibold"
                 onClick={() => {
                   if (deleteConfirmId) {
                     handleDeleteDocument(deleteConfirmId, deleteConfirmName);

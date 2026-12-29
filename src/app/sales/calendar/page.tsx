@@ -4,9 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import PortalLayout from "@/components/layout/PortalLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -24,7 +22,9 @@ import {
   Mail,
   MessageSquare,
   Megaphone,
-  CheckCircle2
+  CheckCircle2,
+  Lightbulb,
+  CalendarPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
@@ -48,6 +48,28 @@ type ViewMode = "month" | "week" | "list";
 
 const NON_EDITABLE = new Set(["Sent", "Published", "Dismissed"]);
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+// Design (Sales Hub 07). Display only.
+const designCard =
+  "rounded-[20px] border bg-card shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const iconTile =
+  "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]";
+const pillBase = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap";
+const TONE = {
+  info: "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
+  vio: "bg-[#efecfc] text-[#6d5bd0] dark:bg-violet-950/40 dark:text-violet-300",
+  ok: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+  warn: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-950/40 dark:text-amber-300",
+  mute: "bg-[#eef3f6] text-[#3d5468] dark:bg-muted dark:text-muted-foreground",
+};
+const eventTone = (evt: CalendarEvent, isDone: boolean) => {
+  if (isDone) return TONE.mute;
+  if (evt.type === "announcement") return TONE.warn;
+  if (evt.channel?.includes("Email")) return TONE.info;
+  if (evt.channel?.includes("Blog")) return TONE.ok;
+  return TONE.vio;
+};
+const navBtn = "h-9 rounded-xl text-[13px] font-semibold";
 
 const isDraggable = (evt: CalendarEvent) =>
   !evt.type && !!evt.id && !NON_EDITABLE.has(evt.status || "");
@@ -86,7 +108,7 @@ export default function ContentCalendarPage() {
   const [suggestions, setSuggestions] = useState<CalendarEvent[]>([]);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [, setShowSuggestions] = useState(false);
   // Ideas published by the AI4Home team (Super Admin → Content) that this builder hasn't added or dismissed.
   const [libraryIdeas, setLibraryIdeas] = useState<CalendarEvent[]>([]);
   const [view, setView] = useState<ViewMode>("month");
@@ -212,23 +234,16 @@ export default function ContentCalendarPage() {
           }
         }}
         title={draggable ? "Click to open · drag to another day to reschedule" : "Click to open"}
-        className={`text-[9px] p-1 rounded font-medium border flex items-center gap-0.5 truncate focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#b48c3c] ${draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${isDone
-          ? "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800/50 dark:text-slate-400 dark:border-slate-800"
-          : isAnnouncement
-            ? "bg-purple-50 text-purple-800 border-purple-100 dark:bg-purple-950/20 dark:text-purple-300 dark:border-purple-900/20"
-            : evt.channel?.includes("Email")
-              ? "bg-blue-50 text-blue-800 border-blue-100 dark:bg-blue-950/20 dark:text-blue-300 dark:border-blue-900/20"
-              : "bg-amber-50 text-amber-800 border-amber-100 dark:bg-amber-950/20 dark:text-amber-300 dark:border-amber-900/20"
-          }`}
+        className={`flex items-center gap-1 truncate rounded-lg px-[7px] py-1 text-[11.5px] leading-[1.3] font-semibold focus-visible:outline-2 focus-visible:outline-[#00b4d8] ${draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${eventTone(evt, isDone)}`}
       >
         {isDone ? (
-          <CheckCircle2 className="h-2.5 w-2.5 shrink-0 text-emerald-500 dark:text-emerald-400" />
+          <CheckCircle2 className="h-3 w-3 shrink-0 text-[#0f8a5f]" />
         ) : isAnnouncement ? (
-          <Megaphone className="h-2.5 w-2.5 shrink-0" />
+          <Megaphone className="h-3 w-3 shrink-0" />
         ) : evt.channel?.includes("Email") ? (
-          <Mail className="h-2.5 w-2.5 shrink-0" />
+          <Mail className="h-3 w-3 shrink-0" />
         ) : (
-          <MessageSquare className="h-2.5 w-2.5 shrink-0" />
+          <MessageSquare className="h-3 w-3 shrink-0" />
         )}
         <span className={`truncate ${isDone ? "line-through opacity-80" : ""}`}>{evt.title}</span>
       </div>
@@ -245,14 +260,10 @@ export default function ContentCalendarPage() {
           if (draggedId) e.preventDefault();
         }}
         onDrop={() => handleDropOnDay(day)}
-        className={`border-r border-b dark:border-slate-800 p-2 text-left space-y-1.5 flex flex-col ${tall ? "min-h-30" : ""} transition ${draggedId ? "hover:bg-indigo-50/40 dark:hover:bg-indigo-950/10" : ""} ${isToday ? "bg-[#b48c3c]/5 dark:bg-[#b48c3c]/10 ring-1 ring-inset ring-[#b48c3c]/40" : "hover:bg-slate-50/20 dark:hover:bg-slate-900/10"}`}
+        className={`flex min-w-0 flex-col rounded-xl border p-2 text-left transition-colors ${tall ? "min-h-[280px]" : "min-h-[92px]"} ${isToday ? "bg-[#00b4d8]/10" : "bg-card"} ${draggedId ? "hover:border-[#00b4d8] hover:bg-[#00b4d8]/5" : ""}`}
       >
-        {isToday ? (
-          <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-[#b48c3c] text-white text-[10px] font-bold">{day.getDate()}</span>
-        ) : (
-          <span className="text-[10px] font-bold text-slate-400">{day.getDate()}</span>
-        )}
-        <div className="space-y-1 flex-1">
+        <span className={`text-xs ${isToday ? "font-bold text-[#00729e] dark:text-[#90e0ef]" : "font-medium text-[#3d5468] dark:text-muted-foreground"}`}>{day.getDate()}</span>
+        <div className="mt-1.5 flex-1 space-y-1">
           {dayEvents.map((evt, idx) => (
             <EventPill key={evt.id || idx} evt={evt} />
           ))}
@@ -268,12 +279,12 @@ export default function ContentCalendarPage() {
     const startOffset = firstDay === 0 ? 6 : firstDay - 1;
     return (
       <>
-        <div className="grid grid-cols-7 text-center border-b dark:border-slate-800 text-xs font-semibold text-slate-400 py-2">
+        <div className="grid grid-cols-7 gap-1.5 text-center text-[11.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">
           {WEEKDAYS.map((d) => <span key={d}>{d}</span>)}
         </div>
-        <div className="grid grid-cols-7 min-h-162.5">
+        <div className="mt-1.5 grid grid-cols-7 gap-1.5">
           {Array.from({ length: startOffset }).map((_, i) => (
-            <div key={`empty-${i}`} className="border-r border-b dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/5" />
+            <div key={`empty-${i}`} />
           ))}
           {Array.from({ length: daysInMonth }).map((_, i) => (
             <DayCell key={i} day={new Date(currentDate.getFullYear(), currentDate.getMonth(), i + 1)} />
@@ -293,12 +304,12 @@ export default function ContentCalendarPage() {
     });
     return (
       <>
-        <div className="grid grid-cols-7 text-center border-b dark:border-slate-800 text-xs font-semibold text-slate-400 py-2">
+        <div className="grid grid-cols-7 gap-1.5 text-center text-[11.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">
           {days.map((d, i) => (
-            <span key={i}>{WEEKDAYS[i]} <span className="text-slate-300 dark:text-slate-600">{d.getDate()}</span></span>
+            <span key={i}>{WEEKDAYS[i]} <span className="text-[#3d5468] dark:text-muted-foreground">{d.getDate()}</span></span>
           ))}
         </div>
-        <div className="grid grid-cols-7 min-h-125">
+        <div className="mt-1.5 grid grid-cols-7 gap-1.5">
           {days.map((d, i) => <DayCell key={i} day={d} tall />)}
         </div>
       </>
@@ -316,11 +327,11 @@ export default function ContentCalendarPage() {
       .sort((a, b) => new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime());
 
     if (monthEvents.length === 0) {
-      return <div className="py-16 text-center text-sm text-muted-foreground">No scheduled items this month.</div>;
+      return <div className="rounded-[14px] border border-dashed py-16 text-center text-sm text-[#7890a3]">No scheduled items this month.</div>;
     }
 
     return (
-      <div className="divide-y dark:divide-slate-800">
+      <div className="divide-y">
         {monthEvents.map((evt) => {
           const d = new Date(evt.scheduledAt!);
           const isDone = evt.isCompleted || evt.status === "Sent" || evt.status === "Published";
@@ -338,22 +349,22 @@ export default function ContentCalendarPage() {
                   setDetailEvent(evt);
                 }
               }}
-              className="flex w-full items-center gap-4 px-4 py-3 text-left cursor-pointer hover:bg-slate-50/40 dark:hover:bg-slate-900/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#b48c3c]"
+              className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-[#f7fbfd] focus-visible:outline-2 focus-visible:outline-[#00b4d8] sm:gap-4 dark:hover:bg-muted/30"
             >
-              <div className="w-16 shrink-0 text-center">
-                <div className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">{d.toLocaleString("default", { month: "short" })}</div>
-                <div className="text-lg font-bold text-slate-700 dark:text-slate-200">{d.getDate()}</div>
+              <div className="w-12 shrink-0 text-center">
+                <div className="text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">{d.toLocaleString("default", { month: "short" })}</div>
+                <div className="text-lg font-bold text-foreground tabular-nums">{d.getDate()}</div>
               </div>
-              <div className="shrink-0">
-                {isAnnouncement ? <Megaphone className="h-4 w-4 text-purple-500" /> : evt.channel?.includes("Email") ? <Mail className="h-4 w-4 text-blue-500" /> : <MessageSquare className="h-4 w-4 text-amber-500" />}
+              <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl ${eventTone(evt, isDone)}`}>
+                {isAnnouncement ? <Megaphone className="h-[18px] w-[18px]" /> : evt.channel?.includes("Email") ? <Mail className="h-[18px] w-[18px]" /> : <MessageSquare className="h-[18px] w-[18px]" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className={`truncate font-semibold ${isDone ? "text-[#7890a3] line-through" : "text-foreground"}`}>{evt.title}</div>
+                <div className="text-xs text-[#7890a3]">{d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {evt.channel}</div>
               </div>
-              <div className="flex-1 min-w-0">
-                <div className={`text-sm font-medium truncate ${isDone ? "line-through text-slate-400" : "text-slate-800 dark:text-slate-200"}`}>{evt.title}</div>
-                <div className="text-xs text-muted-foreground">{d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {evt.channel}</div>
-              </div>
-              <Badge variant="outline" className="text-[10px] shrink-0">
+              <span className={`${pillBase} hidden sm:inline-flex ${TONE.mute}`}>
                 {isCampaign ? "Campaign" : isAnnouncement ? "Announcement" : evt.status || "Content"}
-              </Badge>
+              </span>
             </div>
           );
         })}
@@ -362,124 +373,118 @@ export default function ContentCalendarPage() {
   };
 
   const viewButton = (mode: ViewMode, label: string, Icon: typeof CalendarDays) => (
-    <Button
-      variant={view === mode ? "secondary" : "ghost"}
-      size="sm"
+    <button
+      type="button"
       onClick={() => setView(mode)}
-      className="h-8 gap-1.5 text-xs"
+      aria-pressed={view === mode}
+      className={`inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#00b4d8] ${
+        view === mode ? "bg-card text-foreground shadow-[0_1px_3px_rgba(14,36,56,.12)]" : "text-[#3d5468] hover:text-foreground dark:text-muted-foreground"
+      }`}
     >
-      <Icon className="h-3.5 w-3.5" /> {label}
-    </Button>
+      <Icon className="h-[15px] w-[15px]" /> {label}
+    </button>
   );
 
   return (
     <ProtectedRoute allowedRoles={["admin", "staff", "homeowner"]}>
       <PortalLayout workspace="sales">
-        <div className="space-y-6 max-w-7xl mx-auto relative">
+        <div className="mx-auto max-w-7xl space-y-[22px]">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
-                Content & Send Calendar
+              <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
+                Content &amp; Send Calendar
               </h1>
-              <p className="text-muted-foreground text-sm mt-1">
-                Monitor and reschedule upcoming campaigns, broadcasts, and blog publishes. Drag an item to another day to reschedule.
+              <p className="mt-1.5 max-w-160 text-[15px] text-[#3d5468] dark:text-muted-foreground">
+                Every email, text, blog post and announcement you have planned, by day.
               </p>
             </div>
-            <div className="flex gap-2 items-center">
-              {/* Notification Bell Dropdown */}
-              <div className="relative" hidden={isHomeowner}>
-                <Button
-                  onClick={() => setShowSuggestions(!showSuggestions)}
-                  variant="outline"
-                  className="relative h-9 w-9 border-indigo-200 text-indigo-600 bg-indigo-50/50 hover:bg-indigo-50 dark:border-indigo-900/50 dark:bg-indigo-900/20"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  {suggestions.length + libraryIdeas.length > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500 border-2 border-white dark:border-slate-900"></span>
-                    </span>
-                  )}
-                </Button>
-
-                {showSuggestions && (
-                  <div className="absolute right-0 top-11 z-50 w-[320px] sm:w-95 bg-white dark:bg-slate-950 border dark:border-slate-800 rounded-xl shadow-xl overflow-hidden animate-in slide-in-from-top-2 fade-in duration-200">
-                    <div className="p-4 border-b dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20">
-                      <h3 className="font-bold flex items-center gap-2 text-sm">
-                        <Sparkles className="h-4 w-4 text-indigo-500" />
-                        Ideas from AI4Home
-                      </h3>
-                      <p className="text-xs text-muted-foreground mt-1">Approved by the AI for Homebuilders team. Add one to plan it on your calendar.</p>
-                    </div>
-                    <div className="p-4 max-h-100 overflow-y-auto space-y-3">
-                      {suggestions.length + libraryIdeas.length > 0 ? (
-                        [...libraryIdeas, ...suggestions].map((s) => (
-                          <div key={s.id} className="p-3 border dark:border-slate-800 bg-white dark:bg-slate-950 rounded-xl space-y-2 shadow-sm">
-                            <div className="flex justify-between items-center text-[10px]">
-                              <Badge className="bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 font-semibold">{s.channel}</Badge>
-                              <span className="text-slate-400 font-bold">
-                                {s.scheduledAt ? new Date(s.scheduledAt).toLocaleDateString() : s.date}
-                              </span>
-                            </div>
-                            <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200">{s.title || s.topic}</h4>
-                            <p className="text-xs text-muted-foreground">{s.content || s.outline}</p>
-                            <p className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold italic">★ {s.reason}</p>
-                            <div className="flex gap-2 mt-2">
-                              <Button
-                                onClick={() => handleApproveSuggestion(s.id)}
-                                className="flex-1 h-8 text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg"
-                              >
-                                Add to calendar
-                              </Button>
-                              <Button
-                                onClick={() => handleDismissSuggestion(s.id)}
-                                variant="outline"
-                                className="h-8 text-xs font-semibold rounded-lg text-slate-600 hover:text-red-600"
-                              >
-                                Dismiss
-                              </Button>
-                            </div>
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-sm text-center text-slate-400 py-6">No new ideas. They appear here when the AI for Homebuilders team publishes them.</p>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
+            {/* View switcher */}
+            <div className="inline-flex flex-wrap gap-1 rounded-[14px] bg-[#e4eef3] p-1 dark:bg-muted">
+              {viewButton("month", "Month", CalendarDays)}
+              {viewButton("week", "Week", CalendarRange)}
+              {viewButton("list", "List", List)}
             </div>
           </div>
 
-          <div className="w-full">
-            <div className="space-y-4">
-              <Card>
-                <CardHeader className="flex flex-row justify-between items-center p-4 border-b gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <CalendarDays className="h-5 w-5 text-[#b48c3c]" />
-                    <span className="font-bold text-sm">{rangeTitle()}</span>
+          <div className={`grid grid-cols-1 items-start gap-[22px] ${isHomeowner ? "" : "xl:grid-cols-[minmax(0,1fr)_340px]"}`}>
+            <section className={`${designCard} min-w-0 p-5 md:p-[22px]`}>
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <span className={iconTile}><CalendarDays className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                <h2 className="min-w-0 flex-1 text-lg leading-tight font-bold tracking-tight text-foreground">{rangeTitle()}</h2>
+                <div className="flex gap-1.5">
+                  <Button variant="outline" size="icon" aria-label="Previous" className={`${navBtn} w-9`} onClick={() => shift(-1)}><ChevronLeft className="h-4 w-4" /></Button>
+                  <Button variant="outline" className={`${navBtn} px-3.5`} onClick={() => setCurrentDate(new Date())}>Today</Button>
+                  <Button variant="outline" size="icon" aria-label="Next" className={`${navBtn} w-9`} onClick={() => shift(1)}><ChevronRight className="h-4 w-4" /></Button>
+                </div>
+              </div>
+              {view === "list" ? (
+                renderList()
+              ) : (
+                <div className="overflow-x-auto">
+                  <div className="min-w-160">
+                    {view === "month" && renderMonth()}
+                    {view === "week" && renderWeek()}
                   </div>
-                  <div className="flex items-center gap-3">
-                    {/* View switcher */}
-                    <div className="flex items-center gap-1 rounded-lg border p-0.5 dark:border-slate-800">
-                      {viewButton("month", "Month", CalendarDays)}
-                      {viewButton("week", "Week", CalendarRange)}
-                      {viewButton("list", "List", List)}
-                    </div>
-                    <div className="flex gap-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => shift(-1)}><ChevronLeft className="h-4 w-4" /></Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => shift(1)}><ChevronRight className="h-4 w-4" /></Button>
-                    </div>
+                </div>
+              )}
+              {view !== "list" && (
+                <p className="mt-3 text-[11.5px] text-[#7890a3]">Drag an item to another day to reschedule it.</p>
+              )}
+            </section>
+
+            {!isHomeowner && (
+              <section className={`${designCard} p-5 md:p-[22px]`}>
+                <div className="mb-2 flex items-start gap-3">
+                  <span className={iconTile}><Lightbulb className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-lg leading-tight font-bold tracking-tight text-foreground">Ideas from AI4Home</h2>
+                    <p className="mt-0.5 text-[13px] text-[#7890a3]">Approved by the AI for Homebuilders team.</p>
                   </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                  {view === "month" && renderMonth()}
-                  {view === "week" && renderWeek()}
-                  {view === "list" && renderList()}
-                </CardContent>
-              </Card>
-            </div>
+                </div>
+                {suggestions.length + libraryIdeas.length > 0 ? (
+                  <div className="max-h-160 divide-y overflow-y-auto">
+                    {[...libraryIdeas, ...suggestions].map((s) => (
+                      <div key={s.id} className="py-3.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <b className="min-w-0 font-bold break-words text-foreground">{s.title || s.topic}</b>
+                          {s.channel && <span className={`${pillBase} ${TONE.info}`}>{s.channel}</span>}
+                        </div>
+                        {(s.scheduledAt || s.date) && (
+                          <p className="mt-0.5 text-[11.5px] font-semibold text-[#7890a3]">
+                            {s.scheduledAt ? new Date(s.scheduledAt).toLocaleDateString() : s.date}
+                          </p>
+                        )}
+                        {(s.content || s.outline) && (
+                          <p className="mt-1 line-clamp-3 text-xs text-[#3d5468] dark:text-muted-foreground">{s.content || s.outline}</p>
+                        )}
+                        {s.reason && <p className="mt-1 text-xs text-[#7890a3]">{s.reason}</p>}
+                        <div className="mt-2.5 flex flex-wrap gap-2">
+                          <Button
+                            onClick={() => handleApproveSuggestion(s.id)}
+                            className="h-8 gap-1.5 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] px-3 text-[12.5px] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95"
+                          >
+                            <CalendarPlus className="h-3.5 w-3.5" /> Add to calendar
+                          </Button>
+                          <Button
+                            onClick={() => handleDismissSuggestion(s.id)}
+                            variant="ghost"
+                            className="h-8 rounded-xl px-2.5 text-[12.5px] font-semibold text-[#00729e] hover:bg-[#00b4d8]/10 dark:text-[#90e0ef]"
+                          >
+                            Dismiss
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-2 rounded-[14px] border border-dashed px-4 py-8 text-center text-sm text-[#7890a3]">
+                    <Sparkles className="mx-auto mb-2 h-5 w-5 text-[#00b4d8]" aria-hidden="true" />
+                    No new ideas. They appear here when the AI for Homebuilders team publishes them.
+                  </div>
+                )}
+              </section>
+            )}
           </div>
         </div>
 
@@ -512,9 +517,9 @@ export default function ContentCalendarPage() {
 
                   <dt className="font-semibold text-muted-foreground">Status</dt>
                   <dd>
-                    <Badge variant="outline" className="text-[10px]">
+                    <span className={`${pillBase} ${eventTone(detailEvent, !!detailEvent.isCompleted)}`}>
                       {detailEvent.isCompleted ? "Completed" : detailEvent.status || "Scheduled"}
-                    </Badge>
+                    </span>
                   </dd>
 
                   <dt className="font-semibold text-muted-foreground">Managed in</dt>
@@ -522,7 +527,7 @@ export default function ContentCalendarPage() {
                 </dl>
 
                 {detailEvent.reason && (
-                  <div className="rounded-lg border border-border/70 bg-muted/25 p-3">
+                  <div className="rounded-[14px] border bg-[#f7fbfd] p-3 dark:bg-muted/40">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
                       Why this was suggested
                     </p>
@@ -531,7 +536,7 @@ export default function ContentCalendarPage() {
                 )}
 
                 {(detailEvent.content || detailEvent.outline) && (
-                  <div className="rounded-lg border border-border/70 bg-muted/25 p-3 max-h-64 overflow-y-auto">
+                  <div className="rounded-[14px] border bg-[#f7fbfd] p-3 dark:bg-muted/40 max-h-64 overflow-y-auto">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
                       {detailEvent.content ? "Content" : "Outline"}
                     </p>

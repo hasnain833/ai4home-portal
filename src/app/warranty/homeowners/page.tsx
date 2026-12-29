@@ -69,10 +69,13 @@ interface Homeowner {
 type Tone = "ok" | "warn" | "off";
 
 const TONE_BADGE: Record<Tone, string> = {
-  ok: "bg-green-100 text-green-800",
-  warn: "bg-amber-100 text-amber-800",
-  off: "bg-gray-100 text-gray-700",
+  ok: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-500/15 dark:text-emerald-300",
+  warn: "bg-[#fdf1dc] text-[#a15c07] dark:bg-amber-500/15 dark:text-amber-300",
+  off: "bg-[#eef3f6] text-[#3d5468] dark:bg-white/10 dark:text-slate-300",
 };
+
+// Design (Warranty Care 07). Display only: expired coverage shows in red.
+const EXPIRED_BADGE = "bg-[#fdecea] text-[#b42318] dark:bg-red-500/15 dark:text-red-300";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -243,35 +246,32 @@ export default function HomeownersManagementPage() {
 
   return (
     <PortalLayout>
-    <div className="container mx-auto py-8 px-4 max-w-4xl">
+    <div className="container mx-auto py-8 px-4 max-w-5xl">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-[22px]">
           <div>
-            <h1 className="text-3xl font-bold flex items-center gap-3">
-              <Home className="h-8 w-8 text-[#0F3B3D] dark:text-[#b48c3c]" />
-              <span className="bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent dark:from-[#b48c3c] dark:to-[#d4af6c]">
-                Homeowners Management
-              </span>
+            <h1 className="text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">
+              Homeowners
             </h1>
-            <p className="text-muted-foreground mt-1">
-              Manage homeowners. You can register or remove homeowners.
+            <p className="mt-1.5 max-w-160 text-[15px] text-[#3d5468] dark:text-muted-foreground">
+              Homeowners who can use the warranty chat and report claims on their home.
             </p>
           </div>
 
           {homeownerGuard}
           <Dialog open={isDialogOpen} onOpenChange={changeDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 gap-2">
+              <Button className="h-10 gap-2 rounded-xl px-4 font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
                 <UserPlus className="h-4 w-4" />
                 Add Homeowner
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="rounded-[24px] bg-card">
               <DialogHeader>
                 <DialogTitle>Add Homeowner</DialogTitle>
                 <DialogDescription>
@@ -327,10 +327,10 @@ export default function HomeownersManagementPage() {
                   <p className="text-xs text-muted-foreground">Ticket and visit updates are also sent by SMS to this number.</p>
                 </div>
                 <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => changeDialogOpen(false)}>
+                  <Button type="button" variant="outline" className="rounded-xl" onClick={() => changeDialogOpen(false)}>
                     Cancel
                   </Button>
-                  <Button type="submit" className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90">
+                  <Button type="submit" className="rounded-xl font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95">
                     Add Homeowner
                   </Button>
                 </DialogFooter>
@@ -341,26 +341,31 @@ export default function HomeownersManagementPage() {
 
         {/* Success / Error messages */}
         {success && (
-          <Alert className="mb-6 border-green-500 bg-green-50">
-            <CheckCircle className="h-4 w-4 text-green-600 mr-2" />
+          <Alert className="mb-6 rounded-[14px] border-0 bg-[#e6f6ef] text-[#0b6b4a] dark:bg-emerald-500/10 dark:text-emerald-300">
+            <CheckCircle className="h-4 w-4 text-[#0f8a5f] mr-2" />
             <AlertDescription>{success}</AlertDescription>
           </Alert>
         )}
         {error && (
-          <Alert variant="destructive" className="mb-6">
+          <Alert variant="destructive" className="mb-6 rounded-[14px] border-0 bg-[#fdecea] dark:bg-red-500/10">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
         {/* Homeowners list */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Current Homeowners</CardTitle>
-            <CardDescription>
+        <Card className="gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]">
+          <CardHeader className="flex flex-row items-start gap-3 space-y-0 px-5 pt-5 pb-2 md:px-[22px]">
+            <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+              <User className="h-[18px] w-[18px]" />
+            </span>
+            <div>
+            <CardTitle className="text-[18px] leading-[1.1] font-bold tracking-tight">Current Homeowners</CardTitle>
+            <CardDescription className="mt-0.5 text-[13px] text-[#7890a3]">
               {homeowners.length} homeowner{homeowners.length !== 1 ? "s" : ""} registered
             </CardDescription>
+            </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-5 pb-3 md:px-[22px]">
             {isLoading ? (
               <div className="space-y-3">
                 {[1, 2, 3].map((i) => (
@@ -375,13 +380,13 @@ export default function HomeownersManagementPage() {
                 title="No homeowners yet"
                 description="Add a homeowner to give them access to the warranty chat and their home's claims."
                 action={
-                  <Button size="sm" onClick={() => setIsDialogOpen(true)}>
+                  <Button size="sm" className="rounded-xl font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95" onClick={() => setIsDialogOpen(true)}>
                     Add homeowner
                   </Button>
                 }
               />
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y">
                 {homeowners.map((homeowner, index) => (
                   <motion.div
                     key={homeowner.id}
@@ -389,27 +394,25 @@ export default function HomeownersManagementPage() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.05 }}
                     onClick={() => setViewId(homeowner.id)}
-                    className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-accent/50 transition-colors cursor-pointer"
+                    className="-mx-2 flex flex-wrap items-center justify-between gap-3 rounded-xl px-2 py-3.5 transition-colors cursor-pointer hover:bg-[#f7fbfd] dark:hover:bg-white/5"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-full bg-[#0F3B3D]/10 dark:bg-[#b48c3c]/10 flex items-center justify-center">
-                        <span className="text-[#0F3B3D] dark:text-[#b48c3c] font-semibold text-sm">
-                          {homeowner.name?.charAt(0).toUpperCase() ?? "H"}
-                        </span>
-                      </div>
-                      <div>
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]">
+                        <Home className="h-[18px] w-[18px]" />
+                      </span>
+                      <div className="min-w-0">
                         {/* The whole row opens the details; this button is the keyboard route in. */}
-                        <button type="button" className="font-medium text-foreground text-left hover:underline">
+                        <button type="button" className="font-bold text-foreground text-left hover:underline">
                           {homeowner.name}
                         </button>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <p className="text-sm text-muted-foreground">{homeowner.email}</p>
+                          <p className="text-[12px] text-[#7890a3]">{homeowner.email}</p>
                           <button
                             onClick={(e) => { e.stopPropagation(); copyToClipboard(homeowner.email, homeowner.id); }}
-                            className="text-muted-foreground hover:text-[#0F3B3D] transition-colors"
+                            className="text-[#7890a3] hover:text-[#00729e] dark:hover:text-[#90e0ef] transition-colors"
                           >
                             {copiedId === homeowner.id ? (
-                              <CheckCircle className="h-3.5 w-3.5 text-green-500" />
+                              <CheckCircle className="h-3.5 w-3.5 text-[#0f8a5f]" />
                             ) : (
                               <Copy className="h-3.5 w-3.5" />
                             )}
@@ -417,7 +420,7 @@ export default function HomeownersManagementPage() {
                         </div>
                         <button
                           onClick={(e) => { e.stopPropagation(); setPhoneError(""); setPhoneEdit({ id: homeowner.id, name: homeowner.name, value: homeowner.phone || "" }); }}
-                          className="flex items-center gap-1.5 mt-0.5 text-sm text-muted-foreground hover:text-[#0F3B3D] dark:hover:text-[#b48c3c] transition-colors"
+                          className={`flex items-center gap-1.5 mt-0.5 text-[12px] transition-colors hover:text-[#00729e] dark:hover:text-[#90e0ef] ${homeowner.phone ? "text-[#7890a3]" : "font-semibold text-[#00729e] dark:text-[#90e0ef]"}`}
                         >
                           <Phone className="h-3.5 w-3.5" />
                           {homeowner.phone || "Add phone"}
@@ -425,11 +428,19 @@ export default function HomeownersManagementPage() {
                         </button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
-                      <Badge variant="secondary" className="bg-green-100 text-green-700">
+                    <div className="flex flex-wrap items-center gap-2.5" onClick={(e) => e.stopPropagation()}>
+                      {(() => {
+                        const w = warrantyState(homeowner.property);
+                        return (
+                          <span className={`rounded-full border-0 px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap ${w.label === "Expired" ? EXPIRED_BADGE : TONE_BADGE[w.tone]}`}>
+                            {w.label}
+                          </span>
+                        );
+                      })()}
+                      <Badge variant="secondary" className="hidden sm:inline-flex rounded-full border-0 px-2.5 py-[3px] text-[11.5px] font-semibold whitespace-nowrap bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-500/15 dark:text-emerald-300">
                         Homeowner
                       </Badge>
-                      <p className="text-xs text-muted-foreground hidden sm:block">
+                      <p className="text-[12px] text-[#7890a3] hidden sm:block">
                         Added {new Date(homeowner.createdAt).toLocaleDateString()}
                       </p>
                       {user.role === "admin" && (
@@ -440,9 +451,9 @@ export default function HomeownersManagementPage() {
                             setDeleteConfirmId(homeowner.id);
                             setDeleteConfirmName(homeowner.name);
                           }}
-                          className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                          className="h-8 w-8 rounded-full border border-[#dbe8ef] bg-card p-0 text-[#b42318] hover:bg-[#fdecea] hover:text-[#b42318] dark:border-white/10 dark:text-red-300 dark:hover:bg-red-500/10"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-[15px] w-[15px]" />
                         </Button>
                       )}
                     </div>
@@ -468,10 +479,10 @@ export default function HomeownersManagementPage() {
 
     {/* Homeowner Details Dialog — the only place the house photo shows */}
     <Dialog open={viewed !== null} onOpenChange={(open) => { if (!open) setViewId(null); }}>
-      <DialogContent className="sm:max-w-md p-0 gap-0 overflow-hidden">
+      <DialogContent className="sm:max-w-md p-0 gap-0 overflow-hidden rounded-[24px] bg-card">
         {viewed && (
           <>
-            <div className="relative h-52 bg-muted flex items-center justify-center">
+            <div className="relative h-52 bg-[#f7fbfd] dark:bg-white/5 flex items-center justify-center">
               {viewed.property?.photoUrl ? (
                 <img src={viewed.property.photoUrl} alt={`House at ${viewed.property.address}`} className="absolute inset-0 h-full w-full object-cover" />
               ) : viewed.property ? (
@@ -479,7 +490,7 @@ export default function HomeownersManagementPage() {
                   type="button"
                   onClick={() => pickPhoto(viewed)}
                   disabled={photoBusyId === viewed.id}
-                  className="flex flex-col items-center gap-2 border-2 border-dashed border-muted-foreground/40 rounded-xl px-6 py-4 text-sm font-medium text-muted-foreground hover:text-foreground hover:border-muted-foreground transition-colors"
+                  className="flex flex-col items-center gap-2 border-[1.5px] border-dashed border-[#00729e]/35 rounded-2xl px-6 py-4 text-sm font-semibold text-[#00729e] hover:bg-[#00b4d8]/5 transition-colors dark:text-[#90e0ef]"
                 >
                   <Camera className="h-6 w-6" />
                   Add house photo
@@ -488,10 +499,10 @@ export default function HomeownersManagementPage() {
                 <div className="text-center text-sm text-muted-foreground px-6">
                   <Home className="h-8 w-8 mx-auto mb-2 opacity-40" />
                   No property assigned yet.{" "}
-                  <Link href="/warranty/properties" className="underline">Add one in Properties</Link>
+                  <Link href="/warranty/properties" className="font-semibold text-[#00729e] underline dark:text-[#90e0ef]">Add one in Properties</Link>
                 </div>
               )}
-              <span className={`absolute left-3 top-3 px-2.5 py-1 rounded-full text-xs font-semibold ${TONE_BADGE[viewedWarranty.tone]}`}>
+              <span className={`absolute left-3 top-3 px-2.5 py-1 rounded-full text-xs font-semibold ${viewedWarranty.label === "Expired" ? EXPIRED_BADGE : TONE_BADGE[viewedWarranty.tone]}`}>
                 {viewedWarranty.label}
               </span>
               {photoBusyId === viewed.id && (
@@ -501,8 +512,8 @@ export default function HomeownersManagementPage() {
               )}
               {viewed.property?.photoUrl && photoBusyId !== viewed.id && (
                 <div className="absolute right-3 bottom-3 flex gap-2">
-                  <Button size="sm" variant="secondary" onClick={() => housePhotoRequest(viewed)}>Remove</Button>
-                  <Button size="sm" className="gap-1.5 bg-[#0F3B3D]/90 hover:bg-[#0F3B3D] text-white" onClick={() => pickPhoto(viewed)}>
+                  <Button size="sm" variant="secondary" className="rounded-xl" onClick={() => housePhotoRequest(viewed)}>Remove</Button>
+                  <Button size="sm" className="gap-1.5 rounded-xl font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95" onClick={() => pickPhoto(viewed)}>
                     <Camera className="h-4 w-4" /> Change
                   </Button>
                 </div>
@@ -511,7 +522,7 @@ export default function HomeownersManagementPage() {
 
             <div className="p-5 space-y-4">
               <DialogHeader className="text-left space-y-0.5">
-                <DialogTitle className="text-lg">{viewed.name}</DialogTitle>
+                <DialogTitle className="text-lg font-bold tracking-tight">{viewed.name}</DialogTitle>
                 <DialogDescription>
                   {viewed.property
                     ? [viewed.property.address, viewed.property.city, viewed.property.state].filter(Boolean).join(", ")
@@ -538,7 +549,7 @@ export default function HomeownersManagementPage() {
 
               {viewed.property && (
                 <div className="border-t pt-3">
-                  <Button variant="outline" size="sm" className="gap-1.5" asChild>
+                  <Button variant="outline" size="sm" className="gap-1.5 rounded-full border-[#dbe8ef] text-[#00729e] hover:bg-[#f7fbfd] hover:text-[#00729e] dark:border-white/10 dark:text-[#90e0ef]" asChild>
                     <Link href={`/warranty/tickets?propertyId=${viewed.property.id}`}>
                       <Ticket className="h-4 w-4" /> View tickets
                     </Link>
@@ -553,7 +564,7 @@ export default function HomeownersManagementPage() {
 
     {/* Edit Phone Dialog */}
     <Dialog open={phoneEdit !== null} onOpenChange={(open) => { if (!open) setPhoneEdit(null); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md rounded-[24px] bg-card">
         <DialogHeader>
           <DialogTitle>Mobile phone</DialogTitle>
           <DialogDescription>
@@ -573,15 +584,15 @@ export default function HomeownersManagementPage() {
           onKeyDown={(e) => { if (e.key === "Enter") savePhone(); }}
         />
         <DialogFooter>
-          <Button variant="outline" onClick={() => setPhoneEdit(null)}>Cancel</Button>
-          <Button className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90" onClick={savePhone}>Save</Button>
+          <Button variant="outline" className="rounded-xl" onClick={() => setPhoneEdit(null)}>Cancel</Button>
+          <Button className="rounded-xl font-semibold border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95" onClick={savePhone}>Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
 
     {/* Delete Homeowner Confirmation Dialog */}
     <Dialog open={deleteConfirmId !== null} onOpenChange={(open) => { if (!open) setDeleteConfirmId(null); }}>
-      <DialogContent className="sm:max-w-md bg-card border border-border shadow-xl">
+      <DialogContent className="sm:max-w-md rounded-[24px] bg-card border border-border shadow-xl">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold text-foreground">Remove Homeowner</DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground mt-2">
@@ -589,12 +600,12 @@ export default function HomeownersManagementPage() {
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="mt-4 gap-2 sm:gap-0">
-          <Button variant="outline" onClick={() => setDeleteConfirmId(null)}>
+          <Button variant="outline" className="rounded-xl" onClick={() => setDeleteConfirmId(null)}>
             Cancel
           </Button>
           <Button
             variant="destructive"
-            className="bg-red-600 hover:bg-red-700 text-white font-medium"
+            className="rounded-xl bg-[#b42318] hover:bg-[#9a1d14] text-white font-semibold"
             onClick={() => {
               if (deleteConfirmId) {
                 handleDeleteHomeowner(deleteConfirmId, deleteConfirmName);

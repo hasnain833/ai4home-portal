@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@/lib/use-query";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -32,7 +32,38 @@ type SalesSummary = {
   };
 };
 
-const C = { blue: "#2f6fb3", green: "#0f7b63", gold: "#a07726", violet: "#5b4cc4", amber: "#c99a3f" };
+// Colours read CSS variables; the fallbacks are the original colours, so a page that
+// sets no variables looks exactly as before. Display only.
+const C = {
+  blue: "var(--hub-blue, #2f6fb3)",
+  green: "var(--hub-green, #0f7b63)",
+  gold: "var(--hub-gold, #a07726)",
+  violet: "var(--hub-violet, #5b4cc4)",
+  amber: "var(--hub-amber, #c99a3f)",
+};
+
+// The dashboards keep their own design; set on a wrapper, these swap only the colours
+// to the portal scheme (ocean / cyan / navy). Display only.
+export const HUB_COLORS = {
+  "--hub-blue": "#00729e",
+  "--hub-green": "#0f8a5f",
+  "--hub-gold": "#a15c07",
+  "--hub-violet": "#6d5bd0",
+  "--hub-amber": "#00b4d8",
+  "--hub-line": "#dbe8ef",
+  "--hub-switch": "#e4eef3",
+  "--hub-stage": "#00729e",
+  "--hub-stage-dark": "#90e0ef",
+  "--hub-stage-line": "#90e0ef",
+  "--hub-total": "#0e2438",
+  "--hub-band-blue": "#90e0ef",
+  "--hub-band-green": "#a8e0c8",
+  "--hub-band-gold": "#f3d9a4",
+  "--hub-band-violet": "#c9c1f3",
+  "--hub-check-line": "#90e0ef",
+  "--hub-accent": "#00729e",
+  "--hub-accent-track": "#e4eef3",
+} as CSSProperties;
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const cents = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -53,7 +84,7 @@ const SHORT: Record<string, string> = {
 
 function Panel({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 md:p-6 ${className}`}>
+    <section className={`flex flex-col gap-4 rounded-2xl border border-[color:var(--hub-line,var(--border))] bg-card p-5 md:p-6 ${className}`}>
       {title && <h3 className="text-base font-bold">{title}</h3>}
       {children}
     </section>
@@ -74,7 +105,7 @@ function Header({ title, subtitle, children }: { title: string; subtitle: string
 
 function RangeSwitch({ range, onChange }: { range: Range; onChange: (r: Range) => void }) {
   return (
-    <div role="group" aria-label="Period" className="flex gap-1 rounded-lg bg-muted p-1">
+    <div role="group" aria-label="Period" className="flex gap-1 rounded-lg bg-[color:var(--hub-switch,var(--muted))] p-1">
       {(["30d", "12m"] as const).map((r) => (
         <button
           key={r}
@@ -95,9 +126,9 @@ function Funnel({ stages, paths, nodes }: { stages: [string, number, number][]; 
   return (
     <div className="overflow-x-auto">
       <div className="flex min-w-[1060px] flex-col gap-3.5">
-        <div className="relative h-[22px] text-[13px] font-semibold text-[#8a6a2a] dark:text-[#d4af6c]">
+        <div className="relative h-[22px] text-[13px] font-semibold text-[color:var(--hub-stage,#8a6a2a)] dark:text-[color:var(--hub-stage-dark,#d4af6c)]">
           {stages.map(([label, left, width]) => (
-            <div key={label} className="absolute top-0 border-t border-[#d8c7a0] pt-1.5" style={{ left: `${left}%`, width: `${width}%` }}>
+            <div key={label} className="absolute top-0 border-t border-[color:var(--hub-stage-line,#d8c7a0)] pt-1.5" style={{ left: `${left}%`, width: `${width}%` }}>
               {label}
             </div>
           ))}
@@ -105,7 +136,7 @@ function Funnel({ stages, paths, nodes }: { stages: [string, number, number][]; 
         <div className="relative h-[320px]">
           <svg viewBox="0 0 1000 290" preserveAspectRatio="none" aria-hidden="true" className="absolute left-0 top-0 h-[290px] w-full">
             {paths.map(([d, stroke, w]) => (
-              <path key={d} d={d} fill="none" stroke={stroke} strokeWidth={w} vectorEffect="non-scaling-stroke" />
+              <path key={d} d={d} fill="none" style={{ stroke }} strokeWidth={w} vectorEffect="non-scaling-stroke" />
             ))}
           </svg>
           {/* Each card hangs below its band, so the band stays visible along the card's top. */}
@@ -164,8 +195,8 @@ function Donut({ parts, center, label }: { parts: [string, number, string, strin
     <div className="flex items-center gap-6">
       <div className="relative h-[150px] w-[150px] flex-none">
         <svg viewBox="0 0 160 160" role="img" aria-label={label} className="h-[150px] w-[150px] -rotate-90">
-          <circle cx="80" cy="80" r="60" fill="none" stroke={total ? parts[1][2] : "var(--muted)"} strokeWidth="24" />
-          {total > 0 && <circle cx="80" cy="80" r="60" fill="none" stroke={parts[0][2]} strokeWidth="24" strokeDasharray={`${first} ${circ}`} />}
+          <circle cx="80" cy="80" r="60" fill="none" style={{ stroke: total ? parts[1][2] : "var(--muted)" }} strokeWidth="24" />
+          {total > 0 && <circle cx="80" cy="80" r="60" fill="none" style={{ stroke: parts[0][2] }} strokeWidth="24" strokeDasharray={`${first} ${circ}`} />}
         </svg>
         <div className="absolute inset-0 flex items-center justify-center text-2xl font-bold">{center}</div>
       </div>
@@ -212,7 +243,7 @@ function Tally({ title, model, days, base, shareKeys, shareLabel, totalLabel }: 
               <td className={`${cell} font-bold`}>{r.value ? money(r.value) : "–"}</td>
             </tr>
           ))}
-          <tr className="bg-[#0e1623] text-right font-bold text-white">
+          <tr className="bg-[color:var(--hub-total,#0e1623)] text-right font-bold text-white">
             <td className="rounded-l-lg px-3 py-3.5 text-left">{totalLabel}</td>
             <td />
             <td />
@@ -286,10 +317,10 @@ function WarrantyBody({ data, range }: { data: WarrantySummary; range: Range }) 
         <Funnel
           stages={[["1. Agent", 0, 45], ["2. Subs", 48, 34], ["3. Resolved", 85, 15]]}
           paths={[
-            ["M0 108 L235 108", "#9dc0e8", 16],
-            ["M235 103 C258 103 258 16 280 16 L860 16 C880 16 880 103 900 103 L1000 103", "#9fd3c4", 6],
-            ["M235 113 C258 113 258 196 280 196 L495 196", "#e8d3a6", 12],
-            ["M495 196 L860 196 C880 196 880 112 900 112 L1000 112", "#c4bcf0", 10],
+            ["M0 108 L235 108", "var(--hub-band-blue, #9dc0e8)", 16],
+            ["M235 103 C258 103 258 16 280 16 L860 16 C880 16 880 103 900 103 L1000 103", "var(--hub-band-green, #9fd3c4)", 6],
+            ["M235 113 C258 113 258 196 280 196 L495 196", "var(--hub-band-gold, #e8d3a6)", 12],
+            ["M495 196 L860 196 C880 196 880 112 900 112 L1000 112", "var(--hub-band-violet, #c4bcf0)", 10],
           ]}
           nodes={[
             { label: "Issues in", value: c.issuesIn, sub: `${whole(c.afterHours)} after hours`, left: 0, top: 100, width: 11, color: C.blue },
@@ -422,10 +453,10 @@ function SalesBody({ data, range }: { data: SalesSummary; range: Range }) {
         <Funnel
           stages={[["1. Engage", 0, 24], ["2. Nurture", 26, 25], ["3. Convert", 54, 46]]}
           paths={[
-            ["M0 108 L260 108", "#9dc0e8", 16],
-            ["M260 108 L490 108", "#c4bcf0", 16],
-            ["M490 103 C515 103 515 16 545 16 L1000 16", "#9fd3c4", 6],
-            ["M490 112 C515 112 515 196 545 196 L1000 196", "#c4bcf0", 12],
+            ["M0 108 L260 108", "var(--hub-band-blue, #9dc0e8)", 16],
+            ["M260 108 L490 108", "var(--hub-band-violet, #c4bcf0)", 16],
+            ["M490 103 C515 103 515 16 545 16 L1000 16", "var(--hub-band-green, #9fd3c4)", 6],
+            ["M490 112 C515 112 515 196 545 196 L1000 196", "var(--hub-band-violet, #c4bcf0)", 12],
           ]}
           nodes={[
             { label: "Leads received", value: c.leads, sub: c.leads ? "100%" : "–", left: 0, top: 100, width: 13, color: C.blue },
@@ -467,7 +498,7 @@ function SalesBody({ data, range }: { data: SalesSummary; range: Range }) {
               <div key={i} className="pt-1.5 text-2xl text-muted-foreground">{x}</div>
             ) : (
               <div key={i}>
-                <div className={`text-[34px] font-bold ${i === 10 ? "text-[#0f7b63]" : ""}`}>{x[0]}</div>
+                <div className={`text-[34px] font-bold ${i === 10 ? "text-[color:var(--hub-green,#0f7b63)]" : ""}`}>{x[0]}</div>
                 <div className="max-w-[170px] text-[13px] text-muted-foreground">{x[1]}</div>
               </div>
             ),

@@ -12,11 +12,11 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
-import { FileSpreadsheet, RefreshCw, ChevronDown } from "lucide-react";
+import { FileSpreadsheet, RefreshCw, ChevronDown, UserRound, Building2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { MyWork } from "@/components/sales/MyWork";
-import { SalesHub } from "@/components/dashboard/HubDashboards";
+import { SalesHub, HUB_COLORS } from "@/components/dashboard/HubDashboards";
 import { SetupChecklist } from "@/components/onboarding/SetupChecklist";
 
 type CalendarItem = {
@@ -124,22 +124,23 @@ export default function SalesDashboardPage() {
 
   const controls = (
     <>
-      {isStaff && (<div role="group" aria-label="Dashboard view" className="flex gap-1 rounded-lg bg-muted p-1">
+      {isStaff && (<div role="group" aria-label="Dashboard view" className="flex gap-1 rounded-[14px] bg-[#e4eef3] p-1 dark:bg-white/10">
         {([["mine", "My work"], ["company", "Company"]] as const).map(([v, label]) => (
           <button
             key={v}
             type="button"
             onClick={() => setView(v)}
             aria-pressed={view === v}
-            className={`min-h-9 rounded-md px-3.5 text-sm font-semibold ${
-              view === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-semibold ${
+              view === v ? "bg-card text-foreground shadow-[0_1px_3px_rgba(14,36,56,.12)]" : "text-[#3d5468] hover:text-foreground dark:text-muted-foreground"
             }`}>
+            {v === "mine" ? <UserRound className="h-[15px] w-[15px]" /> : <Building2 className="h-[15px] w-[15px]" />}
             {label}
           </button>
         ))}
       </div>)}
       {user?.features?.["sales.salesforce"] !== false && (
-        <Button variant="outline" onClick={handleSync} disabled={syncing} className="min-h-10 gap-2">
+        <Button variant="outline" onClick={handleSync} disabled={syncing} className="min-h-10 gap-2 rounded-xl border-[#dbe8ef] bg-card font-semibold hover:bg-[#f7fbfd] dark:border-white/10 dark:hover:bg-white/5">
           <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
           {syncing ? "Syncing CRM..." : "Sync Salesforce"}
         </Button>
@@ -150,7 +151,7 @@ export default function SalesDashboardPage() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="outline"
-              className="min-h-10 gap-2 border-dashed border-[#b48c3c]/50 text-[#b48c3c] hover:bg-[#b48c3c]/10">
+              className="min-h-10 gap-2 rounded-xl border-[#dbe8ef] bg-card font-semibold hover:bg-[#f7fbfd] dark:border-white/10 dark:hover:bg-white/5">
               <FileSpreadsheet className="h-4 w-4" />
               Export CSV
               <ChevronDown className="h-3.5 w-3.5" />
@@ -177,10 +178,11 @@ export default function SalesDashboardPage() {
         {isHomeowner ? (
           <HomeownerView />
         ) : (
-          <>
+          // Colour scheme only (matches the other portal pages); layout and funnel unchanged.
+          <div style={HUB_COLORS}>
             <SetupChecklist workspace="sales" />
             <SalesHub controls={controls}>{view === "mine" ? <MyWork /> : undefined}</SalesHub>
-          </>
+          </div>
         )}
       </PortalLayout>
     </ProtectedRoute>

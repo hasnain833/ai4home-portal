@@ -14,7 +14,7 @@ import { CompanyEnterprise } from "@/components/admin/companies/CompanyEnterpris
 import { CompanyFeatures } from "@/components/admin/companies/CompanyFeatures";
 import { CompanySetup } from "@/components/admin/companies/CompanySetup";
 import { CompanyTexting } from "@/components/admin/companies/CompanyTexting";
-import { Initials, StatusPill, adminCard, dangerText, day, paysThroughStripe, plainButton, type CompanyRecord } from "@/components/admin/companies/company-info";
+import { StatusPill, adminCard, dangerText, day, paysThroughStripe, plainButton, type CompanyRecord } from "@/components/admin/companies/company-info";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/contexts/AuthContext";
@@ -125,7 +125,6 @@ export default function AdminCompanyPage() {
     <div className="space-y-[22px]">
       {back}
       <section className={`${adminCard} flex flex-wrap items-center gap-4 p-4 sm:p-[22px]`}>
-        <Initials name={company.name} large />
         <div className="min-w-0 flex-1 basis-[180px]">
           <h1 className="text-[22px] leading-tight font-bold wrap-break-word sm:text-[28px]">{company.name}</h1>
           <p className="mt-1 wrap-break-word text-sm text-muted-foreground">{[company.email, `Joined ${day(company.createdAt)}`].filter(Boolean).join(" · ")}</p>

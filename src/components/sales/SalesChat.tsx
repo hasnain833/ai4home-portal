@@ -102,7 +102,7 @@ function AgentAvatar({ logoUrl, botName, themeColor, size = 24 }: { logoUrl?: st
 
 function Specs({ home }: { home: HomeCard }) {
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#3d5468] dark:text-slate-300">
       {home.bedrooms != null && (
         <span className="inline-flex items-center gap-1"><BedDouble className="h-3.5 w-3.5" />{home.bedrooms} bd</span>
       )}
@@ -125,15 +125,15 @@ function HomeCardView({ home, themeColor, onOpen }: { home: HomeCard; themeColor
     <button
       type="button"
       onClick={onOpen}
-      className="w-64 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 dark:border-slate-800 dark:bg-slate-900"
+      className="w-64 shrink-0 overflow-hidden rounded-2xl border border-[#dbe8ef] bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 dark:border-slate-800 dark:bg-slate-900"
       style={{ "--tw-ring-color": themeColor } as React.CSSProperties}
       aria-label={`View details for ${home.address}`}
     >
-      <div className="relative aspect-4/3 bg-slate-100 dark:bg-slate-800">
+      <div className="relative aspect-4/3 bg-[#eef3f6] dark:bg-slate-800">
         {photo ? (
           <img src={photo} alt={home.address} className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-400">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-[#7890a3]">
             <Home className="h-8 w-8" />
             <span className="text-[11px]">No photos yet</span>
           </div>
@@ -152,18 +152,18 @@ function HomeCardView({ home, themeColor, onOpen }: { home: HomeCard; themeColor
       </div>
 
       <div className="space-y-1 p-3">
-        <p className="text-base font-bold text-slate-900 dark:text-slate-100">
+        <p className="text-base font-bold text-[#0e2438] dark:text-slate-100">
           {home.price != null ? money(home.price) : "Price on request"}
         </p>
-        <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200" title={home.address}>
+        <p className="truncate text-sm font-medium text-[#0e2438] dark:text-slate-200" title={home.address}>
           {home.address}
         </p>
-        <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+        <p className="truncate text-xs text-[#7890a3] dark:text-slate-400">
           {[home.community, place].filter(Boolean).join(" · ")}
         </p>
         <div className="pt-1"><Specs home={home} /></div>
         {(home.planName || home.moveIn) && (
-          <p className="pt-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="pt-1 text-[11px] text-[#7890a3] dark:text-slate-400">
             {[home.planName && planLabel(home.planName), home.moveIn && `Move-in ${home.moveIn}`].filter(Boolean).join(" · ")}
           </p>
         )}
@@ -194,11 +194,11 @@ function HomeDetails({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-3xl max-h-[92vh] overflow-y-auto p-0 gap-0">
-        <div className="relative aspect-video bg-slate-100 dark:bg-slate-800">
+        <div className="relative aspect-video bg-[#eef3f6] dark:bg-slate-800">
           {count ? (
             <img src={home.photos[index]} alt={`${home.address}, photo ${index + 1}`} className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400">
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-[#7890a3]">
               <Home className="h-10 w-10" />
               <span className="text-sm">No photos published yet</span>
             </div>
@@ -269,7 +269,7 @@ function HomeDetails({
           </div>
 
           {home.description && (
-            <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">{home.description}</p>
+            <p className="text-sm leading-relaxed text-[#3d5468] dark:text-slate-300">{home.description}</p>
           )}
 
           <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row">
@@ -395,16 +395,16 @@ function BookingForm({
   };
 
   const field =
-    "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
+    "w-full rounded-lg border border-[#dbe8ef] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-white";
   const ring = { "--tw-ring-color": themeColor } as React.CSSProperties;
 
   return (
-    <form onSubmit={submit} className="ml-8 w-full max-w-sm space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <p className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+    <form onSubmit={submit} className="ml-8 w-full max-w-sm space-y-2 rounded-2xl border border-[#dbe8ef] bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <p className="flex items-center gap-2 text-sm font-semibold text-[#0e2438] dark:text-slate-100">
         <CalendarPlus className="h-4 w-4" style={{ color: themeColor }} />
         {pending.label} · {pending.locationType === "ONSITE" ? "On site" : "Virtual"}
       </p>
-      <p className="text-xs text-slate-500 dark:text-slate-400">Who is this visit for?</p>
+      <p className="text-xs text-[#7890a3] dark:text-slate-400">Who is this visit for?</p>
       <input className={field} style={ring} placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />
       <input className={field} style={ring} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
       <input className={field} style={ring} type="tel" placeholder="+1 phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
@@ -422,7 +422,7 @@ function BookingForm({
 }
 
 export default function SalesChat({
-  themeColor = "#0F3B3D",
+  themeColor = "#00729e",
   botName = "Sales Assistant",
   logoUrl,
   tagline = "Ask about our homes and communities, what's available, pricing, or book a visit.",
@@ -515,10 +515,10 @@ export default function SalesChat({
   };
 
   return (
-    <div className="relative overflow-hidden flex flex-col w-full h-full bg-white dark:bg-[#020617] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+    <div className="relative overflow-hidden flex flex-col w-full h-full bg-white dark:bg-[#020617] rounded-3xl border border-[#dbe8ef] dark:border-slate-800 shadow-sm">
       {/* Header */}
       <div
-        className="flex items-center gap-3 px-4 py-3 border-b border-slate-100 dark:border-slate-800 shrink-0 text-white"
+        className="flex items-center gap-3 px-4 py-3 border-b border-[#eef3f6] dark:border-slate-800 shrink-0 text-white"
         style={{ backgroundColor: themeColor }}
       >
         <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center overflow-hidden shrink-0">
@@ -549,13 +549,13 @@ export default function SalesChat({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto min-h-0 bg-slate-50 dark:bg-[#020617]">
+      <div className="flex-1 overflow-y-auto min-h-0 bg-[#f7fbfd] dark:bg-[#020617]">
         <div className="flex flex-col justify-end min-h-full p-4 gap-4">
           {/* Branding splash */}
           <div className={`flex flex-col items-center text-center px-6 ${hasUserMessages ? "pb-2" : "my-auto"}`}>
             <AgentAvatar logoUrl={logoUrl} botName={botName} themeColor={themeColor} size={56} />
-            <h3 className="mt-3 text-base font-semibold text-slate-800 dark:text-slate-100">{botName}</h3>
-            <p className="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">{tagline}</p>
+            <h3 className="mt-3 text-base font-semibold text-[#0e2438] dark:text-slate-100">{botName}</h3>
+            <p className="mt-1 max-w-xs text-xs text-[#7890a3] dark:text-slate-400">{tagline}</p>
           </div>
 
           {messages.map((msg) => (
@@ -563,7 +563,7 @@ export default function SalesChat({
               <div className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div className={`flex max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : "flex-row"} items-end gap-2`}>
                   {msg.role === "user" ? (
-                    <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                    <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-[#e4eef3] dark:bg-slate-700 text-[#3d5468] dark:text-slate-300">
                       <User size={14} />
                     </div>
                   ) : (
@@ -572,8 +572,8 @@ export default function SalesChat({
                   <div
                     className={`px-4 py-2 rounded-2xl text-sm whitespace-pre-wrap ${
                       msg.role === "user"
-                        ? "bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-br-sm"
-                        : "bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200 shadow-sm rounded-bl-sm"
+                        ? "bg-[#e4eef3] dark:bg-slate-800 text-[#0e2438] dark:text-slate-100 rounded-br-sm"
+                        : "bg-white dark:bg-slate-900 border border-[#eef3f6] dark:border-slate-800 text-[#0e2438] dark:text-slate-200 shadow-sm rounded-bl-sm"
                     }`}
                   >
                     {msg.content}
@@ -632,10 +632,10 @@ export default function SalesChat({
             <div className="flex justify-start">
               <div className="flex items-end gap-2">
                 <AgentAvatar logoUrl={logoUrl} botName={botName} themeColor={themeColor} />
-                <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-bl-sm shadow-sm flex gap-1">
-                  <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
-                  <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
-                  <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce"></span>
+                <div className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-[#eef3f6] dark:border-slate-800 rounded-bl-sm shadow-sm flex gap-1">
+                  <span className="w-2 h-2 bg-[#7890a3] rounded-full animate-bounce [animation-delay:-0.3s]"></span>
+                  <span className="w-2 h-2 bg-[#7890a3] rounded-full animate-bounce [animation-delay:-0.15s]"></span>
+                  <span className="w-2 h-2 bg-[#7890a3] rounded-full animate-bounce"></span>
                 </div>
               </div>
             </div>
@@ -645,7 +645,7 @@ export default function SalesChat({
       </div>
 
       {/* Input */}
-      <div className="p-3 bg-white dark:bg-[#020617] border-t border-slate-100 dark:border-slate-800 shrink-0">
+      <div className="p-3 bg-white dark:bg-[#020617] border-t border-[#eef3f6] dark:border-slate-800 shrink-0">
         {messages.length === 0 && (
           <PromptSuggestions
             title="What would you like to know?"
@@ -660,7 +660,7 @@ export default function SalesChat({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Type your message..."
-            className="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:border-transparent dark:text-white"
+            className="flex-1 bg-[#f7fbfd] dark:bg-slate-900 border border-[#dbe8ef] dark:border-slate-800 rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:border-transparent dark:text-white"
             style={{ "--tw-ring-color": themeColor } as React.CSSProperties}
           />
           <button
