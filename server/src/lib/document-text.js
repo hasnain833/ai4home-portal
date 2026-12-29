@@ -1,5 +1,4 @@
 import mammoth from "mammoth";
-import { PDFParse } from "pdf-parse";
 
 const MIN_PAGE_CHARS = 40;
 const MAX_SCANNED_PAGES = 100;
@@ -35,6 +34,9 @@ export function cleanPages(pages) {
 
 /** readPage(png) returns the text of a scanned page, or null when it could not be read. */
 export async function pdfToText(buffer, readPage = null) {
+  // Loaded here so a missing canvas cannot stop the whole API; the worker import makes Vercel bundle it.
+  await import("pdf-parse/worker");
+  const { PDFParse } = await import("pdf-parse");
   const parser = new PDFParse({ data: buffer });
   try {
     const { pages } = await parser.getText();
