@@ -69,6 +69,23 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Effect: a broken flow reaches production with the next deploy.
   - Fix: on staging: sign up a new company and check Sales is on; refund a plan payment in Stripe test mode and check the credits go down (on localhost, run `stripe listen --forward-to` your local `/api/billing/webhook` first and use the secret it prints: Stripe's test webhook goes to app.ai4hb.com, not to localhost); send two warranty chat messages quickly and check both get an answer; tell the Sales Agent "don't contact me" and check both email and SMS are off for that lead. Nurture and rule changes need Inngest running, which sends real messages: use only a test lead.
 
+- [ ] **Sales agents (B2C and B2B): browser test, large libraries and cost check** `High` `Test` `Minor change` (the build was finished on Dec 30)
+  - Done:
+    1. Test set: 27 B2C and 16 B2B chats in `kb/sales`, run with the real AI and scored by a second AI. B2C went from 21 and 23 of 27 to 27 of 27; B2B from 15 and 14 of 16 to 16 of 16. Three test expectations were also corrected (two B2B, one B2C).
+    2. Knowledge: both agents read their whole library (up to 200,000 characters), and search by meaning and keyword above that. B2C no longer reads platform documents over 100,000 characters, which leaves out the 7 books. Nothing was deleted.
+    3. B2C safety: prices and percentages with no source are caught before sending (one retry, then a person answers), and fair-housing rules are added in code, so they apply to every Prompt Lab version.
+    4. B2C memory: the agent saves budget, bedrooms, area, timeline, must-haves and objections on the lead (new field `Lead.profile`) and sees the last three campaign messages the lead was sent. Family, health, religion and origin are never saved. The memory is part of the privacy export and is cleared on erasure.
+    5. B2B email: one agent reply was sent to a test address on Dec 30.
+  - Now: memory works for email and SMS replies only. The portal chat has no lead until a visit is booked, so it saves nothing. The first message of a chat costs about 3 times the input it did before; messages within the next few minutes cost about half.
+  - Effect: real use, the browser and the cost are not checked yet.
+  - Fix, in this order:
+    1. Production deploy: run `prisma db push` on the production database first. The agent reads the new field, so leads fail to load without it.
+    2. Browser test: Prompt Lab for both agents. Reply to the B2B test email after the deploy and check that the agent answers.
+    3. Large libraries: test the search with a builder whose documents are over 200,000 characters.
+    4. Check real sales credit use after the deploy.
+  - Skip for now: topic cards and multiple agents.
+  - Decide: delete the 7 books? The file names say "OceanofPDF", which suggests unlicensed copies. List them before deleting anything.
+
 ---
 
 ## Medium priority
@@ -119,10 +136,10 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Effect: the client may judge campaigns on open rates that are wrong.
   - Fix: tell the client that replies and bookings are the reliable numbers.
 
-- [ ] **Warranty agent: recheck the 6 fixed eval cases on the live site** `High` `Test` `Minor change`
-  - Now: 1008, 1009, 1011, 1013, 1015 and 1016 are fixed in code and passed 3 of 3 replays each on Dec 29, with the real AI and a stand-in database. Not run on the live site yet.
-  - Effect: a difference on the live site would not be noticed.
-  - Fix: after the deploy, run these 6 in Prompt Lab again.
+- [ ] **Warranty agent: two leftovers from the live check** `Medium` `Test` `Minor change`
+  - Now: the 6 fixed cases (1008, 1009, 1011, 1013, 1015, 1016) passed on the live site on Dec 29. Case 1013 ran on a home with valid coverage, so its expired-coverage part was not tested live. For a gas water heater the agent still sometimes drafts the electric-heater step; the safety check catches it, but the reply is slower.
+  - Effect: a wrong coverage hint on an expired home would not be noticed; some gas heater replies take longer.
+  - Fix: run 1013 in Prompt Lab with a homeowner whose coverage has ended, and leave out guide steps that don't fit the home before the agent sees them.
 
 - [ ] **SaaS numbers: check real costs and limits** `Medium` `Ops` `Minor change`
   - Now: prices and limits aim to keep our real cost at 30% of the plan price or less. Some inputs are estimates.

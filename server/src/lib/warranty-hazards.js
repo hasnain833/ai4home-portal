@@ -261,7 +261,7 @@ export function hazardNotice(hazard, { advised = false, identified = false, done
   const emergency = hazard.severity === SEVERITY.EMERGENCY;
   const urgency = emergency
     ? "This is a life-safety situation."
-    : "Nobody is in danger, but the home is taking damage for as long as this continues.";
+    : "This is not a 911 case, but it gets worse for as long as it continues. Never tell them it is harmless or that nobody is in danger.";
 
   let timing;
   if (advised && done) {

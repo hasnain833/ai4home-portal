@@ -1,5 +1,13 @@
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+/** The kinds of appointment a buyer can book, stored in SalesAppointment.locationType. */
+export const VISIT_TYPES = {
+  ONSITE: { label: "On site", title: "Model Home Visit" },
+  VIRTUAL: { label: "Virtual", title: "Model Home Visit" },
+  PHONE: { label: "Phone call", title: "Phone Call" },
+};
+export const visitType = (value) => (Object.hasOwn(VISIT_TYPES, value) ? value : "ONSITE");
+
 function getTimezoneOffsetMs(utcMs, tz) {
   const dtf = new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
@@ -107,6 +115,21 @@ export function generateDaySlots(dayAnchor, setting) {
     slots.push(new Date(t));
   }
   return slots;
+}
+
+/** A few open times per day (first, middle, last), so the agent sees many days rather than one full morning. */
+export function spreadSlots(slots, { perDay = 3, max = 60 } = {}) {
+  const days = new Map();
+  for (const s of slots) {
+    const day = s.label.split(" at ")[0];
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(s);
+  }
+  return [...days.values()]
+    .flatMap((d) =>
+      d.length <= perDay ? d : Array.from({ length: perDay }, (_, i) => d[Math.round((i * (d.length - 1)) / (perDay - 1))]),
+    )
+    .slice(0, max);
 }
 
 export function computeAvailableSlots({ setting, from, days = 14, busy = [], limit = 100 }) {

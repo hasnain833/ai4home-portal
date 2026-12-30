@@ -101,6 +101,7 @@ export async function runIncrementalSync(companyId) {
       delete leadData.externalId;
       const keepOptOut = (lead) => {
         const data = { ...leadData };
+        if (data.customFields) data.customFields = { ...(lead.customFields || {}), ...data.customFields };
         if (data.emailOptIn === true && lead.emailOptIn === false) delete data.emailOptIn;
         if (data.smsOptIn === true && lead.smsOptIn === false) delete data.smsOptIn;
         return data;

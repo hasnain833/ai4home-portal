@@ -401,7 +401,7 @@ export default function AutomationsPage() {
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               <b>Automated Compliance Guardrails Active.</b>{" "}
-              Every automation automatically respects quiet hours (9:00 PM to 8:00 AM recipient timezone) and checks suppression lists before executing text messages. Loop-prevention cooling thresholds block recursive execution chains.
+              Every automation checks suppression lists before sending text messages, and respects quiet hours when SMS Quiet Hours is turned on under Integrations → Outreach & Compliance. Loop-prevention cooling thresholds block recursive execution chains.
             </span>
           </motion.div>
 

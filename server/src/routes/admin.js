@@ -226,6 +226,7 @@ router.put("/salesforce/settings", requireAuth, requireAdmin("salesforce"), plat
 router.post("/salesforce/sync", requireAuth, requireAdmin("salesforce"), platformSalesforce.syncPlatformSalesforceNow);
 router.post("/salesforce/resync", requireAuth, requireAdmin("salesforce"), platformSalesforce.resyncPlatformSalesforce);
 const promptLabUpload = multer({
+  defParamCharset: "utf8",
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
 });

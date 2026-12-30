@@ -54,7 +54,7 @@ export const PLATFORM_GUIDE = `
 - **News Feed**: AI-summarized housing market news (last 30 days); turn a story into a campaign draft.
 - **Blog Posts**: **From AI4Home** lists articles written and approved by the AI for Homebuilders team; **Use this** adds one with the company name filled in. Its text can't be edited. **Approve**, then **Publish** to the hosted blog or export Markdown/HTML.
 - **Knowledge Base**: upload brand, product, pricing and policy docs (PDF, DOCX, XLSX, CSV, TXT, MD up to 25MB) and tag a category so AI features use the right docs.
-- **Automations**: rules of Trigger → Condition → Action (e.g. a lead arrives from Salesforce → add them to a campaign). A kill switch pauses all automations. Quiet hours (9 PM–8 AM recipient time) and suppression lists are always respected.
+- **Automations**: rules of Trigger → Condition → Action (e.g. a lead arrives from Salesforce → add them to a campaign). A kill switch pauses all automations. Suppression lists are always respected. SMS quiet hours apply only when turned on under Integrations → Outreach & Compliance.
 - **Integrations** (/sales/settings):
   - **CRM Integrations → Salesforce**: click **Connect with Salesforce**, choose live or test (sandbox), sign in and click Allow. Leads sync every 15 minutes (or on **Sync now**; **Re-import all leads** does a full pull). **Write changes back to Salesforce** pushes new leads, booked appointments, status changes and opt-outs. Field mappings control which Salesforce fields map to which lead fields. If Salesforce says the app is blocked, the builder's Salesforce admin approves "AI4HB" under Setup → Connected Apps OAuth Usage.
   - **Outreach & Compliance**: quiet hours, sending rules and the suppression list (do-not-contact).

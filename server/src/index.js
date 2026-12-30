@@ -81,6 +81,7 @@ import {
   appointmentSchedulingAgent,
   appointmentReminders,
 } from "./inngest/functions/appointment.js";
+import { summarizeLeadConversation } from "./inngest/functions/lead-summary.js";
 import { scheduleCalendarItem } from "./inngest/functions/calendar.js";
 import { scrapeNews } from "./inngest/functions/news-scraper.js";
 import { sendAnnouncement } from "./inngest/functions/announcement.js";
@@ -241,6 +242,7 @@ app.use(
       handleCsvImport,
       appointmentSchedulingAgent,
       appointmentReminders,
+      summarizeLeadConversation,
       scheduleCalendarItem,
       scrapeNews,
       sendAnnouncement,

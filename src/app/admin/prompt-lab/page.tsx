@@ -52,6 +52,7 @@ import { LiveNote, SetLiveMenu } from "@/components/admin/prompt-lab/LiveStatus"
 import { agentBubble, badNote, chatBox, LabHead, labBody, labCard, labGrid, pillPrimary, promptBox, Segment, tokenChip, userBubble, versionRow, warnNote } from "@/components/admin/prompt-lab/lab-ui";
 import { pillButton, plainButton, primaryButton, StatusPill } from "@/components/admin/companies/company-info";
 import { api, ApiError, errorMessage } from "@/lib/api";
+import type { Qualification } from "@/lib/lead-qualification";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 
 type Draft = {
@@ -101,7 +102,6 @@ type Diagnostics = {
   companyName: string;
   timezone: string;
   kbChunkCount: number;
-  retrievalMethod: string | null;
   slotCount: number;
   latencyMs: number;
   characters: number;
@@ -116,6 +116,10 @@ type ChatMessage = {
   handoffReason?: string | null;
   optout?: boolean;
   usedKb?: boolean | null;
+  showCalendar?: boolean;
+  preferredName?: string | null;
+  qualification?: Qualification | null;
+  openQuestion?: { question: string; community: string | null } | null;
   diagnostics?: Diagnostics;
   retrieved?: RetrievedChunk[];
 };
@@ -192,6 +196,9 @@ export default function PromptLabPage() {
   const [warnings, setWarnings] = useState<string[]>([]);
 
   const [leadFirstName, setLeadFirstName] = useState("Dana");
+  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
+  const [testCompanyId, setTestCompanyId] = useState("");
+  const [testChannel, setTestChannel] = useState("WEBCHAT");
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -252,6 +259,7 @@ export default function PromptLabPage() {
       const lab = await api.get<any>("/api/admin/prompt-lab");
       setDefaults(lab.defaults);
       setPlaceholders(lab.placeholders || []);
+      setCompanies(lab.companies || []);
       setVersions(lab.versions || []);
       setLive(lab.live || null);
       setTableReady(lab.tableReady !== false);
@@ -361,6 +369,8 @@ export default function PromptLabPage() {
       const data = await api.post<any>("/api/admin/prompt-lab/chat", {
         draft,
         leadFirstName,
+        companyId: testCompanyId,
+        channel: testChannel,
         messages: transcript.map((m) => ({ role: m.role, content: m.content })),
       });
       setMessages((prev) => [
@@ -374,6 +384,10 @@ export default function PromptLabPage() {
           handoffReason: data.handoff_reason,
           optout: data.optout_request,
           usedKb: data.used_kb,
+          showCalendar: data.show_calendar,
+          preferredName: data.preferred_name,
+          qualification: data.qualification,
+          openQuestion: data.open_question,
           diagnostics: data.diagnostics,
           retrieved: data.retrieved || [],
         },
@@ -396,6 +410,8 @@ export default function PromptLabPage() {
       const data = await api.post<any>("/api/admin/prompt-lab/preview", {
         draft,
         leadFirstName,
+        companyId: testCompanyId,
+        channel: testChannel,
         question: lastUser?.content || "",
       });
       setPreviewText(data.system || "");
@@ -921,10 +937,9 @@ export default function PromptLabPage() {
             icon={MessagesSquare}
             title="Test conversation"
             hint={
-              <>
-                Runs as the website widget: short, snappy replies, and times offered sooner because
-                the visitor is on the site right now. Answers use the <strong>platform knowledge base</strong>, not any single company&apos;s own KB.
-              </>
+              testCompanyId
+                ? "Answers use the platform knowledge base plus this builder's own knowledge base and homes for sale."
+                : "Answers use the platform knowledge base only, with no builder's knowledge base or homes."
             }
             aside={
               <Button variant="outline" className={pillButton} onClick={() => setMessages([])} disabled={!messages.length}>
@@ -933,6 +948,33 @@ export default function PromptLabPage() {
             }
           />
           <div className="flex shrink-0 flex-wrap items-end gap-2.5">
+            <div className="min-w-40 flex-1 space-y-1.5">
+              <Label htmlFor="b2c-lab-builder">Builder</Label>
+              <select
+                id="b2c-lab-builder"
+                className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                value={testCompanyId}
+                onChange={(e) => { setTestCompanyId(e.target.value); setMessages([]); }}
+                disabled={sending}
+              >
+                <option value="">Platform KB only</option>
+                {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div className="min-w-32 flex-1 space-y-1.5">
+              <Label htmlFor="b2c-lab-channel">Channel</Label>
+              <select
+                id="b2c-lab-channel"
+                className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                value={testChannel}
+                onChange={(e) => { setTestChannel(e.target.value); setMessages([]); }}
+                disabled={sending}
+              >
+                <option value="WEBCHAT">Web chat</option>
+                <option value="SMS">Text (SMS)</option>
+                <option value="EMAIL">Email</option>
+              </select>
+            </div>
             <div className="min-w-40 flex-1 space-y-1.5">
               <Label htmlFor="b2c-lab-lead">Lead</Label>
               <Input
@@ -951,7 +993,7 @@ export default function PromptLabPage() {
             <div className={chatBox}>
               {messages.length === 0 && (
                 <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-                  Send a message as a visitor on the site. Nothing here creates a lead or books a
+                  Send a message as a buyer. Nothing here creates a lead or books a
                   slot.
                 </p>
               )}
@@ -987,11 +1029,26 @@ export default function PromptLabPage() {
                       <div className="mt-2 border-t border-border/60 pt-1.5 text-[11px] text-muted-foreground">
                         {m.diagnostics.characters} chars · {m.diagnostics.latencyMs}ms ·{" "}
                         {m.diagnostics.kbChunkCount} KB chunk
-                        {m.diagnostics.kbChunkCount === 1 ? "" : "s"}
-                        {m.diagnostics.retrievalMethod ? ` (${m.diagnostics.retrievalMethod})` : ""} ·{" "}
+                        {m.diagnostics.kbChunkCount === 1 ? "" : "s"} ·{" "}
                         {m.diagnostics.slotCount} slot
                         {m.diagnostics.slotCount === 1 ? "" : "s"}
                         {m.usedKb ? " · used KB" : ""}
+                        {m.showCalendar && testChannel === "WEBCHAT" ? " · calendar opens here" : ""}
+                        {m.preferredName ? ` · preferred name: ${m.preferredName}` : ""}
+                      </div>
+                    )}
+                    {m.openQuestion && (
+                      <div className="mt-1 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                        Would be logged as an open question: {m.openQuestion.question}
+                      </div>
+                    )}
+                    {m.qualification && (
+                      <div className="mt-1 text-[10px] text-muted-foreground">
+                        Readiness {m.qualification.readiness}/10 · Confidence {m.qualification.confidence}%
+                        {m.qualification.salespersonFlag ? " · Salesperson flag" : ""}
+                        {m.qualification.reason ? ` · ${m.qualification.reason}` : ""}
+                        <br />
+                        Known: {m.qualification.collected.join(", ") || "none"}. Unknown: {m.qualification.unknown.join(", ") || "none"}.
                       </div>
                     )}
 
@@ -1050,8 +1107,8 @@ export default function PromptLabPage() {
               <Input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Type as a visitor on the website…"
-                aria-label="Message from the visitor"
+                placeholder="Type as a buyer…"
+                aria-label="Message from the buyer"
                 className="h-10 rounded-xl"
                 disabled={sending}
               />

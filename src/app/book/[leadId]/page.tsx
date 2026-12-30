@@ -7,7 +7,7 @@ import { api, ApiError, isSlotTaken } from "@/lib/api";
 
 type Slot = { iso: string; label: string };
 type BookingData = {
-  lead: { firstName: string; lastName: string };
+  lead: { firstName: string; lastName: string; hasPhone?: boolean };
   company: { name: string };
   timezone: string;
   slotDuration: number;
@@ -21,6 +21,8 @@ export default function PublicBookingPage({ params }: { params: Promise<{ leadId
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [selected, setSelected] = useState<string>("");
+  const [isCall, setIsCall] = useState(false);
+  const [phone, setPhone] = useState("");
   const [booking, setBooking] = useState(false);
   const [confirmed, setConfirmed] = useState<{ label: string; manageToken: string } | null>(
     null
@@ -47,8 +49,8 @@ export default function PublicBookingPage({ params }: { params: Promise<{ leadId
       const result = await api.post<{ appointment: { manageToken: string } }>("/api/sales/scheduling/public/book", {
         bookingToken,
         startTime: selected,
-        locationType: "ONSITE",
-        title: "Model Home Visit",
+        locationType: isCall ? "PHONE" : "ONSITE",
+        ...(isCall && phone ? { phone } : {}),
       });
       const slot = data?.slots.find((s) => s.iso === selected);
       setConfirmed({
@@ -100,6 +102,8 @@ export default function PublicBookingPage({ params }: { params: Promise<{ leadId
     );
   }
 
+  const needsPhone = isCall && !data.lead.hasPhone;
+
   // Group slots by day (label is already in the correct timezone).
   const groups: { day: string; slots: { iso: string; time: string }[] }[] = [];
   for (const s of data.slots) {
@@ -116,12 +120,38 @@ export default function PublicBookingPage({ params }: { params: Promise<{ leadId
     <Shell companyName={data.company.name}>
       <div className="mb-5">
         <h2 className="text-lg font-bold text-[#0F3B3D] dark:text-white flex items-center gap-2">
-          <CalendarDays className="h-5 w-5 text-[#b48c3c]" /> Book your visit
+          <CalendarDays className="h-5 w-5 text-[#b48c3c]" /> Book your {isCall ? "call" : "visit"}
         </h2>
         <p className="text-sm text-slate-500 mt-1">
           Hi {data.lead.firstName}, pick a time that works for you. Times shown in your local timezone ({data.timezone}).
-          Each visit is {data.slotDuration} minutes.
+          Each visit or call is {data.slotDuration} minutes.
         </p>
+        <fieldset className="mt-4 flex gap-5 text-sm text-slate-700 dark:text-slate-300">
+          <legend className="sr-only">Visit or phone call</legend>
+          {[false, true].map((call) => (
+            <label key={String(call)} className="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name="visitType"
+                checked={isCall === call}
+                onChange={() => setIsCall(call)}
+                className="accent-[#0F3B3D]"
+              />
+              {call ? "Phone call" : "Visit in person"}
+            </label>
+          ))}
+        </fieldset>
+        {needsPhone && (
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+1 phone we should call"
+            aria-label="Phone number to call"
+            autoComplete="tel"
+            className="mt-3 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+          />
+        )}
       </div>
 
       {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2 mb-4">{error}</p>}
@@ -157,7 +187,7 @@ export default function PublicBookingPage({ params }: { params: Promise<{ leadId
 
       <button
         onClick={book}
-        disabled={!selected || booking}
+        disabled={!selected || booking || (needsPhone && !phone.trim())}
         className="w-full mt-6 bg-[#b48c3c] text-white py-3 rounded-lg font-semibold text-sm disabled:opacity-50"
       >
         {booking ? "Booking…" : "Confirm Booking"}

@@ -18,12 +18,22 @@ import {
   getKbRetrievalStatus,
 } from "../controllers/kb.controller.js";
 
+import {
+  listOpenQuestions,
+  answerOpenQuestion,
+  dismissOpenQuestion,
+} from "../controllers/open-questions.controller.js";
+
 const router = Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
+const upload = multer({ defParamCharset: "utf8", storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
 const uploadKbFile = handleUploadErrors(upload.single("file"));
 
 const staff = requireRoles(["ADMIN", "STAFF"]);
 const canManage = requirePermission("kb.manage");
+
+router.get("/open-questions", requireAuth, staff, listOpenQuestions);
+router.post("/open-questions/:id/answer", requireAuth, staff, canManage, answerOpenQuestion);
+router.post("/open-questions/:id/dismiss", requireAuth, staff, canManage, dismissOpenQuestion);
 
 router.get("/", requireAuth, getSalesKB);
 router.post("/search", requireAuth, searchSalesKB);

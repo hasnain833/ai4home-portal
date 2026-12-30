@@ -622,6 +622,7 @@ export const bulkImport = async (req, res) => {
             where: { id: existing.id },
             data: {
               ...leadData,
+              ...(leadData.customFields ? { customFields: { ...(existing.customFields || {}), ...leadData.customFields } } : {}),
               source: "SALESFORCE",
             },
           });

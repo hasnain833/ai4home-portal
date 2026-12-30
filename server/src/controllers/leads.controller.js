@@ -35,6 +35,15 @@ async function distinctLeadTags({ companyId, ownerId, includeArchived }) {
   return rows.map((r) => r.tag).filter(Boolean);
 }
 
+/** The agent's scores and notes are for the sales team, so a homeowner looking at their own lead doesn't get them. */
+function hideScores(lead, user) {
+  if (user.role.toUpperCase() !== "HOMEOWNER" || !lead.customFields) return lead;
+  return {
+    ...lead,
+    customFields: { ...lead.customFields, qualification: undefined, aiConversationSummary: undefined, trustOrHesitation: undefined },
+  };
+}
+
 export const getLeads = async (req, res) => {
   const search = qs(req.query.search);
   const status = qs(req.query.status, "all");
@@ -116,7 +125,7 @@ export const getLeads = async (req, res) => {
 
   return res.json({
     leads: leads.map(({ appointments, ...lead }) => ({
-      ...lead,
+      ...hideScores(lead, req.user),
       upcomingAppointment: appointments[0] || null,
     })),
     total,
@@ -201,7 +210,7 @@ export const getLead = async (req, res) => {
     sharedNumberOptOut = rows.some((r) => r.companyId === null) && !rows.some((r) => r.companyId === companyId);
   }
 
-  return res.json({ lead: { ...lead, sharedNumberOptOut }, agents, statuses: DEFAULT_LEAD_STATUSES });
+  return res.json({ lead: { ...hideScores(lead, req.user), sharedNumberOptOut }, agents, statuses: DEFAULT_LEAD_STATUSES });
 };
 
 export const createLead = async (req, res) => {

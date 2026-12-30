@@ -39,10 +39,14 @@ export interface HomeCard {
   photos: string[];
 }
 
+type VisitType = "VIRTUAL" | "ONSITE" | "PHONE";
+
+const VISIT_LABELS: Record<string, string> = { ONSITE: "On site", VIRTUAL: "Virtual", PHONE: "Phone call" };
+
 interface PendingBooking {
   slotIso: string;
   label: string;
-  locationType: "VIRTUAL" | "ONSITE";
+  locationType: VisitType;
 }
 
 interface Booked {
@@ -60,6 +64,8 @@ interface Message {
   booked?: Booked | null;
   // Open times for the pop-up calendar, when the agent invited the visitor to pick one.
   slots?: Slot[];
+  // What they were asking to book when those times were offered.
+  visitType?: VisitType;
 }
 
 interface SalesChatProps {
@@ -167,7 +173,7 @@ function HomeCardView({ home, themeColor, onOpen }: { home: HomeCard; themeColor
             {[home.planName && planLabel(home.planName), home.moveIn && `Move-in ${home.moveIn}`].filter(Boolean).join(" · ")}
           </p>
         )}
-        <p className="pt-1 text-[11px] font-semibold" style={{ color: themeColor }}>View details →</p>
+        <p className="pt-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200">View details →</p>
       </div>
     </button>
   );
@@ -350,17 +356,28 @@ function BookingForm({
   prefill,
   themeColor,
   homes,
+  insights,
+  messages,
+  consent,
   onBooked,
 }: {
   pending: PendingBooking;
   prefill: { name: string; email: string; phone: string } | null;
   themeColor: string;
   homes: string[];
+  insights: unknown;
+  messages: Message[];
+  consent: { email: string; sms: string } | null;
   onBooked: (reply: string, booked: Booked | null) => void;
 }) {
   const [name, setName] = useState(prefill?.name || "");
   const [email, setEmail] = useState(prefill?.email || "");
   const [phone, setPhone] = useState(prefill?.phone || "");
+  const [locationType, setLocationType] = useState<VisitType>(pending.locationType);
+  const isCall = locationType === "PHONE";
+  const inPerson: VisitType = pending.locationType === "VIRTUAL" ? "VIRTUAL" : "ONSITE";
+  const [emailOptIn, setEmailOptIn] = useState(false);
+  const [smsOptIn, setSmsOptIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -371,10 +388,15 @@ function BookingForm({
     try {
       const data = await api.post<{ reply: string; booked?: Parameters<typeof onBooked>[1] }>("/api/sales/chat/book", {
         ...pending,
+        locationType,
         name,
         email,
         phone,
         homes,
+        emailOptIn,
+        smsOptIn: smsOptIn && !!phone.trim(),
+        insights,
+        messages: messages.map((m) => ({ role: m.role, content: m.content })),
       });
       onBooked(data.reply, data.booked || null);
     } catch (err) {
@@ -400,13 +422,43 @@ function BookingForm({
   return (
     <form onSubmit={submit} className="ml-8 w-full max-w-sm space-y-2 rounded-2xl border border-[#dbe8ef] bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <p className="flex items-center gap-2 text-sm font-semibold text-[#0e2438] dark:text-slate-100">
-        <CalendarPlus className="h-4 w-4" style={{ color: themeColor }} />
-        {pending.label} · {pending.locationType === "ONSITE" ? "On site" : "Virtual"}
+        <CalendarPlus className="h-4 w-4 text-slate-700 dark:text-slate-200" />
+        {pending.label} · {VISIT_LABELS[locationType]}
       </p>
-      <p className="text-xs text-[#7890a3] dark:text-slate-400">Who is this visit for?</p>
+      <fieldset className="flex gap-4 text-xs text-slate-700 dark:text-slate-300">
+        <legend className="sr-only">Visit or phone call</legend>
+        {[inPerson, "PHONE" as const].map((type) => (
+          <label key={type} className="flex cursor-pointer items-center gap-1.5">
+            <input
+              type="radio"
+              name="locationType"
+              checked={locationType === type}
+              onChange={() => setLocationType(type)}
+              style={{ accentColor: themeColor }}
+            />
+            {type === "PHONE" ? "Phone call" : type === "VIRTUAL" ? "Virtual visit" : "Visit in person"}
+          </label>
+        ))}
+      </fieldset>
+      <p className="text-xs text-[#7890a3] dark:text-slate-400">Who is this {isCall ? "call" : "visit"} for?</p>
       <input className={field} style={ring} placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />
       <input className={field} style={ring} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-      <input className={field} style={ring} type="tel" placeholder="+1 phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
+      <input className={field} style={ring} type="tel" placeholder={isCall ? "+1 phone we should call" : "+1 phone (optional)"} value={phone} onChange={(e) => setPhone(e.target.value)} required={isCall} autoComplete="tel" />
+      {consent && (
+        <div className="space-y-1.5 text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+          <label className="flex items-start gap-2">
+            <input type="checkbox" className="mt-0.5 shrink-0" checked={emailOptIn} onChange={(e) => setEmailOptIn(e.target.checked)} />
+            <span>{consent.email}</span>
+          </label>
+          {phone.trim() && (
+            <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-0.5 shrink-0" checked={smsOptIn} onChange={(e) => setSmsOptIn(e.target.checked)} />
+              <span>{consent.sms}</span>
+            </label>
+          )}
+          <p className="text-slate-500 dark:text-slate-400">Optional. Without it, reminders can&apos;t be sent.</p>
+        </div>
+      )}
       {error && <p className="text-xs text-rose-600">{error}</p>}
       <button
         type="submit"
@@ -432,6 +484,9 @@ export default function SalesChat({
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [openHome, setOpenHome] = useState<HomeCard | null>(null);
   const [prefill, setPrefill] = useState<{ name: string; email: string; phone: string } | null>(null);
+  // What the agent has learned so far. Kept here because nothing is stored until a visit is booked.
+  const [insights, setInsights] = useState<unknown>(null);
+  const [consent, setConsent] = useState<{ email: string; sms: string } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -486,13 +541,17 @@ export default function SalesChat({
           content: m.content,
           homeIds: (m.homes || []).map((h) => h.id),
         })),
+        insights,
       });
 
+      setInsights(data.insights || null);
+      setConsent(data.consent || null);
       if (data.contactPrefill) setPrefill(data.contactPrefill);
       appendAgent(data.reply, {
         homes: Array.isArray(data.homes) ? data.homes : [],
         pendingBooking: data.pendingBooking || null,
         slots: Array.isArray(data.slots) ? data.slots : [],
+        visitType: data.visitType,
       });
     } catch (error) {
       // The server's own reason when it gave one; a dropped connection gets the friendly line.
@@ -536,6 +595,7 @@ export default function SalesChat({
             onClick={() => {
               setMessages([]);
               setInput("");
+              setInsights(null);
             }}
             aria-label="Start a new conversation"
             title="New conversation"
@@ -581,8 +641,8 @@ export default function SalesChat({
               {msg.booked && (
                 <div className="ml-8 inline-flex w-fit items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
                   <CalendarCheck className="h-4 w-4" />
-                  Visit booked{msg.booked.leadName ? ` for ${msg.booked.leadName}` : ""} — {msg.booked.when}
-                  {msg.booked.locationType === "ONSITE" ? " (on site)" : " (virtual)"}
+                  {msg.booked.locationType === "PHONE" ? "Call" : "Visit"} booked{msg.booked.leadName ? ` for ${msg.booked.leadName}` : ""} — {msg.booked.when}
+                  {msg.booked.locationType !== "PHONE" && ` (${(VISIT_LABELS[msg.booked.locationType] || "On site").toLowerCase()})`}
                 </div>
               )}
 
@@ -594,7 +654,7 @@ export default function SalesChat({
                     setMessages((prev) =>
                       prev.map((m) =>
                         m.id === msg.id
-                          ? { ...m, pendingBooking: { slotIso: slot.iso, label: slot.label, locationType: "ONSITE" } }
+                          ? { ...m, pendingBooking: { slotIso: slot.iso, label: slot.label, locationType: msg.visitType || "ONSITE" } }
                           : m,
                       ),
                     )
@@ -608,6 +668,9 @@ export default function SalesChat({
                   prefill={prefill}
                   themeColor={themeColor}
                   homes={homesDiscussed}
+                  insights={insights}
+                  messages={messages}
+                  consent={consent}
                   onBooked={(reply, booked) => {
                     // The form has done its job; the confirmation replaces it.
                     setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, pendingBooking: null } : m)));

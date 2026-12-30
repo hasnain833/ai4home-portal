@@ -1,5 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { computeAvailableSlots, formatSlotLabel } from "../lib/scheduling.js";
+import { passedReminderFlags } from "../lib/sales-reminders.js";
 import { getLeadTimezone } from "../lib/timezone.js";
 import { MailService } from "./mail-service.js";
 import { sendSms, smsSent } from "./sms.service.js";
@@ -27,6 +28,8 @@ const DEFAULTS = {
 };
 
 const MIN_LEAD_MINUTES = 60;
+/** How far ahead buyers can book, and enough slots to cover all of it. */
+export const BOOKING_WINDOW = { days: 60, limit: 1500 };
 
 export async function getAvailabilitySetting(companyId) {
   const existing = await prisma.availabilitySetting.findUnique({ where: { companyId } });
@@ -101,7 +104,7 @@ export async function bookSlot({
   if (!resolvedAgentId) return { success: false, reason: "No agent available to assign" };
 
   if (bookedVia !== "STAFF") {
-    const days = Math.min(60, Math.ceil((start.getTime() - Date.now()) / 86_400_000) + 1);
+    const days = Math.min(BOOKING_WINDOW.days, Math.ceil((start.getTime() - Date.now()) / 86_400_000) + 1);
     const offered = await getAvailableSlots({ companyId: lead.companyId, agentId: resolvedAgentId, days, limit: 5000 });
     if (!offered.some((slot) => slot.iso === start.toISOString())) {
       return { success: false, conflict: true, reason: "That time is not available. Please pick another." };
@@ -127,6 +130,7 @@ export async function bookSlot({
         bookedVia,
         notes,
         leadTimezone: tz,
+        ...passedReminderFlags(start, tz),
         ...appointmentTokenData(),
       },
     });
@@ -218,6 +222,7 @@ export async function rescheduleAppointment({ appointmentId, rescheduleToken, ne
   const duration = durationMinutes || appt.durationMinutes || 30;
   const end = new Date(start.getTime() + duration * 60000);
 
+  const tz = appt.leadTimezone || (await getAvailabilitySetting(appt.lead.companyId)).timezone;
   let updated;
   try {
     updated = await prisma.salesAppointment.update({
@@ -227,8 +232,7 @@ export async function rescheduleAppointment({ appointmentId, rescheduleToken, ne
         endTime: end,
         durationMinutes: duration,
         status: "CONFIRMED",
-        reminder24Sent: false,
-        reminder1Sent: false,
+        ...passedReminderFlags(start, tz),
       },
     });
   } catch (e) {
@@ -237,7 +241,6 @@ export async function rescheduleAppointment({ appointmentId, rescheduleToken, ne
     return { success: false, reason: "Could not reschedule" };
   }
 
-  const tz = appt.leadTimezone || (await getAvailabilitySetting(appt.lead.companyId)).timezone;
   await sendConfirmations(appt.lead, updated, tz).catch(() => { });
   void pushAppointmentToSalesforce(updated.id);
   await notifySalesAppointment("RESCHEDULED", { ...updated, lead: appt.lead }, { previousTime: appt.time });

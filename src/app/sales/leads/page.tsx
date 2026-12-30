@@ -72,6 +72,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import LeadFormEmbedDialog from "@/components/sales/LeadFormEmbedDialog";
 import { api, errorMessage } from "@/lib/api";
+import { FLAG_HINT, type Qualification } from "@/lib/lead-qualification";
 import { cn } from "@/lib/utils";
 
 // Design (Sales Hub 03): pill colours per status and shared card style. Display only.
@@ -124,6 +125,7 @@ interface Lead {
   consentSource?: string | null;
   consentTimestamp?: string | null;
   createdAt: string;
+  customFields?: { qualification?: Qualification | null } | null;
   owner?: { name: string; email: string } | null;
   upcomingAppointment?: {
     id: string;
@@ -951,11 +953,12 @@ export default function LeadsPage() {
                   <Table className="min-w-250 table-fixed">
                     <TableHeader>
                       <TableRow>
-                        <TableHead className="w-[21%] pl-5 md:pl-[22px] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Prospect Name</TableHead>
-                        <TableHead className="w-[22%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Email</TableHead>
-                        <TableHead className="w-[13%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Phone</TableHead>
+                        <TableHead className="w-[19%] pl-5 md:pl-[22px] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Prospect Name</TableHead>
+                        <TableHead className="w-[20%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Email</TableHead>
+                        <TableHead className="w-[12%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Phone</TableHead>
                         <TableHead className="w-[12%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Status</TableHead>
-                        <TableHead className="w-[14%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Opt-in Consent</TableHead>
+                        <TableHead className="w-[12%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Opt-in Consent</TableHead>
+                        {!isHomeowner && <TableHead className="w-[10%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Readiness</TableHead>}
                         <TableHead className="w-[12%] px-3 pt-2 pb-2.5 text-left text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase">Assigned agent</TableHead>
                         <TableHead className="w-[6%] px-3 pt-2 pr-5 pb-2.5 text-right text-[10.5px] font-semibold tracking-[0.1em] text-[#7890a3] uppercase md:pr-[22px]">Action</TableHead>
                       </TableRow>
@@ -1017,6 +1020,21 @@ export default function LeadsPage() {
                               </span>
                             </div>
                           </TableCell>
+                          {!isHomeowner && (
+                            <TableCell className="px-3 py-[13px] align-middle text-[13px]">
+                              {lead.customFields?.qualification ? (
+                                <div className="space-y-0.5" title={lead.customFields.qualification.reason || undefined}>
+                                  <p className="font-semibold">{lead.customFields.qualification.readiness}/10</p>
+                                  <p className="text-[11px] text-muted-foreground">{lead.customFields.qualification.confidence}% confidence</p>
+                                  {lead.customFields.qualification.salespersonFlag && (
+                                    <p className="text-[11px] font-semibold text-[#a15c07] dark:text-amber-300" title={FLAG_HINT}>Ready for sales</p>
+                                  )}
+                                </div>
+                              ) : (
+                                "—"
+                              )}
+                            </TableCell>
+                          )}
                           <TableCell className="px-3 py-[13px] align-middle text-[13px] text-[#3d5468] dark:text-muted-foreground">
                             {lead.upcomingAppointment ? (
                               lead.upcomingAppointment.agent?.role === "STAFF" ? (

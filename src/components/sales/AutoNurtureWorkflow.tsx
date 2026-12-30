@@ -81,7 +81,7 @@ const VARIANTS = {
       { icon: UserPlus, title: "New lead arrives", text: "From your website form, a manual entry, or a CSV import. They're enrolled instantly; no setup needed." },
       { icon: Zap, title: "Instant follow-up", text: "An SMS within a minute and an email within two, then scheduled touches across five phases." },
       { icon: Bot, title: "AI takes over on reply", text: "When a lead replies, the AI sales agent answers from your knowledge base and books the visit. Replying or booking ends the sequence." },
-      { icon: ShieldCheck, title: "Compliant by default", text: "Texts only go to leads with SMS consent, sends respect quiet hours, and STOP or unsubscribe is honoured immediately." },
+      { icon: ShieldCheck, title: "Compliant by default", text: "Texts only go to leads with SMS consent, quiet hours apply when you turn them on, and STOP or unsubscribe is honoured immediately." },
     ],
     mergeFields: "{{firstName}}, {{companyName}}, {{city}}, {{bookingLink}}.",
     smsNote: " Your company name and the opt-out line are added automatically.",

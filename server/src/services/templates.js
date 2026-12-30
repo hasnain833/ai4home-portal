@@ -1,5 +1,6 @@
 import { priorityLabel } from "../lib/warranty-classify.js";
 import { escapeHtml } from "../lib/utils.js";
+import { VISIT_TYPES, visitType } from "../lib/scheduling.js";
 import { ticketRef as formatTicketRef } from "../lib/ticket-number.js";
 
 const COLORS = {
@@ -379,7 +380,7 @@ export const Templates = {
       row("Appointment", esc(details.title)),
       row(kind === "CANCELLED" ? "Was" : "When", esc(details.when)),
       row("Previously", kind === "RESCHEDULED" ? esc(details.previousWhen) : ""),
-      row("Type", details.locationType === "ONSITE" ? "On site" : "Virtual"),
+      row("Type", VISIT_TYPES[visitType(details.locationType)].label),
       row("Notes", esc(details.notes).replace(/\n/g, "<br>")),
       row("Booked via", esc(details.bookedVia), true),
     ].join("");
@@ -850,6 +851,18 @@ export const Templates = {
     return wrapEmail(content, companyName || "Scheduling", companyName || "Aiforhomebuilder", COLORS.primary, {
       replyable: true,
     });
+  },
+
+  getOpenQuestionEmail: ({ question, community, channel, leadName, url }) => {
+    const content = `
+      <p style="margin-top: 0;">A buyer asked something the sales agent could not answer from your knowledge base.</p>
+      <p><strong>Question:</strong> ${escapeHtml(question)}</p>
+      ${community ? `<p><strong>Community:</strong> ${escapeHtml(community)}</p>` : ""}
+      <p><strong>Asked by:</strong> ${escapeHtml(leadName || "a website visitor")} (${escapeHtml(channel)})</p>
+      <p>Add the answer once. The agent will use it from then on, and the buyer is told if they agreed to be contacted.</p>
+      ${emailButton(url, "Answer this question")}
+    `;
+    return wrapEmail(content, "A buyer question needs an answer", "Aiforhomebuilder", "#b48c3c");
   },
 
   getEscalationEmail: (leadName, contactInfo, reason) => {

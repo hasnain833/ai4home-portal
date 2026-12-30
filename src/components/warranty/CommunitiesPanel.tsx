@@ -25,13 +25,15 @@ export interface CommunityInfo {
   propertyCount: number;
   /** Sales homes not marked SOLD. */
   salesHomeCount: number;
+  /** Sales homes marked SOLD. */
+  soldSalesHomeCount?: number;
   kbCount: number;
   isFull: boolean;
 }
 
 export const COMMUNITY_TYPE_LABELS: Record<CommunityType, string> = {
-  UNIT_HOMES: "Unit Homes",
-  SHARED_HOMES: "Shared Homes",
+  UNIT_HOMES: "Single-Family Detached",
+  SHARED_HOMES: "Single-Family Attached",
 };
 
 /** Header name in the file -> field name the import endpoint expects. */

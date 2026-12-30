@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { getAuthenticatedClient } from "./salesforce-service.js";
 import { maybeAlertOnSyncFailure } from "../lib/sync-alerts.js";
+import { VISIT_TYPES, visitType } from "../lib/scheduling.js";
 
 export async function writeBackLeadToSalesforce(companyId, leadId, changedFields) {
   try {
@@ -177,7 +178,7 @@ export async function pushAppointmentToSalesforce(appointmentId) {
       Subject: appt.title,
       StartDateTime: start.toISOString(),
       EndDateTime: end.toISOString(),
-      Location: appt.locationType === "VIRTUAL" ? "Virtual" : "On site",
+      Location: VISIT_TYPES[visitType(appt.locationType)].label,
       Description: [
         appt.notes,
         `Booked by the AI4HB Sales Agent.\nFull conversation and details: ${leadLink(appt.leadId)}`,
@@ -195,6 +196,35 @@ export async function pushAppointmentToSalesforce(appointmentId) {
   } catch (err) {
     console.error("[Salesforce Push] Event write failed:", err?.message || err);
     if (companyId) await logPush(companyId, false, `Event write failed: ${err?.message || err}`);
+  }
+}
+
+/** Adds the conversation summary to the Salesforce Lead as a completed Task, so nothing a rep wrote is overwritten. */
+export async function pushSummaryToSalesforce(companyId, leadId) {
+  try {
+    const client = await pushClient(companyId);
+    if (!client) return;
+    const whoId = await pushLeadToSalesforce(companyId, leadId, client);
+    if (!whoId) return;
+
+    const { customFields } = await prisma.lead.findUnique({ where: { id: leadId }, select: { customFields: true } });
+    const q = customFields?.qualification;
+    const taskId = await client.createRecord("Task", {
+      WhoId: whoId,
+      Subject: "AI4HB Sales Agent: conversation summary",
+      Status: "Completed",
+      ActivityDate: new Date().toISOString().slice(0, 10),
+      Description: [
+        customFields?.aiConversationSummary,
+        customFields?.nextPromisedAction && `Next step: ${customFields.nextPromisedAction}`,
+        q && `Readiness: ${q.readiness}/10${q.reason ? ` (${q.reason})` : ""}\nConfidence: ${q.confidence}%\nKnown: ${q.collected.join(", ") || "nothing yet"}\nStill to ask: ${q.unknown.join(", ") || "nothing"}\nFlagged for a salesperson: ${q.salespersonFlag ? "yes" : "no"}`,
+        `Full conversation and details: ${leadLink(leadId)}`,
+      ].filter(Boolean).join("\n\n"),
+    });
+    await logPush(companyId, true, `Created Salesforce Task ${taskId} with a conversation summary`);
+  } catch (err) {
+    console.error("[Salesforce Push] Summary write failed:", err?.message || err);
+    await logPush(companyId, false, `Summary write failed: ${err?.message || err}`);
   }
 }
 

@@ -6,6 +6,7 @@ import PortalLayout from "@/components/layout/PortalLayout";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { SALES_PERMISSION } from "@/lib/sales-permissions";
 import { Button } from "@/components/ui/button";
+import OpenQuestionsCard from "@/components/sales/OpenQuestionsCard";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -212,6 +213,8 @@ export default function SalesKnowledgeBasePage() {
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
             </Button>
           </div>
+
+          <OpenQuestionsCard onAnswered={loadDocs} />
 
           {/* Uploader */}
           <section className={`${designCard} p-5 md:p-[22px]`}>

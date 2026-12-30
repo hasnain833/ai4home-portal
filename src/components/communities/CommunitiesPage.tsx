@@ -92,12 +92,35 @@ export default function CommunitiesPage({ workspace }: { workspace: "warranty" |
   };
 
   const remove = async (c: CommunityInfo) => {
+    const sold = c.soldSalesHomeCount ?? 0;
+    const homes = c.salesHomeCount + sold;
+    const homesText = `${homes} sales home${homes === 1 ? "" : "s"}`;
+    let deleteHomes = false;
     const ok = await confirm({
       title: `Delete ${c.name}?`,
-      confirmText: "Delete",
+      description: homes + c.propertyCount > 0 && (
+        <>
+          Its homes are kept, without a community. You can give them another one later.
+          {homes > 0 && (
+            <label className="mt-3 flex items-start gap-2">
+              <input type="checkbox" className="mt-1 shrink-0" onChange={(e) => { deleteHomes = e.target.checked; }} />
+              <span>
+                Also permanently delete its {homesText} ({c.salesHomeCount} not sold, {sold} sold) and their photos. This cannot be undone.
+              </span>
+            </label>
+          )}
+          {c.propertyCount > 0 && (
+            <span className="mt-3 block">
+              The {c.propertyCount} warranty home{c.propertyCount === 1 ? "" : "s"}, with homeowners and tickets, always stay.
+            </span>
+          )}
+        </>
+      ),
+      confirmText: "Delete community",
       destructive: true,
     });
-    if (ok) await send(`${api}/${c.id}`, { method: "DELETE" }, "Community deleted");
+    // The count goes along so the server refuses if homes were added since this page loaded.
+    if (ok) await send(`${api}/${c.id}${deleteHomes ? `?salesHomes=${homes}` : ""}`, { method: "DELETE" }, "Community deleted");
   };
 
   return (
@@ -181,7 +204,8 @@ export default function CommunitiesPage({ workspace }: { workspace: "warranty" |
           ) : (
             <div className="grid grid-cols-1 gap-[22px] sm:grid-cols-2 lg:grid-cols-3">
               {shown.map((c) => {
-                const inUse = c.propertyCount > 0 || c.salesHomeCount > 0 || c.kbCount > 0;
+                // Without its community a KB document would apply to every community, so those go first.
+                const inUse = c.kbCount > 0;
                 return (
                   <section key={c.id} className={`${designCard} flex flex-col gap-4 p-5 md:p-[22px]`}>
                     <div className="flex items-start gap-3">
@@ -216,7 +240,7 @@ export default function CommunitiesPage({ workspace }: { workspace: "warranty" |
                       <button
                         onClick={() => remove(c)}
                         disabled={busy || inUse}
-                        title={inUse ? "Move or remove its homes and KB documents before deleting" : "Delete community"}
+                        title={inUse ? "Move or delete its knowledge base documents first" : "Delete community"}
                         aria-label={`Delete ${c.name}`}
                         className="shrink-0 rounded-full p-1.5 text-[#7890a3] transition-colors hover:bg-[#fdecea] hover:text-[#b42318] disabled:opacity-30"
                       >

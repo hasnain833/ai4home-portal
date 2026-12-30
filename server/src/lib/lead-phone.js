@@ -9,6 +9,15 @@ export function toE164(value) {
   return /^1[2-9]\d{9}$/.test(withCountry) ? `+${withCountry}` : undefined;
 }
 
+/** The first +1 number written in a message, or null. */
+export function phoneFromText(text) {
+  for (const candidate of String(text ?? "").match(/\+?\d[\d\s().-]{8,}\d/g) || []) {
+    const phone = toE164(candidate);
+    if (phone) return phone;
+  }
+  return null;
+}
+
 export function leadPhoneError(message, status) {
   return Object.assign(new Error(message), { status, expose: true, code: status === 409 ? "LEAD_PHONE_CONFLICT" : "LEAD_PHONE_INVALID" });
 }

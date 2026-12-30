@@ -20,6 +20,7 @@ import {
   Save,
   RefreshCw,
   Video,
+  Phone,
   CalendarCheck,
   CalendarDays,
   CalendarClock,
@@ -468,6 +469,9 @@ export default function AppointmentsPage() {
                             <div className="flex items-center gap-1.5">
                               {appt.locationType === "VIRTUAL" && (
                                 <Video className="h-3.5 w-3.5 text-[#7890a3]" />
+                              )}
+                              {appt.locationType === "PHONE" && (
+                                <Phone className="h-3.5 w-3.5 text-slate-400" />
                               )}
                               {appt.title}
                             </div>

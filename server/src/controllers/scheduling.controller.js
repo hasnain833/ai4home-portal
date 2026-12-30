@@ -8,8 +8,11 @@ import {
   resolveAgentId,
   leadTimezone,
   AVAILABILITY_DEFAULTS,
+  BOOKING_WINDOW,
 } from "../services/scheduling-service.js";
-import { clampMaxTurns } from "../inngest/functions/appointment.js";
+import { clampMaxTurns, savePhone } from "../inngest/functions/appointment.js";
+import { visitType, VISIT_TYPES } from "../lib/scheduling.js";
+import { PHONE_ERROR, toE164 } from "../lib/lead-phone.js";
 import { snapshotSalesConfig } from "../services/sales-config-version.service.js";
 
 const TIME_RE = /^\d{1,2}:\d{2}$/;
@@ -211,13 +214,12 @@ export const publicGetBooking = async (req, res) => {
     const slots = await getAvailableSlots({
       companyId: lead.companyId,
       agentId,
-      days: 14,
-      limit: 30,
+      ...BOOKING_WINDOW,
       displayTz,
     });
 
     return res.json({
-      lead: { firstName: lead.firstName, lastName: lead.lastName },
+      lead: { firstName: lead.firstName, lastName: lead.lastName, hasPhone: !!toE164(lead.phone) },
       company: { name: lead.company?.name || "Our team" },
       timezone: displayTz,
       slotDuration: setting.slotDuration,
@@ -230,22 +232,30 @@ export const publicGetBooking = async (req, res) => {
 };
 
 export const publicBook = async (req, res) => {
-  const { bookingToken, startTime, locationType, title } = req.body;
+  const { bookingToken, startTime, phone } = req.body;
+  const locationType = visitType(req.body.locationType);
   if (typeof bookingToken !== "string" || !bookingToken || !startTime)
     return res.status(400).json({ message: "bookingToken and startTime required" });
 
   const lead = await prisma.lead.findUnique({
     where: { bookingToken },
-    select: { id: true },
+    select: { id: true, phone: true },
   });
   if (!lead) return res.status(404).json({ message: "Booking not found" });
+
+  const callNumber = locationType === "PHONE" ? toE164(phone) || toE164(lead.phone) : null;
+  if (locationType === "PHONE" && !callNumber) {
+    return res.status(400).json({ message: phone ? PHONE_ERROR : "Enter the number to call" });
+  }
+  if (callNumber && !toE164(lead.phone)) await savePhone(lead.id, callNumber);
 
   const result = await bookSlot({
     leadId: lead.id,
     startTime,
-    title: title || "Model Home Visit",
-    locationType: locationType || "ONSITE",
-      bookedVia: "SELF",
+    title: VISIT_TYPES[locationType].title,
+    locationType,
+    notes: callNumber ? `Phone call to ${callNumber}.` : null,
+    bookedVia: "SELF",
   });
   if (!result.success)
     return res.status(result.conflict ? 409 : 400).json(result);
@@ -274,8 +284,7 @@ export const publicGetManage = async (req, res) => {
   const slots = await getAvailableSlots({
     companyId: appt.lead.companyId,
     agentId: appt.agentId,
-    days: 14,
-    limit: 30,
+    ...BOOKING_WINDOW,
     displayTz,
   });
 

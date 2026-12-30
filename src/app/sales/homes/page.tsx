@@ -66,8 +66,8 @@ interface Photo {
 
 interface SalesHome {
   id: string;
-  communityId: string;
-  community: { id: string; name: string; color: string };
+  communityId: string | null;
+  community: { id: string; name: string; color: string } | null;
   address: string;
   city: string | null;
   state: string | null;
@@ -239,7 +239,7 @@ export default function SalesHomesPage() {
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return homes.filter((h) => {
-      if (communityFilter !== "all" && h.communityId !== communityFilter) return false;
+      if (communityFilter !== "all" && (h.communityId || "none") !== communityFilter) return false;
       if (statusFilter !== "all" && h.status !== statusFilter) return false;
       if (!q) return true;
       return [h.address, h.city, h.planName, h.lotNumber, h.community?.name]
@@ -273,14 +273,14 @@ export default function SalesHomesPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ ...EMPTY_FORM, communityId: communityFilter !== "all" ? communityFilter : communities[0]?.id || "" });
+    setForm({ ...EMPTY_FORM, communityId: !["all", "none"].includes(communityFilter) ? communityFilter : communities[0]?.id || "" });
     setFormOpen(true);
   };
 
   const openEdit = (h: SalesHome) => {
     setEditing(h);
     setForm({
-      communityId: h.communityId,
+      communityId: h.communityId || "",
       address: h.address,
       city: str(h.city),
       state: str(h.state),
@@ -533,6 +533,7 @@ export default function SalesHomesPage() {
               <SelectTrigger aria-label="Community" className={cn(filterTrigger, "w-full sm:w-56")}><MapPinned className="h-4 w-4 text-[#7890a3]" /><SelectValue placeholder="All communities" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All communities</SelectItem>
+                {homes.some((h) => !h.communityId) && <SelectItem value="none">No community</SelectItem>}
                 {communities.map((c) => (
                   <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                 ))}
@@ -645,7 +646,7 @@ export default function SalesHomesPage() {
                         <td className="px-3 py-[13px]">
                           <span className="inline-flex items-center gap-1.5 text-[13px] text-[#3d5468] dark:text-muted-foreground">
                             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: h.community?.color || "#0F3B3D" }} />
-                            {h.community?.name}
+                            {h.community?.name || "No community"}
                           </span>
                         </td>
                         <td className="px-3 py-[13px] font-bold whitespace-nowrap text-foreground tabular-nums">{h.price != null ? money(h.price) : "—"}</td>

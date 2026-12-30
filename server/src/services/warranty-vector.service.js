@@ -1,7 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { clearCardCache } from "../lib/warranty-cards.js";
 import { embedText } from "./embedding.service.js";
-import { embedChunks, retrievalStatus, saveEmbeddings, toSearchResult } from "./vector-store.service.js";
+import { embedChunks, fuseRanks, retrievalStatus, saveEmbeddings, toSearchResult, WHOLE_LIBRARY_CHARS } from "./vector-store.service.js";
 
 const FTS_LANG = "english";
 const MAX_CHUNK_CHARS = 8000;
@@ -54,22 +54,6 @@ export async function deleteDocument(companyId, documentId) {
 }
 
 const CANDIDATES = 20;
-const RRF_K = 50;
-// Up to about 80k tokens or 90 pages: a library this small is read whole, so no passage can be missed.
-export const WHOLE_LIBRARY_CHARS = 200_000;
-
-/** Reciprocal rank fusion: a passage high in either list comes first. */
-export function fuseRanks(lists, k, idOf = (r) => r.id) {
-  const scores = new Map();
-  for (const list of lists) {
-    list.forEach((row, rank) => {
-      const entry = scores.get(idOf(row)) || { row, score: 0 };
-      entry.score += 1 / (RRF_K + rank + 1);
-      scores.set(idOf(row), entry);
-    });
-  }
-  return [...scores.values()].sort((a, b) => b.score - a.score).slice(0, k).map((e) => e.row);
-}
 
 /** Meaning and keyword search together. Keyword search alone when embeddings are unavailable. */
 export async function queryDetailed(companyId, text, k = 5, categories = null, communityId = null, includeSandbox = false) {

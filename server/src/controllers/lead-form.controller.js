@@ -9,7 +9,7 @@ import { pushLeadToSalesforce } from "../services/salesforce-writeback.js";
 
 const EMAIL_RE = /^[^\s@]+@([^\s@.,]+\.)+[^\s@.,]{2,}$/;
 
-const consentText = (company) => ({
+export const consentText = (company) => ({
   email: `I'd like to receive emails from ${company} about homes, communities and offers. I can unsubscribe at any time.`,
   sms: `I agree to receive text messages from ${company} about homes and appointments at the number provided. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Consent is not a condition of purchase.`,
 });

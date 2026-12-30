@@ -1,27 +1,29 @@
 import prisma from "../lib/prisma.js";
+import { inngest } from "../lib/inngest.js";
+import { consentText } from "./lead-form.controller.js";
+import { loadLeadRecord } from "../lib/lead-record.js";
 import { canSpend } from "../lib/billing.js";
 import { isLeadPhoneError } from "../lib/lead-phone.js";
-import { runClaudeTurn } from "../inngest/functions/appointment.js";
-import { queryDetailed as kbQueryDetailed } from "../services/vector-store.service.js";
+import { cleanPreferredName, loadSalesKnowledge, runClaudeTurn, withInsights } from "../inngest/functions/appointment.js";
 import {
   getAvailableSlots,
   getAvailabilitySetting,
   resolveAgentId,
   leadTimezone,
   bookSlot,
+  BOOKING_WINDOW,
 } from "../services/scheduling-service.js";
 import { PHONE_ERROR, toE164 } from "../services/sms.service.js";
-import { KB_SCOPES } from "../lib/sales-ai.js";
-import { withInventory, homeCards, homeRef } from "../lib/sales-homes.js";
+import { spreadSlots, visitType, VISIT_TYPES } from "../lib/scheduling.js";
+import { scoreQualification } from "../lib/lead-qualification.js";
+import { homeCards, homeRef } from "../lib/sales-homes.js";
 import { hasPlatformAi } from "../lib/ai-config.js";
+import { logOpenQuestion, readOpenQuestion } from "../services/open-questions.service.js";
 import { getSalesSuggestions } from "../services/sales-suggestions.service.js";
 
 const MAX_TURNS = 20;
 const MAX_MESSAGE_CHARS = 4000;
 const EMAIL_RE = /^[^\s@]+@([^\s@.,]+\.)+[^\s@.,]{2,}$/;
-const SLOT_DAYS = 14;
-const SLOT_LIMIT = 8;
-const PICKER_SLOT_LIMIT = 1000;
 
 function readTranscript(body) {
   const list = Array.isArray(body?.messages) ? body.messages.slice(-MAX_TURNS) : [];
@@ -38,9 +40,6 @@ function readTranscript(body) {
       content += `\n[Shown as cards: ${homeIds.map((id) => `home:${id}`).join(", ")}]`;
     }
     transcript.push({ role, content });
-  }
-  if (!transcript.length || transcript[transcript.length - 1].role !== "lead") {
-    return { error: "Send a message to reply to" };
   }
   return { transcript, shownHomeIds };
 }
@@ -68,12 +67,30 @@ function firstNameOf(name) {
   return String(name || "").trim().split(/\s+/)[0] || null;
 }
 
-async function openSlots(companyId, limit = SLOT_LIMIT) {
+/**
+ * What earlier turns learned, sent back by the chat because nothing is stored until a visit is booked.
+ * It comes from the browser, so it is cleaned and the scores are worked out again.
+ */
+function readInsights(value) {
+  if (!value || typeof value !== "object") return {};
+  const preferredName = cleanPreferredName(value.preferredName);
+  const q = value.qualification;
+  const openQuestionIds = (Array.isArray(value.openQuestionIds) ? value.openQuestionIds : [])
+    .filter((id) => typeof id === "string" && id.length <= 40)
+    .slice(-20);
+  return {
+    ...(preferredName ? { preferredName } : {}),
+    ...(q && typeof q === "object" ? { qualification: scoreQualification(q) } : {}),
+    ...(openQuestionIds.length ? { openQuestionIds } : {}),
+  };
+}
+
+async function openSlots(companyId) {
   const setting = await getAvailabilitySetting(companyId);
   const timezone = leadTimezone(null, setting);
   const agentId = await resolveAgentId({ companyId, ownerId: null });
   const slots = (
-    await getAvailableSlots({ companyId, agentId, days: SLOT_DAYS, limit, displayTz: timezone }).catch(() => [])
+    await getAvailableSlots({ companyId, agentId, ...BOOKING_WINDOW, displayTz: timezone }).catch(() => [])
   ).map((s) => ({ iso: s.iso, label: s.label }));
   return { slots, timezone };
 }
@@ -92,6 +109,7 @@ export const postMessage = async (req, res) => {
   try {
     const { transcript, shownHomeIds, error } = readTranscript(req.body);
     if (error) return res.status(400).json({ message: error });
+    if (transcript.at(-1)?.role !== "lead") return res.status(400).json({ message: "Send a message to reply to" });
 
     if (!(await hasPlatformAi())) {
       return res.status(503).json({ message: "The AI Assistant is not available right now." });
@@ -103,8 +121,18 @@ export const postMessage = async (req, res) => {
 
     if (!canSpend(company)) return res.json({ reply: "Thanks for your message. We'll get back to you.", action: "reply", slots: [], homes: [], pendingBooking: null });
 
+    const known = readInsights(req.body?.insights);
+    const onFile =
+      isHomeowner(req.user) && req.user.email
+        ? await prisma.lead.findFirst({
+            where: { companyId, archived: false, email: { equals: req.user.email, mode: "insensitive" } },
+            orderBy: { updatedAt: "desc" },
+          })
+        : null;
+    const leadRecord = onFile ? await loadLeadRecord(onFile) : undefined;
     const leadForPrompt = {
       id: "portal-chat",
+      customFields: { ...(onFile?.customFields || {}), ...known },
       companyId,
       company,
       firstName: (isHomeowner(req.user) && firstNameOf(req.user.name)) || "not given yet",
@@ -113,26 +141,17 @@ export const postMessage = async (req, res) => {
     const { slots, timezone } = await openSlots(companyId);
 
     const question = transcript[transcript.length - 1].content;
-    let kbChunks = [];
-    let retrievalMethod = null;
-    try {
-      const found = await kbQueryDetailed(companyId, question, 5, KB_SCOPES.scheduling);
-      kbChunks = found.results || [];
-      retrievalMethod = found.method || null;
-    } catch (e) {
-      console.warn("[Sales Chat] KB retrieval failed:", e.message);
-    }
-    kbChunks = await withInventory(companyId, kbChunks);
+    const kbChunks = await loadSalesKnowledge(companyId, transcript);
 
     const turn = (messages) => runClaudeTurn({
       lead: leadForPrompt,
       company,
       channel: "WEBCHAT",
       transcript: messages,
-      slots,
+      slots: spreadSlots(slots),
       timezone,
       kbChunks,
-      retrievalMethod,
+      leadRecord,
     });
     const cardsFor = (d) => homeCards(companyId, newHomeIds(d.home_ids, shownHomeIds, question, d.message));
     const emptyPromise = (d, cards) => d.action === "reply" && !cards.length && claimsToShow(d.message);
@@ -163,7 +182,7 @@ export const postMessage = async (req, res) => {
         pendingBooking = {
           slotIso: offered.iso,
           label: offered.label,
-          locationType: decision.location_type === "VIRTUAL" ? "VIRTUAL" : "ONSITE",
+          locationType: visitType(decision.location_type),
         };
         reply = `Great — ${offered.label} it is. Just add your details below so I can lock it in and send you a confirmation.`;
       } else {
@@ -177,15 +196,32 @@ export const postMessage = async (req, res) => {
 
     const pickerSlots =
       decision.show_calendar && !pendingBooking && slots.length
-        ? (await openSlots(companyId, PICKER_SLOT_LIMIT)).slots
+        ? slots
         : [];
+
+    const insights = withInsights(known, decision) || known;
+    // The scores are for the sales team, never the buyer.
+    if (isHomeowner(req.user)) delete insights.qualification;
+
+    // No rep is emailed from this chat, so a handoff is logged the same way as a missing fact.
+    const open =
+      readOpenQuestion(decision) ||
+      (decision.action === "escalate" ? readOpenQuestion({ open_question: { question: decision.handoff_reason } }) : null);
+    if (open) {
+      const knownIds = known.openQuestionIds || [];
+      const id = await logOpenQuestion({ companyId, channel: "WEBCHAT", open, knownIds });
+      if (id) insights.openQuestionIds = [...new Set([...knownIds, id])];
+    }
 
     return res.json({
       reply,
+      insights,
+      visitType: visitType(decision.location_type),
       action: decision.action || "reply",
       slots: pickerSlots,
       homes,
       pendingBooking,
+      consent: consentText(company.name),
       contactPrefill: isHomeowner(req.user)
         ? { name: req.user.name || "", email: req.user.email || "", phone: "" }
         : null,
@@ -207,14 +243,31 @@ export const bookVisit = async (req, res) => {
     if (name.length < 2) return res.status(400).json({ message: "Enter the buyer's name" });
     if (!EMAIL_RE.test(email)) return res.status(400).json({ message: "Enter a valid email address" });
     if (b.phone && !toE164(b.phone)) return res.status(400).json({ message: PHONE_ERROR });
+    const locationType = visitType(b.locationType);
+    if (locationType === "PHONE" && !phone) return res.status(400).json({ message: "Enter the number to call" });
+    const { openQuestionIds = [], ...insights } = readInsights(b.insights);
 
-    const { slots } = await openSlots(companyId, PICKER_SLOT_LIMIT);
+    const { slots } = await openSlots(companyId);
     const slot = slots.find((s) => s.iso === b.slotIso);
     if (!slot) {
       return res.status(409).json({
         message: "That time was just taken.",
         slots: slots.slice(0, 3),
       });
+    }
+
+    // Only ever adds consent: an unticked box is not an opt-out.
+    const emailOptIn = b.emailOptIn === true;
+    const smsOptIn = !!phone && b.smsOptIn === true;
+    const consentData = {
+      ...(emailOptIn ? { emailOptIn } : {}),
+      ...(smsOptIn ? { smsOptIn } : {}),
+      ...(emailOptIn || smsOptIn ? { consentSource: "Sales AI Assistant (portal chat)", consentTimestamp: new Date() } : {}),
+    };
+    if (emailOptIn || smsOptIn) {
+      const company = await prisma.company.findUnique({ where: { id: companyId }, select: { name: true } });
+      const wording = consentText(company.name);
+      insights.chatConsent = { given: [emailOptIn && wording.email, smsOptIn && wording.sms].filter(Boolean), at: new Date().toISOString() };
     }
 
     const [firstName, ...rest] = name.split(" ");
@@ -227,7 +280,7 @@ export const bookVisit = async (req, res) => {
     });
     if (lead) {
       // Fill gaps only; what is on file already wins over a chat form.
-      const patch = {};
+      const patch = { ...consentData };
       if (!lead.phone && phone) patch.phone = phone;
       if (!lead.email) patch.email = email;
       if (!lead.tags.includes("ai-assistant")) patch.tags = [...lead.tags, "ai-assistant"];
@@ -243,8 +296,31 @@ export const bookVisit = async (req, res) => {
           phone: phone || null,
           tags: ["ai-assistant"],
           consentSource: "Sales AI Assistant (portal chat)",
+          ...consentData,
         },
       });
+    }
+
+    if (Object.keys(insights).length) {
+      await prisma.lead.update({
+        where: { id: lead.id },
+        data: {
+          customFields: {
+            ...(lead.customFields || {}),
+            ...insights,
+            ...(insights.qualification
+              ? { qualification: { ...insights.qualification, updatedAt: new Date().toISOString() } }
+              : {}),
+          },
+        },
+      });
+    }
+
+    // The buyer is known now, so what they asked earlier can be answered to them.
+    if (openQuestionIds.length) {
+      await prisma.salesOpenQuestion
+        .updateMany({ where: { id: { in: openQuestionIds }, companyId, leadId: null }, data: { leadId: lead.id } })
+        .catch((e) => console.error("[Sales Chat] could not link open questions:", e.message));
     }
 
     const interest = Array.isArray(b.homes)
@@ -252,20 +328,34 @@ export const bookVisit = async (req, res) => {
       : [];
     const notes = [
       `Booked through the Sales AI Assistant by ${req.user.name || req.user.email}.`,
+      locationType === "PHONE" ? `Phone call to ${phone}.` : null,
       interest.length ? `Homes discussed: ${interest.join("; ")}.` : null,
     ].filter(Boolean).join("\n");
 
     const result = await bookSlot({
       leadId: lead.id,
       startTime: slot.iso,
-      title: "Model Home Visit",
-      locationType: b.locationType === "VIRTUAL" ? "VIRTUAL" : "ONSITE",
+      title: VISIT_TYPES[locationType].title,
+      locationType,
       bookedVia: "AI_CHAT",
       notes,
     });
 
     if (!result.success) {
       return res.status(result.conflict ? 409 : 400).json({ message: result.reason || "Could not book that time" });
+    }
+
+    // Kept on the lead so the rep can read it and the agent recognises them next time.
+    const { transcript = [] } = readTranscript(b);
+    if (transcript.length) {
+      try {
+        await prisma.schedulingConversation.create({
+          data: { leadId: lead.id, channel: "WEBCHAT", status: "BOOKED", transcript, turnCount: transcript.filter((m) => m.role === "agent").length },
+        });
+        await inngest.send({ name: "lead.chat.booked", data: { leadId: lead.id } });
+      } catch (e) {
+        console.error("[Sales Chat] could not save the conversation:", e.message);
+      }
     }
 
     return res.status(201).json({

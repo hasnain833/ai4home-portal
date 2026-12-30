@@ -108,6 +108,7 @@ const salesNavItems: NavItem[] = [
   { name: "Knowledge Base", href: "/sales/knowledge-base", icon: Database, roles: ["admin", "staff"], permission: SALES_PERMISSION.kbManage, feature: "sales.knowledgeBase" },
   { name: "Automations", href: "/sales/automations", icon: Plug, roles: ["admin", "staff"], permission: SALES_PERMISSION.automationsManage, feature: "sales.automations" },
   { name: "Sales Coach", href: "/sales/coach", icon: GraduationCap, roles: ["admin", "staff"], feature: "sales.coach" },
+  { name: "Company", href: "/sales/company", icon: Briefcase, roles: ["admin", "staff"] },
   { name: "Billing", href: "/sales/billing", icon: CreditCard, roles: ["admin"] },
   { name: "Integrations", href: "/sales/settings", icon: Settings, roles: ["admin", "staff"], permission: SALES_PERMISSION.settingsManage },
 ];

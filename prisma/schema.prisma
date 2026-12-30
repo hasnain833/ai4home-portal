@@ -176,6 +176,7 @@ model Company {
   notifications           Notification[]
   ticketAppointments      TicketAppointment[]
   salesHomes              SalesHome[]
+  openQuestions           SalesOpenQuestion[]
   trades                  CompanyTrade[]
 }
 
@@ -252,8 +253,8 @@ model Property {
   homeowner             User                   @relation(fields: [homeownerId], references: [id])
   companyId             String?
   company               Company?               @relation(fields: [companyId], references: [id])
-  communityId           String
-  community             Community              @relation(fields: [communityId], references: [id], onDelete: Restrict)
+  communityId           String?
+  community             Community?             @relation(fields: [communityId], references: [id], onDelete: SetNull)
   tickets               Ticket[]
   warrantyConversations WarrantyConversation[]
   createdAt             DateTime               @default(now())
@@ -423,11 +424,14 @@ model Lead {
   consentSource           String?
   consentTimestamp        DateTime?
   customFields            Json?
+  // What the sales agent learned: budget, bedrooms, area, timeline.
+  profile                 Json?
   archived                Boolean                  @default(false)
   archivedAt              DateTime?
   appointments            SalesAppointment[]
   campaignEnrollments     CampaignEnrollment[]
   schedulingConversations SchedulingConversation[]
+  openQuestions           SalesOpenQuestion[]
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
 
@@ -465,6 +469,7 @@ model SalesAppointment {
   bookedVia       String    @default("STAFF")
   rescheduleToken String    @unique @default(uuid())
   cancelToken     String    @unique @default(uuid())
+  reminder48Sent  Boolean   @default(false)
   reminder24Sent  Boolean   @default(false)
   reminder1Sent   Boolean   @default(false)
   agentId         String
@@ -716,6 +721,27 @@ model SalesKB {
 
   @@index([companyId, isDeleted])
   @@index([scope, isDeleted])
+}
+
+/// A buyer question the sales agent had no answer for. Answering it adds the answer to the builder's knowledge base.
+model SalesOpenQuestion {
+  id              String    @id @default(cuid())
+  companyId       String
+  company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  leadId          String?
+  lead            Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  channel         String
+  question        String    @db.Text
+  community       String?
+  status          String    @default("OPEN")
+  answer          String?   @db.Text
+  answeredAt      DateTime?
+  buyerNotifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([companyId, status])
+  @@index([leadId])
 }
 
 model SalesKBChunk {
@@ -1451,8 +1477,8 @@ model SalesHome {
   id           String           @id @default(cuid())
   companyId    String
   company      Company          @relation(fields: [companyId], references: [id])
-  communityId  String
-  community    Community        @relation(fields: [communityId], references: [id], onDelete: Restrict)
+  communityId  String?
+  community    Community?       @relation(fields: [communityId], references: [id], onDelete: SetNull)
   address      String
   city         String?
   state        String?

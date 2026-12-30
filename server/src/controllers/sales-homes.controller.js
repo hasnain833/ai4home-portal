@@ -135,6 +135,7 @@ export const updateHome = async (req, res) => {
     const status = data.status ?? existing.status;
     if (
       !errors.length &&
+      communityId &&
       status !== "SOLD" &&
       (communityId !== existing.communityId || existing.status === "SOLD") &&
       (await roomInCommunity(communityId, { excludeSalesHomeId: existing.id })) <= 0
@@ -155,7 +156,7 @@ export const updateHome = async (req, res) => {
   }
 };
 
-async function removePhotoObjects(urls) {
+export async function removePhotoObjects(urls) {
   const marker = `/${BUCKETS.salesHomePhotos}/`;
   const keys = urls
     .map((u) => {

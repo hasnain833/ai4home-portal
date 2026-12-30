@@ -44,7 +44,84 @@ export const toSearchResult = (r) => ({
   scope: r.scope || "COMPANY",
   text: r.content || "",
   score: Number(r.score) || 0,
+  // Chunks are rewritten whenever the document is saved, so this is its last update.
+  updatedAt: r.createdAt || null,
 });
+
+const RRF_K = 50;
+// Up to about 80k tokens or 90 pages: a library this small is read whole, so no passage can be missed.
+export const WHOLE_LIBRARY_CHARS = 200_000;
+// A platform document longer than this is a book: general reading, never the builder's own facts.
+const GUIDE_MAX_CHARS = 100_000;
+
+/** Reciprocal rank fusion: a passage high in either list comes first. */
+export function fuseRanks(lists, k, idOf = (r) => r.id) {
+  const scores = new Map();
+  for (const list of lists) {
+    list.forEach((row, rank) => {
+      const entry = scores.get(idOf(row)) || { row, score: 0 };
+      entry.score += 1 / (RRF_K + rank + 1);
+      scores.set(idOf(row), entry);
+    });
+  }
+  return [...scores.values()].sort((a, b) => b.score - a.score).slice(0, k).map((e) => e.row);
+}
+
+/** Meaning and keyword search together, inside the given documents only. */
+async function searchDocuments(documentIds, text, k) {
+  const q = (text || "").trim();
+  if (!q || !documentIds.length) return [];
+  const emb = await embedText(q).catch(() => null);
+  const [semantic, keyword] = await Promise.all([
+    emb
+      ? prisma.$queryRaw`
+          SELECT id, "documentId", name, category, content, scope, "createdAt", 1 - (embedding <=> ${`[${emb.join(",")}]`}::vector) AS score
+          FROM "SalesKBChunk" WHERE "documentId" = ANY(${documentIds}) AND embedding IS NOT NULL
+          ORDER BY score DESC LIMIT 20`
+      : [],
+    prisma.$queryRaw`
+      SELECT id, "documentId", name, category, content, scope, "createdAt",
+             ts_rank(to_tsvector('english'::regconfig, content), replace(websearch_to_tsquery(${FTS_LANG}::regconfig, ${q})::text, '&', '|')::tsquery) AS score
+      FROM "SalesKBChunk"
+      WHERE "documentId" = ANY(${documentIds})
+        AND to_tsvector('english'::regconfig, content) @@ replace(websearch_to_tsquery(${FTS_LANG}::regconfig, ${q})::text, '&', '|')::tsquery
+      ORDER BY score DESC LIMIT 20`,
+  ]);
+  return fuseRanks([semantic.filter((r) => Number(r.score) >= 0.3), keyword], k).map(toSearchResult);
+}
+
+const readDocuments = async (documentIds) =>
+  (await prisma.salesKBChunk.findMany({
+    where: { documentId: { in: documentIds } },
+    orderBy: [{ name: "asc" }, { documentId: "asc" }, { chunkIndex: "asc" }],
+  })).map((r) => ({ ...toSearchResult(r), whole: true }));
+
+const charsOf = (docs) => docs.reduce((sum, d) => sum + d.chars, 0);
+
+/** What the B2C agent may use: the builder's documents (whole when they fit) and a few passages from short platform guides. */
+export async function salesKnowledge(companyId, question, categories) {
+  const docs = await prisma.$queryRaw`
+    SELECT "documentId" AS id, scope::text AS scope, SUM(LENGTH(content))::int AS chars
+    FROM "SalesKBChunk"
+    WHERE (scope = 'PLATFORM' OR (scope = 'COMPANY' AND "companyId" = ${companyId})) AND category = ANY(${categories})
+    GROUP BY "documentId", scope`;
+  const own = docs.filter((d) => d.scope === "COMPANY");
+  const guides = docs.filter((d) => d.scope === "PLATFORM" && d.chars <= GUIDE_MAX_CHARS).map((d) => d.id);
+  const ids = own.map((d) => d.id);
+  const [ownPassages, guidePassages] = await Promise.all([
+    charsOf(own) <= WHOLE_LIBRARY_CHARS ? readDocuments(ids) : searchDocuments(ids, question, 10),
+    searchDocuments(guides, question, 4),
+  ]);
+  return [...ownPassages, ...guidePassages];
+}
+
+/** The whole B2B library when it fits, otherwise the best passages. */
+export async function b2bKnowledge(question) {
+  const docs = await prisma.$queryRaw`
+    SELECT "documentId" AS id, SUM(LENGTH(content))::int AS chars FROM "SalesKBChunk" WHERE scope = 'B2B' GROUP BY "documentId"`;
+  const ids = docs.map((d) => d.id);
+  return charsOf(docs) <= WHOLE_LIBRARY_CHARS ? readDocuments(ids) : searchDocuments(ids, question, 10);
+}
 
 /** Semantic search first; keyword search when it is unavailable or finds nothing. */
 export async function searchWithFallback(text, k, semantic, fts) {
@@ -180,7 +257,7 @@ async function semanticQuery(companyId, text, limit, categories) {
   try {
     const rows = hasCats
       ? await prisma.$queryRawUnsafe(
-        `SELECT id, "documentId", name, category, content, scope,
+        `SELECT id, "documentId", name, category, content, scope, "createdAt",
                   1 - (embedding <=> $1::vector) AS score
            FROM "SalesKBChunk"
            WHERE ${SCOPE_FILTER_SQL}
@@ -194,7 +271,7 @@ async function semanticQuery(companyId, text, limit, categories) {
         limit,
       )
       : await prisma.$queryRawUnsafe(
-        `SELECT id, "documentId", name, category, content, scope,
+        `SELECT id, "documentId", name, category, content, scope, "createdAt",
                   1 - (embedding <=> $1::vector) AS score
            FROM "SalesKBChunk"
            WHERE ${SCOPE_FILTER_SQL}
@@ -219,7 +296,7 @@ async function ftsQuery(companyId, text, limit, categories) {
 
   const rows = hasCats
     ? await prisma.$queryRaw`
-        SELECT id, "documentId", name, category, content, scope,
+        SELECT id, "documentId", name, category, content, scope, "createdAt",
                ts_rank(to_tsvector('english'::regconfig, content), replace(websearch_to_tsquery(${FTS_LANG}::regconfig, ${text})::text, '&', '|')::tsquery) AS score
         FROM "SalesKBChunk"
         WHERE (scope = 'PLATFORM' OR "companyId" = ${companyId})
@@ -228,7 +305,7 @@ async function ftsQuery(companyId, text, limit, categories) {
         ORDER BY score DESC
         LIMIT ${limit}`
     : await prisma.$queryRaw`
-        SELECT id, "documentId", name, category, content, scope,
+        SELECT id, "documentId", name, category, content, scope, "createdAt",
                ts_rank(to_tsvector('english'::regconfig, content), replace(websearch_to_tsquery(${FTS_LANG}::regconfig, ${text})::text, '&', '|')::tsquery) AS score
         FROM "SalesKBChunk"
         WHERE (scope = 'PLATFORM' OR "companyId" = ${companyId})

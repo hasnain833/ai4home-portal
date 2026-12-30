@@ -78,10 +78,10 @@ function homeLine(h) {
     `${h.photos?.length || 0} photo${h.photos?.length === 1 ? "" : "s"}`,
   ].filter(Boolean);
   const desc = h.description ? `\n   ${String(h.description).replace(/\s+/g, " ").slice(0, 240)}` : "";
-  return `- [home:${homeRef(h.id)}] ${where} — ${h.community?.name || "Community"} — ${specs.join(" · ")}${desc}`;
+  return `- [home:${homeRef(h.id)}] ${where} — ${h.community?.name || "No community"} — ${specs.join(" · ")}${desc}`;
 }
 
-const groupKey = (h) => [h.community?.name || "Community", h.status, h.bedrooms ?? "?"].join("|");
+const groupKey = (h) => [h.community?.name || "No community", h.status, h.bedrooms ?? "?"].join("|");
 
 function groupHomes(homes) {
   const groups = new Map();
@@ -96,7 +96,9 @@ function groupHomes(homes) {
 export function sampleHomes(homes, max = MAX_HOMES_IN_PROMPT) {
   if (homes.length <= max) return homes;
   const groups = groupHomes(homes);
-  const picked = new Set();
+  // Homes a buyer can have now are all listed when they fit; the rest share what room is left.
+  const open = homes.filter((h) => h.status === "AVAILABLE");
+  const picked = new Set(open.length <= max ? open : []);
   for (let i = 0; picked.size < max; i++) {
     for (const g of groups) if (g[i] && picked.size < max) picked.add(g[i]);
   }
@@ -115,7 +117,7 @@ function groupLine(group) {
   const sizes = group.map((x) => x.sqft).filter((v) => v != null);
   const withPhotos = group.filter((x) => x.photos?.length).length;
   return "- " + [
-    `${h.community?.name || "Community"}${h.city ? ` (${h.city})` : ""}`,
+    `${h.community?.name || "No community"}${h.city ? ` (${h.city})` : ""}`,
     `${group.length} home${group.length === 1 ? "" : "s"}`,
     h.bedrooms != null ? `${h.bedrooms} bd` : null,
     SALES_HOME_STATUS_LABELS[h.status] || h.status,
@@ -130,6 +132,7 @@ function groupLine(group) {
 export function inventoryChunk(homes) {
   if (!homes?.length) return null;
   const listed = sampleHomes(homes);
+  const byPrice = homes.filter((h) => h.status === "AVAILABLE" && h.price != null).sort((a, b) => a.price - b.price).slice(0, MAX_HOMES_IN_PROMPT);
   const text = [
     "Homes currently for sale, from the builder's own inventory. This is the authoritative list of addresses, prices and availability — quote it exactly, and never invent a home, address or price that is not on it.",
     "When the buyer asks to see a home, asks for pictures, or you recommend specific homes for the first time, put those homes' ids (the value after 'home:') in home_ids so the chat can show them. Only include homes that have photos when pictures were asked for. A home marked '[Shown as cards: …]' earlier in the conversation is already on screen — do not include it again unless the buyer asks to see it again, and do not say 'here's a look' without attaching a card.",
@@ -139,10 +142,15 @@ export function inventoryChunk(homes) {
     "Summary of every home for sale:",
     ...groupHomes(homes).map(groupLine),
     "",
+    ...(byPrice.length ? [
+      "Available now, cheapest first. Read this from the top for any budget or lowest-price question, and count every home that fits, in every community:",
+      ...byPrice.map((h) => `- ${formatPrice(h.price)} · ${h.bedrooms ?? "?"} bd · ${h.community?.name || "No community"} · [home:${homeRef(h.id)}]`),
+      "",
+    ] : []),
     listed.length < homes.length ? `Itemised (${listed.length} of ${homes.length} homes):` : "Itemised:",
     ...groupHomes(listed).flatMap((g) => [
       "",
-      `${g[0].community?.name || "Community"}, ${g[0].bedrooms ?? "?"} bedrooms, ${SALES_HOME_STATUS_LABELS[g[0].status] || g[0].status}:`,
+      `${g[0].community?.name || "No community"}, ${g[0].bedrooms ?? "?"} bedrooms, ${SALES_HOME_STATUS_LABELS[g[0].status] || g[0].status}:`,
       ...g.map(homeLine),
     ]),
   ].join("\n");
@@ -151,6 +159,7 @@ export function inventoryChunk(homes) {
     name: "Homes for sale (live inventory)",
     category: "inventory",
     scope: "COMPANY",
+    whole: true,
     score: 1,
     text,
   };

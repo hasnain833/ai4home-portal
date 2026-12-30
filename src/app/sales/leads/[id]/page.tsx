@@ -33,6 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 import { apiFetch, ApiError } from "@/lib/api";
 import { toast } from "sonner";
+import { FLAG_HINT, type Qualification } from "@/lib/lead-qualification";
 import { Button } from "@/components/ui/button";
 import CloseWonDialog from "@/components/sales/CloseWonDialog";
 
@@ -157,6 +158,8 @@ const SPECIAL_KEYS = new Set([
   "readinessScore",
   "preferredChannel",
   "appointmentLocation",
+  "qualification",
+  "chatConsent",
 ]);
 
 const asText = (value: unknown) => {
@@ -329,7 +332,9 @@ export default function LeadDetailPage() {
     ([k, v]) => !groupedKeys.has(k) && !SPECIAL_KEYS.has(k) && asText(v) !== null,
   );
 
-  const readinessScore = typeof readiness === "number" ? readiness : null;
+  const qualification = (fields.qualification ?? null) as Qualification | null;
+  // The older 0–5 score came from Salesforce; the agent's own score replaces it.
+  const readinessScore = !qualification && typeof readiness === "number" ? readiness : null;
 
   return (
     <ProtectedRoute allowedRoles={["admin", "staff"]}>
@@ -371,6 +376,20 @@ export default function LeadDetailPage() {
                     Readiness {readinessScore}/5
                   </span>
                 )}
+                {qualification && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+                    <Flag className="h-3 w-3" />
+                    Readiness {qualification.readiness}/10 · {qualification.confidence}% confidence
+                  </span>
+                )}
+                {qualification?.salespersonFlag && (
+                  <span
+                    className="text-[10px] px-2 py-0.5 rounded-full border border-amber-300 bg-amber-50 font-semibold text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300"
+                    title={FLAG_HINT}
+                  >
+                    Ready for sales
+                  </span>
+                )}
                 {lead.tags.map((t) => (
                   <span
                     key={t}
@@ -402,6 +421,22 @@ export default function LeadDetailPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Main column */}
             <div className="lg:col-span-2 space-y-6">
+              {qualification && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-sm">Buyer readiness</CardTitle>
+                    {qualification.reason && <CardDescription>{qualification.reason}</CardDescription>}
+                  </CardHeader>
+                  <CardContent className="space-y-1 text-sm">
+                    <p>
+                      <span className="text-muted-foreground">Known:</span> {qualification.collected.join(", ") || "nothing yet"}
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">Still to ask:</span> {qualification.unknown.join(", ") || "nothing"}
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
               <Card className="border-amber-500/20 bg-linear-to-br from-slate-900 to-slate-950 text-slate-100 shadow-md overflow-hidden">
                 <div className="bg-linear-to-r from-amber-600/10 to-orange-600/10 px-6 py-4 flex items-center gap-3 border-b border-slate-800">
                   <div className="p-2 bg-amber-500/20 rounded-xl">
@@ -410,7 +445,7 @@ export default function LeadDetailPage() {
                   <div>
                     <CardTitle className="text-sm font-bold tracking-tight">AI Conversation Summary</CardTitle>
                     <p className="text-[10px] text-amber-300/80 font-medium">
-                      Email and SMS conversations handled by the scheduling assistant
+                      Email, SMS and chat conversations handled by the sales assistant
                     </p>
                   </div>
                 </div>

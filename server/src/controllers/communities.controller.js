@@ -7,6 +7,9 @@ import {
   isCommunityType,
 } from "../lib/communities.js";
 import { createWithPlanLimit, PlanLimitError, planLimitResponse } from "../lib/plan-limits.js";
+import { writeAuditLog } from "../lib/audit.js";
+import { removePhotoObjects } from "./sales-homes.controller.js";
+import { invalidateSalesSuggestions } from "../services/sales-suggestions.service.js";
 
 const MANAGE_ROLES = ["ADMIN", "STAFF"];
 
@@ -30,14 +33,22 @@ export const getCommunities = async (req, res) => {
       return res.status(403).json({ message: "Unauthorized" });
     }
 
-    const communities = await prisma.community.findMany({
-      where: { companyId: session.companyId },
-      include: COUNTS,
-      orderBy: { name: "asc" },
-    });
+    const [communities, sold] = await Promise.all([
+      prisma.community.findMany({
+        where: { companyId: session.companyId },
+        include: COUNTS,
+        orderBy: { name: "asc" },
+      }),
+      prisma.salesHome.groupBy({
+        by: ["communityId"],
+        where: { companyId: session.companyId, status: "SOLD" },
+        _count: { _all: true },
+      }),
+    ]);
+    const soldIn = new Map(sold.map((s) => [s.communityId, s._count._all]));
 
     return res.json({
-      communities: communities.map(withCounts),
+      communities: communities.map((c) => ({ ...withCounts(c), soldSalesHomeCount: soldIn.get(c.id) || 0 })),
       types: COMMUNITY_TYPES,
       maxHomes: MAX_HOMES_PER_COMMUNITY,
     });
@@ -176,21 +187,6 @@ export const deleteCommunity = async (req, res) => {
     if (!community) {
       return res.status(404).json({ message: "Community not found" });
     }
-    if (community._count.properties > 0) {
-      return res.status(400).json({
-        message:
-          `${community.name} still has ${community._count.properties} home` +
-          `${community._count.properties === 1 ? "" : "s"}. Move them to another community first.`,
-      });
-    }
-
-    if (community._count.salesHomes > 0) {
-      return res.status(400).json({
-        message:
-          `${community.name} still has ${community._count.salesHomes} home` +
-          `${community._count.salesHomes === 1 ? "" : "s"} for sale. Remove or move them first.`,
-      });
-    }
 
     if (community._count.warrantyKBs > 0) {
       return res.status(400).json({
@@ -200,7 +196,40 @@ export const deleteCommunity = async (req, res) => {
       });
     }
 
-    await prisma.community.delete({ where: { id } });
+    // Homes are kept without a community. Sales homes, sold ones included, are deleted only when the
+    // user asked for it, and only as many as they were shown.
+    const deleteHomes = req.query.salesHomes !== undefined;
+    const homeCount = deleteHomes ? community._count.salesHomes : 0;
+    if (deleteHomes && Number(req.query.salesHomes) !== homeCount) {
+      return res.status(409).json({
+        message:
+          `${community.name} has ${homeCount} sales home${homeCount === 1 ? "" : "s"}, sold ones included. ` +
+          "Refresh the page and confirm again to delete them with the community.",
+      });
+    }
+
+    const homesInside = { communityId: id, companyId: session.companyId };
+    const photos = homeCount
+      ? await prisma.salesHomePhoto.findMany({ where: { home: homesInside }, select: { url: true } })
+      : [];
+    await prisma.$transaction([
+      ...(deleteHomes ? [prisma.salesHome.deleteMany({ where: homesInside })] : []),
+      prisma.community.delete({ where: { id } }),
+    ]);
+
+    if (homeCount) await removePhotoObjects(photos.map((p) => p.url));
+    invalidateSalesSuggestions(session.companyId);
+    await writeAuditLog({
+      req,
+      action: "community.deleted",
+      targetType: "Community",
+      targetId: id,
+      metadata: {
+        name: community.name,
+        salesHomesDeleted: homeCount,
+        homesKept: community._count.properties + community._count.salesHomes - homeCount,
+      },
+    });
 
     return res.json({ success: true });
   } catch (error) {

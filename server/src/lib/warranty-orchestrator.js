@@ -1088,7 +1088,7 @@ async function runWarrantyTurn(turn) {
           },
           message: { type: "string", description: "Message to send, spoken to the homeowner. Never a note about them or about what you are doing." },
           transition_phase: { type: "string", enum: ["STAY", "RESOLVE"] },
-          steps_already_done: { type: "array", items: { type: "integer" }, description: "Numbers of the playbook's self-help steps the homeowner has already said they did. Empty if none." },
+          steps_already_done: { type: "array", items: { type: "integer" }, description: "Numbers of the playbook's self-help steps the homeowner already did, or whose result they already told you (\"no hot water at any tap\" answers a step that checks the taps), and any step that does not fit their home (an electric-heater step when theirs is gas). Empty if none." },
           step_given: { type: "integer", description: "Number of the self-help step your message gives, or -1 if it gives none." },
           emergency_reason: { type: "string", description: "Reason for escalation." },
           resolution_summary: { type: "string", description: "With mark_resolved: what the problem was and what fixed it, for the file." },

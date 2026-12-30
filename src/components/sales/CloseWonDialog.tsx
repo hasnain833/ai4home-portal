@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/select";
 import { apiFetch, ApiError } from "@/lib/api";
 
-type Home = { id: string; address: string; status: string; community: { id: string; name: string } };
+type Home = { id: string; address: string; status: string; community: { id: string; name: string } | null };
 type Community = { id: string; name: string };
 
 const OTHER = "other";
@@ -125,7 +125,7 @@ export default function CloseWonDialog({
                   <SelectContent>
                     {homes.map((h) => (
                       <SelectItem key={h.id} value={h.id}>
-                        {h.address} · {h.community.name}
+                        {[h.address, h.community?.name].filter(Boolean).join(" · ")}
                       </SelectItem>
                     ))}
                     <SelectItem value={OTHER}>Not listed — enter the address</SelectItem>

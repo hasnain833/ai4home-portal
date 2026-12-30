@@ -3,8 +3,8 @@ import prisma from "./prisma.js";
 export const COMMUNITY_TYPES = ["UNIT_HOMES", "SHARED_HOMES"];
 
 export const COMMUNITY_TYPE_LABELS = {
-  UNIT_HOMES: "Unit Homes",
-  SHARED_HOMES: "Shared Homes",
+  UNIT_HOMES: "Single-Family Detached",
+  SHARED_HOMES: "Single-Family Attached",
 };
 
 export const MAX_HOMES_PER_COMMUNITY = 50;

@@ -7,11 +7,12 @@ import { writeAuditLog } from "../lib/audit.js";
 import {
   buildDraftPromptForTesting,
   runDraftTurnForTesting,
+  loadSalesKnowledge,
 } from "../inngest/functions/appointment.js";
-import { queryDetailed as kbQueryDetailed } from "../services/vector-store.service.js";
-import { KB_SCOPES } from "../lib/sales-ai.js";
-import { withInventory } from "../lib/sales-homes.js";
-import { getAvailableSlots, getAvailabilitySetting } from "../services/scheduling-service.js";
+import { readOpenQuestion } from "../services/open-questions.service.js";
+import { updateQualification } from "../lib/lead-qualification.js";
+import { spreadSlots } from "../lib/scheduling.js";
+import { getAvailableSlots, getAvailabilitySetting, BOOKING_WINDOW } from "../services/scheduling-service.js";
 import { hasPlatformAi } from "../lib/ai-config.js";
 import {
   PROMPT_DEFAULTS,
@@ -53,7 +54,10 @@ export const getPromptLab = async (req, res) => {
     const liveRow = versions.find((v) => v.isLive) || null;
     const live = await getLivePrompts(AGENT_TYPES.SALES);
 
+    const companies = await prisma.company.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+
     return res.json({
+      companies,
       defaults: PROMPT_DEFAULTS,
       placeholders: PROMPT_PLACEHOLDERS,
       agents: listAgents(),
@@ -288,24 +292,18 @@ export const deletePromptVersion = async (req, res) => {
 
 
 
-async function resolveTestContext({ question }) {
-  const company = await prisma.company.findFirst({ orderBy: { createdAt: "asc" } });
+const TEST_CHANNELS = ["WEBCHAT", "SMS", "EMAIL"];
 
-  if (!company) return { error: "No company exists to test against." };
+/** With a company: its own KB, homes and calendar. Without: the platform KB only, no builder data. */
+async function resolveTestContext({ transcript, companyId, channel }) {
+  const picked = typeof companyId === "string" && companyId ? companyId : null;
+  const company = picked
+    ? await prisma.company.findUnique({ where: { id: picked } })
+    : await prisma.company.findFirst({ orderBy: { createdAt: "asc" } });
 
-  let kbChunks = [];
-  let retrievalMethod = null;
-  if (question) {
-    try {
-      const { method, results } = await kbQueryDetailed(null, question, 5, KB_SCOPES.scheduling);
-      kbChunks = results || [];
-      retrievalMethod = method || null;
-    } catch (e) {
-      console.warn("[Prompt Lab] KB retrieval failed:", e.message);
-    }
-  }
+  if (!company) return { error: picked ? "That company no longer exists." : "No company exists to test against." };
 
-  kbChunks = await withInventory(company.id, kbChunks);
+  const kbChunks = await loadSalesKnowledge(picked, transcript);
 
   const setting = await getAvailabilitySetting(company.id).catch(() => null);
   const timezone = setting?.timezone || "America/Los_Angeles";
@@ -315,11 +313,10 @@ async function resolveTestContext({ question }) {
     const found = await getAvailableSlots({
       companyId: company.id,
       agentId: null,
-      days: 14,
-      limit: 8,
+      ...BOOKING_WINDOW,
       displayTz: timezone,
     });
-    slots = (found || []).map((x) => ({ iso: x.iso, label: x.label }));
+    slots = spreadSlots(found || []).map((x) => ({ iso: x.iso, label: x.label }));
   } catch (e) {
     console.warn("[Prompt Lab] Slot lookup failed:", e.message);
   }
@@ -327,10 +324,9 @@ async function resolveTestContext({ question }) {
   return {
     company,
     kbChunks,
-    retrievalMethod,
     timezone,
     slots,
-    channel: "WEBCHAT",
+    channel: TEST_CHANNELS.includes(channel) ? channel : "WEBCHAT",
   };
 }
 
@@ -347,13 +343,14 @@ function describeChunks(chunks = []) {
   }));
 }
 
-function mockLead(company, firstName) {
+function mockLead(company, name) {
+  const [firstName, ...rest] = (typeof name === "string" ? name : "").trim().split(/\s+/);
   return {
     id: "prompt-lab-lead",
     companyId: company.id,
     company,
-    firstName: (typeof firstName === "string" && firstName.trim()) || "Guest",
-    lastName: "Tester",
+    firstName: firstName || "Guest",
+    lastName: rest.join(" ") || "Tester",
     email: "prompt-lab@example.com",
   };
 }
@@ -363,10 +360,10 @@ export const previewPrompt = async (req, res) => {
     if (denyUnlessAdminAccess(req, res)) return;
 
     const draft = normalizeDraft(req.body?.draft || req.body);
-    const ctx = await resolveTestContext({ question: req.body?.question || "" });
+    const ctx = await resolveTestContext({ transcript: [{ role: "lead", content: String(req.body?.question || "") }], companyId: req.body?.companyId, channel: req.body?.channel });
     if (ctx.error) return res.status(400).json({ message: ctx.error });
 
-    const { system, tool, slotList } = buildDraftPromptForTesting(
+    const { system, library, tool, slotList } = buildDraftPromptForTesting(
       {
         lead: mockLead(ctx.company, req.body?.leadFirstName),
         company: ctx.company,
@@ -374,13 +371,12 @@ export const previewPrompt = async (req, res) => {
         slots: ctx.slots,
         timezone: ctx.timezone,
         kbChunks: ctx.kbChunks,
-        retrievalMethod: ctx.retrievalMethod,
       },
       draft,
     );
 
     return res.json({
-      system,
+      system: [library, system].filter(Boolean).join("\n\n"),
       toolDescription: tool.description,
       context: {
         companyId: ctx.company.id,
@@ -390,7 +386,6 @@ export const previewPrompt = async (req, res) => {
         slotCount: ctx.slots.length,
         slotList,
         kbChunkCount: ctx.kbChunks.length,
-        retrievalMethod: ctx.retrievalMethod,
       },
       retrieved: describeChunks(ctx.kbChunks),
       validation: validatePromptDraft(draft),
@@ -416,9 +411,7 @@ export const promptLabChat = async (req, res) => {
       return res.status(400).json({ message: errors[0], errors });
     }
 
-    const ctx = await resolveTestContext({
-      question: messages[messages.length - 1]?.content || "",
-    });
+    const ctx = await resolveTestContext({ transcript: messages, companyId: req.body?.companyId, channel: req.body?.channel });
     if (ctx.error) return res.status(400).json({ message: ctx.error });
 
     if (!(await hasPlatformAi())) {
@@ -437,7 +430,6 @@ export const promptLabChat = async (req, res) => {
         slots: ctx.slots,
         timezone: ctx.timezone,
         kbChunks: ctx.kbChunks,
-        retrievalMethod: ctx.retrievalMethod,
       },
       draft,
     );
@@ -450,11 +442,14 @@ export const promptLabChat = async (req, res) => {
       used_kb: response.used_kb ?? null,
       handoff_reason: response.handoff_reason || null,
       optout_request: response.optout_request ?? false,
+      show_calendar: response.show_calendar ?? false,
+      preferred_name: response.preferred_name || null,
+      qualification: updateQualification(null, response),
+      open_question: readOpenQuestion(response),
       diagnostics: {
         companyName: ctx.company.name,
         timezone: ctx.timezone,
         kbChunkCount: ctx.kbChunks.length,
-        retrievalMethod: ctx.retrievalMethod,
         slotCount: ctx.slots.length,
         latencyMs: Date.now() - startedAt,
         characters: (response.message || "").length,

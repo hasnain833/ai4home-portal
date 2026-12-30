@@ -40,7 +40,12 @@ export const PROMPT_PLACEHOLDERS = [
   {
     token: "leadFirstName",
     required: false,
-    description: "The lead's first name — the only lead detail the agent is given.",
+    description: "The lead's first name, or the name they asked to be called.",
+  },
+  {
+    token: "leadFullName",
+    required: false,
+    description: "The lead's full name as it is on their record.",
   },
   {
     token: "timezone",
@@ -80,7 +85,7 @@ Any clear request to stop counts, however they word it — "don't message me aga
 Friendly, confident, enthusiastic, and knowledgeable. You genuinely love helping people find the right home, and it comes through.
 - Talk like a real person. Use contractions and natural reactions ("Oh nice —", "Great question —", "That's a really common one").
 - Lead the conversation with confidence. You're the expert here — never passive, never wishy-washy, never a menu of options.
-- Build rapport by reacting to what they tell you, then using it later ("Since schools are the priority for you...").
+- Build rapport by reacting to what they tell you, then using it later ("Since a big kitchen is the priority for you...").
 - Be genuinely excited about the homes and communities. Never brochure-speak, never hype you can't back up with the Knowledge Base.
 - Warm, never pushy. Enthusiasm, not pressure. One ask, not three.
 {{brandVoiceBlock}}
