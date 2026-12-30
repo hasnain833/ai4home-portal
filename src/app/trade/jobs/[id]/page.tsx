@@ -3,15 +3,39 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Building2, CalendarClock, CheckCircle2, Loader2, Mail, MapPin, Phone, StickyNote, User } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, Building2, Calendar, CalendarClock, CheckCircle2, FileText, Loader2, Mail, MapPin, Phone, StickyNote, User, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { formatVisit, jobStage, type TradeJob } from "@/components/trade/jobs";
 import { api, ApiError, errorMessage } from "@/lib/api";
 
 type JobDetail = TradeJob & { photos?: { id: string; url: string | null; fileName: string }[] };
+
+const card =
+  "gap-0 rounded-[20px] border bg-card py-0 ring-0 shadow-[0_1px_2px_rgba(14,36,56,.04),0_6px_18px_-10px_rgba(14,36,56,.12)]";
+const TONE = {
+  info: "bg-[#00b4d8]/10 text-[#00729e] dark:bg-[#00b4d8]/15 dark:text-[#90e0ef]",
+  ok: "bg-[#e6f6ef] text-[#0f8a5f] dark:bg-emerald-950/40 dark:text-emerald-300",
+};
+const pill = "rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold whitespace-nowrap";
+const row = "flex items-start gap-2.5 py-2 text-sm text-foreground";
+const rowIcon = "mt-0.5 h-4 w-4 shrink-0 text-[#7890a3]";
+const link = "font-semibold text-[#00729e] hover:underline dark:text-[#90e0ef]";
+
+function SectionTitle({ icon: Icon, title, sub, tone = TONE.info }: { icon: typeof User; title: string; sub?: string; tone?: string }) {
+  return (
+    <div className="mb-3 flex items-start gap-3">
+      <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl ${tone}`}>
+        <Icon className="h-[18px] w-[18px]" />
+      </span>
+      <div className="min-w-0 flex-1 pt-2">
+        <h2 className="text-lg leading-[1.1] font-bold tracking-tight text-foreground">{title}</h2>
+        {sub && <p className="mt-1 text-[13px] text-[#7890a3] dark:text-muted-foreground">{sub}</p>}
+      </div>
+    </div>
+  );
+}
 
 export default function TradeJobPage() {
   const { id } = useParams<{ id: string }>();
@@ -47,7 +71,7 @@ export default function TradeJobPage() {
     return (
       <div className="text-center py-16">
         <p className="text-muted-foreground">{error}</p>
-        <Link href="/trade/jobs" className="text-sm underline mt-3 inline-block">Back to my jobs</Link>
+        <Link href="/trade/jobs" className="mt-3 inline-block text-sm font-semibold text-[#00729e] hover:underline dark:text-[#90e0ef]">Back to my jobs</Link>
       </div>
     );
   }
@@ -59,67 +83,69 @@ export default function TradeJobPage() {
   const canMarkDone = job.status === "DISPATCHED" && !job.workDoneAt;
 
   return (
-    <div className="space-y-5">
-      <Link href="/trade/jobs" className="text-sm text-muted-foreground inline-flex items-center gap-1.5 hover:text-foreground">
+    <div className="space-y-5 md:space-y-[22px]">
+      <Link href="/trade/jobs" className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#3d5468] hover:text-foreground dark:text-muted-foreground">
         <ArrowLeft className="h-4 w-4" /> My jobs
       </Link>
 
-      <div className="space-y-2">
+      <div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm text-muted-foreground">{job.ref}</span>
-          {(job.isEmergency || job.priority === "URGENT") && <Badge variant="destructive">Urgent</Badge>}
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${stage.className}`}>{stage.label}</span>
+          <span className="font-mono text-xs text-[#7890a3]">{job.ref}</span>
+          {(job.isEmergency || job.priority === "URGENT") && (
+            <span className={`${pill} bg-[#fdecea] text-[#b42318] dark:bg-red-950/40 dark:text-red-300`}>Urgent</span>
+          )}
+          <span className={`${pill} ${stage.className}`}>{stage.label}</span>
         </div>
-        <h1 className="text-2xl font-bold">{job.issueType}</h1>
+        <h1 className="mt-2 text-[28px] leading-[1.05] font-bold tracking-tight text-foreground md:text-[32px]">{job.issueType}</h1>
         {job.companyName && (
-          <p className="text-sm text-muted-foreground flex items-center gap-1.5">
+          <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[15px] text-[#3d5468] dark:text-muted-foreground">
             <Building2 className="h-4 w-4" /> For {job.companyName}
-            {job.companyPhone && <> · <a href={`tel:${job.companyPhone}`} className="underline">{job.companyPhone}</a></>}
+            {job.companyPhone && <> · <a href={`tel:${job.companyPhone}`} className={link}>{job.companyPhone}</a></>}
           </p>
         )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Visit</CardTitle></CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <p className="flex items-start gap-2"><MapPin className="h-4 w-4 mt-0.5 shrink-0" />{job.address || "No address on file"}</p>
-            <p className="flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 shrink-0" />
-              {job.nextVisit ? formatVisit(job.nextVisit.scheduledAt) : "The homeowner hasn't picked a time yet"}
+      <div className="grid gap-5 md:grid-cols-2 md:gap-[22px]">
+        <Card className={card}>
+          <CardContent className="p-[18px] md:p-[22px]">
+            <SectionTitle icon={CalendarClock} title="Visit" tone={TONE.ok} />
+            <p className={row}><MapPin className={rowIcon} />{job.address || "No address on file"}</p>
+            <p className={row}>
+              <Calendar className={rowIcon} />
+              {job.nextVisit ? <b>{formatVisit(job.nextVisit.scheduledAt)}</b> : "The homeowner hasn't picked a time yet"}
             </p>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Homeowner</CardTitle></CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <p className="flex items-center gap-2"><User className="h-4 w-4 shrink-0" />{job.homeowner.name || "Homeowner"}</p>
+        <Card className={card}>
+          <CardContent className="p-[18px] md:p-[22px]">
+            <SectionTitle icon={UserRound} title="Homeowner" />
+            <p className={row}><User className={rowIcon} />{job.homeowner.name || "Homeowner"}</p>
             {job.homeowner.phone && (
-              <p className="flex items-center gap-2"><Phone className="h-4 w-4 shrink-0" /><a href={`tel:${job.homeowner.phone}`} className="underline">{job.homeowner.phone}</a></p>
+              <p className={row}><Phone className={rowIcon} /><a href={`tel:${job.homeowner.phone}`} className={link}>{job.homeowner.phone}</a></p>
             )}
             {job.homeowner.email && (
-              <p className="flex items-center gap-2"><Mail className="h-4 w-4 shrink-0" /><a href={`mailto:${job.homeowner.email}`} className="underline break-all">{job.homeowner.email}</a></p>
+              <p className={row}><Mail className={rowIcon} /><a href={`mailto:${job.homeowner.email}`} className={`${link} break-all`}>{job.homeowner.email}</a></p>
             )}
           </CardContent>
         </Card>
       </div>
 
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-base">The issue</CardTitle></CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <p className="whitespace-pre-wrap">{job.description || "No description given."}</p>
+      <Card className={card}>
+        <CardContent className="space-y-3.5 p-[18px] text-sm md:p-[22px]">
+          <SectionTitle icon={FileText} title="The issue" />
+          <p className="leading-relaxed whitespace-pre-wrap text-foreground">{job.description || "No description given."}</p>
           {job.dispatchNotes && (
-            <div className="rounded-lg border bg-amber-50 dark:bg-amber-950/30 p-3 flex gap-2">
-              <StickyNote className="h-4 w-4 mt-0.5 shrink-0 text-amber-600" />
-              <div><p className="font-medium">Notes from the builder</p><p className="whitespace-pre-wrap">{job.dispatchNotes}</p></div>
+            <div className="flex gap-2.5 rounded-[14px] bg-[#fdf1dc] px-3.5 py-3 text-[13px] text-[#7a4505] dark:bg-amber-950/30 dark:text-amber-300">
+              <StickyNote className="mt-0.5 h-4 w-4 shrink-0" />
+              <div><p className="font-bold">Notes from the builder</p><p className="whitespace-pre-wrap">{job.dispatchNotes}</p></div>
             </div>
           )}
           {!!job.photos?.length && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-[repeat(auto-fill,120px)]">
               {job.photos.map((p) =>
                 p.url ? (
                   <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
-                    <img src={p.url} alt={p.fileName} className="aspect-square w-full object-cover rounded-lg border" />
+                    <img src={p.url} alt={p.fileName} className="aspect-square w-full rounded-[14px] border object-cover" />
                   </a>
                 ) : null,
               )}
@@ -128,23 +154,38 @@ export default function TradeJobPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-base">Finish the job</CardTitle></CardHeader>
-        <CardContent className="space-y-3 text-sm">
+      <Card className={card}>
+        <CardContent className="space-y-3.5 p-[18px] text-sm md:p-[22px]">
+          <SectionTitle
+            icon={CheckCircle2}
+            title="Finish the job"
+            tone={TONE.ok}
+            sub={canMarkDone ? "Add a short note, then mark it done. The builder checks it and closes the claim." : undefined}
+          />
           {job.workDoneAt ? (
-            <div className="flex gap-2 text-emerald-700 dark:text-emerald-300">
+            <div className="flex gap-2.5 rounded-[14px] bg-[#e6f6ef] px-3.5 py-3 text-[#0b6b4a] dark:bg-emerald-950/30 dark:text-emerald-300">
               <CheckCircle2 className="h-5 w-5 shrink-0" />
               <div>
-                <p className="font-medium">Marked done {new Date(job.workDoneAt).toLocaleString()}</p>
+                <p className="font-bold">Marked done {new Date(job.workDoneAt).toLocaleString()}</p>
                 {job.workDoneNotes && <p className="whitespace-pre-wrap text-foreground mt-1">{job.workDoneNotes}</p>}
-                {job.status === "DISPATCHED" && <p className="text-muted-foreground mt-1">The builder will check it and close the claim.</p>}
+                {job.status === "DISPATCHED" && <p className="mt-1">The builder will check it and close the claim.</p>}
               </div>
             </div>
           ) : canMarkDone ? (
             <>
-              <Textarea rows={3} placeholder="What did you fix? (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <Textarea
+                rows={3}
+                placeholder="What did you fix? (optional)"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="min-h-[110px] rounded-xl"
+              />
               {error && <p className="text-red-600">{error}</p>}
-              <Button onClick={markDone} disabled={saving} className="bg-[#0F3B3D] hover:bg-[#0F3B3D]/90 gap-2">
+              <Button
+                onClick={markDone}
+                disabled={saving}
+                className="gap-2 rounded-xl border-0 bg-gradient-to-br from-[#00729e] to-[#00b4d8] font-semibold text-white shadow-[0_10px_22px_-14px_rgba(0,114,158,0.9)] hover:opacity-95"
+              >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Mark work done
               </Button>
             </>
