@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import prisma from "../lib/prisma.js";
 import { createWithPlanLimit, checkPlanCapacity, PlanLimitError, planLimitResponse } from "../lib/plan-limits.js";
 import { deleteDocument, queryDetailed, backfillEmbeddings, getRetrievalStatus, query as kbQuery } from "../services/vector-store.service.js";
@@ -101,9 +102,9 @@ export const addSalesKBDocument = async (req, res) => {
       },
     }));
 
-    runKbIngestion(document.id, req.user.companyId).catch((e) =>
+    waitUntil(runKbIngestion(document.id, req.user.companyId).catch((e) =>
       console.error("[Sales KB] Ingestion failed:", e?.message || e),
-    );
+    ));
 
     const { url: _external, ...safeDocument } = document;
     return res.status(201).json({ ...safeDocument, hasFile: true, legacyPublicUrl: true });
@@ -160,9 +161,9 @@ export const uploadSalesKBDocument = async (req, res) => {
       metadata: { name: originalName, bytes: file.size, scanned: scan.scanned, scanner: scan.provider },
     });
 
-    runKbIngestion(document.id, companyId).catch((e) =>
+    waitUntil(runKbIngestion(document.id, companyId).catch((e) =>
       console.error("[Sales KB] Ingestion failed:", e?.message || e),
-    );
+    ));
 
     const { url: _stored, ...safeDocument } = document;
     return res.status(201).json({ ...safeDocument, hasFile: true, legacyPublicUrl: false });

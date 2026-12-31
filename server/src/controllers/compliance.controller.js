@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import prisma from "../lib/prisma.js";
 import { handleB2BReply, B2B_REPLY_TAG, notifySuperAdmin } from "../lib/b2b.js";
 import { B2B_OWNER, CONVERSATION_LOCK_MS, recentSmsOwners, sendSms, companyForSmsNumber, toE164 } from "../services/sms.service.js";
@@ -321,19 +322,14 @@ export const unsubscribeByLead = async (req, res) => {
       },
     });
 
-    import("../lib/inngest.js")
-      .then(({ inngest }) =>
-        inngest.send({ name: "campaign.exit", data: { leadId: lead.id, reason: "UNSUBSCRIBE" } }),
-      )
-      .catch((e) =>
-        console.error("[Unsubscribe] campaign.exit dispatch failed:", e?.message || e),
-      );
+    await inngest.send({ name: "campaign.exit", data: { leadId: lead.id, reason: "UNSUBSCRIBE" } })
+      .catch((e) => console.error("[Unsubscribe] campaign.exit dispatch failed:", e?.message || e));
 
-    writeBackLeadToSalesforce(
+    waitUntil(writeBackLeadToSalesforce(
       lead.companyId,
       lead.id,
       isEmail ? { emailOptIn: false } : { smsOptIn: false },
-    ).catch((e) => console.error("[Unsubscribe] Salesforce write-back failed:", e?.message || e));
+    ).catch((e) => console.error("[Unsubscribe] Salesforce write-back failed:", e?.message || e)));
 
     return res.json({
       success: true,
@@ -440,13 +436,8 @@ export const unsubscribeWebhook = async (req, res) => {
     }
 
     for (const lead of leadsToUpdate) {
-      import("../lib/inngest.js")
-        .then(({ inngest }) =>
-          inngest.send({ name: "campaign.exit", data: { leadId: lead.id, reason: "UNSUBSCRIBE" } }),
-        )
-        .catch((e) =>
-          console.error("[Unsubscribe Webhook] campaign.exit dispatch failed:", e?.message || e),
-        );
+      await inngest.send({ name: "campaign.exit", data: { leadId: lead.id, reason: "UNSUBSCRIBE" } })
+        .catch((e) => console.error("[Unsubscribe Webhook] campaign.exit dispatch failed:", e?.message || e));
     }
 
     return res.json({

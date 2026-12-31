@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import prisma from "../lib/prisma.js";
 import { writeAuditLog } from "../lib/audit.js";
 import { BUCKETS, deleteObject, resolveDownloadUrl, uploadObject } from "../lib/storage.js";
@@ -276,7 +277,7 @@ export const uploadKbDocument = async (req, res) => {
         scanned: scan.scanned,
       },
     });
-    backend.ingest(document.id, companyId).catch(async (e) => {
+    waitUntil(backend.ingest(document.id, companyId).catch(async (e) => {
       console.error(
         `[Prompt Lab KB] Ingestion failed for ${document.id}:`,
         e?.message || e,
@@ -291,7 +292,7 @@ export const uploadKbDocument = async (req, res) => {
           },
         })
         .catch(() => {});
-    });
+    }));
 
     return res.status(201).json(toSafeDoc(document));
   } catch (error) {

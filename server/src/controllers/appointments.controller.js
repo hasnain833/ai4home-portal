@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import prisma from "../lib/prisma.js";
 import { triggerAutomation } from "../lib/automation-events.js";
 import { writeBackLeadToSalesforce, pushAppointmentToSalesforce } from "../services/salesforce-writeback.js";
@@ -318,7 +319,7 @@ export const bookAppointment = async (req, res) => {
       event: "APPOINTMENT_BOOKED",
       context: { appointmentId: appointment.id, bookedVia: "CTA" },
     });
-    pushAppointmentToSalesforce(appointment.id)
+    waitUntil(pushAppointmentToSalesforce(appointment.id)
       .then(() => writeBackLeadToSalesforce(apptLead.companyId, leadId, {
         status: LEAD_STATUS.APPOINTMENT_SET,
       }))
@@ -327,7 +328,7 @@ export const bookAppointment = async (req, res) => {
         "[Appointment Book] Salesforce write-back failed:",
         e?.message || e,
       ),
-    );
+    ));
   }
 
   await notifySalesAppointment("BOOKED", { ...appointment, bookedVia: "STAFF" });

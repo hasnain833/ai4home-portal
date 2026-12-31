@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import prisma from "../lib/prisma.js";
 import { isLeadPhoneError } from "../lib/lead-phone.js";
 import { triggerAutomation } from "../lib/automation-events.js";
@@ -274,7 +275,7 @@ export const createLead = async (req, res) => {
     leadId: lead.id,
     event: "MANUAL_CREATION",
   });
-  void pushLeadToSalesforce(lead.companyId, lead.id);
+  waitUntil(pushLeadToSalesforce(lead.companyId, lead.id));
 
   return res.json(lead);
 };
@@ -407,9 +408,9 @@ export async function runCloseWon(companyId, id, body = {}) {
     ]);
 
     await afterStatusChange(companyId, id, LEAD_STATUS.CLOSED_WON, lead.status);
-    writeBackLeadToSalesforce(companyId, id, { status: LEAD_STATUS.CLOSED_WON }).catch((e) =>
+    waitUntil(writeBackLeadToSalesforce(companyId, id, { status: LEAD_STATUS.CLOSED_WON }).catch((e) =>
       console.error("[Close Won] Salesforce write-back failed:", e?.message || e),
-    );
+    ));
     if (home) invalidateSalesSuggestions(companyId);
 
     // The welcome is the homeowner's only way in, so say so when it fails.
@@ -778,12 +779,12 @@ export const updateLead = async (req, res) => {
   if (smsOptIn !== undefined && !!smsOptIn !== lead.smsOptIn)
     writeBack.smsOptIn = !!smsOptIn;
   if (Object.keys(writeBack).length > 0) {
-    writeBackLeadToSalesforce(req.user.companyId, id, writeBack).catch((e) =>
+    waitUntil(writeBackLeadToSalesforce(req.user.companyId, id, writeBack).catch((e) =>
       console.error(
         "[Lead Update] Salesforce write-back failed:",
         e?.message || e,
       ),
-    );
+    ));
   }
 
   return res.json(updatedLead);

@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import prisma from "../lib/prisma.js";
 import { computeAvailableSlots, formatSlotLabel } from "../lib/scheduling.js";
 import { passedReminderFlags } from "../lib/sales-reminders.js";
@@ -163,9 +164,9 @@ export async function bookSlot({
     context: { appointmentId: appointment.id, bookedVia },
   });
 
-  pushAppointmentToSalesforce(appointment.id)
+  waitUntil(pushAppointmentToSalesforce(appointment.id)
     .then(() => writeBackLeadToSalesforce(lead.companyId, leadId, { status: LEAD_STATUS.APPOINTMENT_SET }))
-    .catch((e) => console.error("[Scheduling] Salesforce write-back failed:", e?.message || e));
+    .catch((e) => console.error("[Scheduling] Salesforce write-back failed:", e?.message || e)));
 
   await notifySalesAppointment("BOOKED", { ...appointment, lead });
 
@@ -242,7 +243,7 @@ export async function rescheduleAppointment({ appointmentId, rescheduleToken, ne
   }
 
   await sendConfirmations(appt.lead, updated, tz).catch(() => { });
-  void pushAppointmentToSalesforce(updated.id);
+  waitUntil(pushAppointmentToSalesforce(updated.id));
   await notifySalesAppointment("RESCHEDULED", { ...updated, lead: appt.lead }, { previousTime: appt.time });
   return { success: true, appointment: updated };
 }
@@ -255,7 +256,7 @@ export async function cancelAppointment({ appointmentId, cancelToken, reason = "
 
   const tz = appt.leadTimezone || (await getAvailabilitySetting(appt.lead.companyId)).timezone;
   await prisma.salesAppointment.delete({ where: { id: appt.id } });
-  void deleteSalesforceEvent(appt.lead.companyId, appt.salesforceEventId);
+  waitUntil(deleteSalesforceEvent(appt.lead.companyId, appt.salesforceEventId));
 
   try {
     const { replyTo } = await getSenderIdentity(appt.lead.companyId);

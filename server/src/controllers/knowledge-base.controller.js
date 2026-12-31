@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import prisma from "../lib/prisma.js";
 import { createWithPlanLimit, checkPlanCapacity, PlanLimitError, planLimitResponse } from "../lib/plan-limits.js";
 import { BUCKETS, deleteObject, uploadObject } from "../lib/storage.js";
@@ -90,7 +91,7 @@ export const uploadKnowledgeBaseDoc = async (req, res) => {
     } catch (e) {
       console.warn("[Warranty KB] Inngest unavailable, ingesting in-process:", e?.message || e);
       const { runWarrantyKbIngestion } = await import("../inngest/functions/warranty-kb-ingest.js");
-      runWarrantyKbIngestion(doc.id, companyId).catch(async (err) => {
+      waitUntil(runWarrantyKbIngestion(doc.id, companyId).catch(async (err) => {
         console.error("[Warranty KB] Ingestion failed:", err?.message || err);
         await prisma.warrantyKB
           .update({
@@ -98,7 +99,7 @@ export const uploadKnowledgeBaseDoc = async (req, res) => {
             data: { status: "FAILED", error: String(err?.message || err).slice(0, 500) },
           })
           .catch(() => {});
-      });
+      }));
     }
 
     return res.json(doc);

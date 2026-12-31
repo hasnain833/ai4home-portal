@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import prisma from "../lib/prisma.js";
 import { isLeadPhoneError } from "../lib/lead-phone.js";
 import { findDuplicateLead } from "../lib/lead-dedup.js";
@@ -112,7 +113,7 @@ export const submitLeadForm = async (req, res) => {
       event: "WEB_FORM",
       context: { returning: !!existing },
     });
-    void pushLeadToSalesforce(company.id, lead.id);
+    waitUntil(pushLeadToSalesforce(company.id, lead.id));
 
     return done();
   } catch (error) {
