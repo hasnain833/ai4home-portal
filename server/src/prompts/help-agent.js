@@ -61,6 +61,8 @@ export const PLATFORM_GUIDE = `
   - **Email, SMS & News**: sender details for email and SMS, and news settings. Campaigns and broadcasts on a channel that isn't set up won't send.
   - **Failed Sends**: messages that failed, with retry.
   - **Privacy**: data requests (export or erase a lead).
+- **Billing** (admins, in both workspaces): current plan, credit balance, plan limits, plans, credit usage and invoices. **Manage billing** opens the secure payment page to change the card. **Cancel plan** ends the plan at the end of the paid period. Buy a credit pack under Credit balance, or turn on **Top up automatically**. On Enterprise those two buttons are not shown: contact AI4HB support to change the plan or card.
+- **Stop messages to one lead**: Integrations → **Outreach & Compliance** → add their email and phone to the suppression list. Nurture, campaigns and announcements then skip them. There is no stop button on the lead's own page, and no way to delete all leads at once.
 - **Lead form**: from the Leads page, the embed dialog gives a website form whose submissions become leads.
 
 ## Trade portal (/trade)

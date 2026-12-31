@@ -10,8 +10,7 @@ const COLORS = {
   bgDark: "#f0f7fa",
   textMain: "#354d62",
   textMuted: "#4a6076",
-  border: "#d6e4ec",
-  bright: "#00b4d8"
+  border: "#d6e4ec"
 };
 
 // Platform security and operational notices may carry a tenant ID for metering.
@@ -74,11 +73,11 @@ export function prepareOutgoingEmail(html, { companyId = null, source = null, br
     // Already there (a retried send): don't add it twice.
     if (content.includes(builderLogo) || content.includes(escapeHtml(builderLogo))) return strip();
     // A fixed height keeps any logo shape tidy, Outlook included.
-    logo = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" data-ai4hb-brand="builder"><tr><td align="center" style="padding:20px"><img src="${escapeHtml(builderLogo)}" height="72" alt="${escapeHtml(builder.name || "")}" style="display:block;border:0;height:72px;width:auto;max-width:240px"></td></tr></table>`;
+    logo = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" data-ai4hb-brand="builder"><tr><td align="center" style="padding:20px"><img src="${escapeHtml(builderLogo)}" height="52" alt="${escapeHtml(builder.name || "")}" style="display:block;border:0;height:52px;width:auto;max-width:200px"></td></tr></table>`;
   } else {
     if (/<img\b[^>]*\bsrc\s*=\s*["'](?:[^"']*\/logo-email\.png(?:[?"'])|cid:ai4hb-logo["'])/i.test(content)) return strip();
     const origin = new URL(process.env.NEXT_PUBLIC_URL || "http://localhost:3000").origin;
-    logo = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" data-ai4hb-brand="platform"><tr><td align="center" style="padding:20px"><a href="https://www.aiforhomebuilders.com"><img src="${escapeHtml(origin)}/logo-email.png" width="210" height="162" alt="AI for Homebuilders" style="display:block;border:0;width:210px;max-width:100%;height:auto"></a></td></tr></table>`;
+    logo = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" data-ai4hb-brand="platform"><tr><td align="center" style="padding:20px"><a href="https://www.aiforhomebuilders.com"><img src="${escapeHtml(origin)}/logo-email.png" width="104" height="80" alt="AI for Homebuilders" style="display:block;border:0;width:104px;max-width:100%;height:auto"></a></td></tr></table>`;
   }
   // Templates reserve a slot inside their card. Untemplated messages get the logo prepended.
   if (content.includes("<!--ai4hb-logo-->")) return content.replace("<!--ai4hb-logo-->", logo).replaceAll("<!--ai4hb-logo-->", "");
@@ -92,13 +91,16 @@ function wrapEmail(content, title, companyName = "Aiforhomebuilder", headerColor
     ? "You're messaging an automated assistant. Reply to this email and it will pick up the conversation."
     : "This is an automated message. Please do not reply directly to this email.");
 
+  // Red marks an emergency or a failure; every other email looks the same.
+  const urgent = headerColor !== COLORS.primary && headerColor !== COLORS.accent;
+
   return `
-    <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid ${COLORS.border};">
-      <!--ai4hb-logo-->
-      <div style="background-color: ${headerColor}; padding: 30px 40px; text-align: center; border-bottom: 3px solid ${COLORS.bright};">
-        <h1 style="margin: 0; font-size: 24px; color: white; font-weight: 600;">${title}</h1>
+    <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid ${COLORS.border}; border-top: 4px solid ${urgent ? headerColor : COLORS.accent};">
+      <div style="border-bottom: 1px solid ${COLORS.border};"><!--ai4hb-logo--></div>
+      <div style="padding: 28px 32px 0;">
+        <h1 style="margin: 0; font-size: 20px; line-height: 1.35; color: ${urgent ? headerColor : COLORS.primary}; font-weight: 600;">${title}</h1>
       </div>
-      <div style="padding: 40px; color: ${COLORS.textMain}; line-height: 1.8; font-size: 16px;">
+      <div style="padding: 16px 32px 28px; color: ${COLORS.textMain}; line-height: 1.7; font-size: 15px;">
         ${content}
       </div>
       <div style="background-color: ${COLORS.bgDark}; padding: 24px; text-align: center; color: ${COLORS.textMuted}; font-size: 13px;">
@@ -111,8 +113,8 @@ function wrapEmail(content, title, companyName = "Aiforhomebuilder", headerColor
 
 export function emailButton(url, text) {
   return `
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="${url}" style="background-color: ${COLORS.accent}; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; letter-spacing: 0.5px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+    <div style="margin: 24px 0;">
+      <a href="${url}" style="background-color: ${COLORS.accent}; color: #ffffff; padding: 12px 22px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">
         ${text}
       </a>
     </div>
@@ -728,11 +730,16 @@ export const Templates = {
       <p>Mark each one Completed, No-show or Cancelled. A no-show gets a rebooking email, and a cancelled one goes back into nurture.</p>
       ${emailButton(adminUrl, "Open Appointments")}
     `;
-    return wrapEmail(content, `${meetings.length} Meeting${meetings.length === 1 ? "" : "s"} Need an Outcome`);
+    return wrapEmail(content, `${meetings.length} Meeting${meetings.length === 1 ? " Needs" : "s Need"} an Outcome`);
   },
 
-  /** Any Super Admin notice: its own HTML inside the standard card. */
-  getAdminNoticeEmail: (title, contentHtml) => wrapEmail(`<div style="font-size: 15px;">${contentHtml}</div>`, escapeHtml(title)),
+  /** Any Super Admin notice in the standard card; a link on its own line becomes a button. */
+  getAdminNoticeEmail: (title, contentHtml) => wrapEmail(
+    contentHtml
+      .replace(/<p><a href="([^"]+)">([^<]+)<\/a><\/p>/g, (_, url, text) => emailButton(url, text))
+      .replace(/<blockquote[^>]*>/g, `<blockquote style="margin: 16px 0; padding: 12px 16px; background-color: ${COLORS.bgLight}; border-left: 3px solid ${COLORS.accent}; white-space: pre-wrap;">`),
+    escapeHtml(title),
+  ),
 
   getAdminVerificationDocEmail: (companyName, adminUrl) => {
     const content = `

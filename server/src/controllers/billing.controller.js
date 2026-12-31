@@ -96,7 +96,12 @@ export async function getBilling(req, res) {
 export async function getInvoices(req, res) {
   const company = await load(req.user.companyId);
   if (!company?.stripeCustomerId || !stripeConfigured()) return res.json({ invoices: [] });
-  const { data } = await stripe().invoices.list({ customer: company.stripeCustomerId, limit: 24 });
+  // A customer saved under another Stripe account has no invoices in this one.
+  const { data } = await stripe().invoices.list({ customer: company.stripeCustomerId, limit: 24 }).catch((e) => {
+    if (e.code !== "resource_missing") throw e;
+    console.warn(`[Billing] Stripe customer not found for company ${company.id}`);
+    return { data: [] };
+  });
   res.json({ invoices: data.filter((i) => i.status === "paid" || i.status === "open").map((i) => ({
     id: i.id, number: i.number, date: new Date(i.created * 1000).toISOString(), amountCents: i.status === "paid" ? i.amount_paid : i.amount_due,
     status: i.status, pdf: i.invoice_pdf, url: i.hosted_invoice_url,
