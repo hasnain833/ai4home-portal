@@ -72,7 +72,8 @@ export function subscriptionFields(subscription) {
     stripeSubscriptionId: subscription.id,
     subscriptionStatus: subscription.status,
     currentPeriodEnd: end ? new Date(end * 1000) : null,
-    cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end),
+    // Newer Stripe accounts cancel with a date, not the flag. A contract's later end date doesn't count.
+    cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end || (subscription.cancel_at && subscription.cancel_at <= end)),
   };
   const { plan, interval } = item?.price?.metadata || {};
   const paid = planFromLookupKey(item?.price?.lookup_key) || planFromLookupKey(priceLookupKey(plan, interval));
