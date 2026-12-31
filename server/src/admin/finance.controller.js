@@ -1,7 +1,8 @@
 import prisma from "../lib/prisma.js";
 import { PLAN_PRICES, getPlan } from "../lib/plans.js";
-import { LIVE_STATUSES, stripe, stripeConfigured } from "../lib/billing.js";
+import { LIVE_STATUSES, appUrl, stripe, stripeConfigured } from "../lib/billing.js";
 import { getPricing } from "../lib/usage.js";
+import { emailButton } from "../services/templates.js";
 
 const FIXED_KEY = "finance.fixedCosts";
 const DAY = 86_400_000;
@@ -169,7 +170,7 @@ export async function checkFinanceAlerts(now = new Date()) {
   }
   if (!lines.length) return { sent: 0 };
   const { MailService } = await import("../services/mail-service.js");
-  const result = await MailService.sendEmail({ to, subject: "Finance alert: costs need a look", html: `<p>${lines.join("<br>")}</p><p>Open Finance in the admin portal for details.</p>`, source: "finance-alert" });
+  const result = await MailService.sendEmail({ to, subject: "Finance alert: costs need a look", html: `<p>${lines.join("<br>")}</p>${emailButton(`${appUrl()}/admin/costs`, "Open Finance")}`, source: "finance-alert" });
   if (!result.success) throw new Error("Finance alert email failed.");
   const value = { sent: [...sent, ...fresh] };
   await prisma.platformSetting.upsert({ where: { key }, create: { key, value }, update: { value } });

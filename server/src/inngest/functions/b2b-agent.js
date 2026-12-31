@@ -229,7 +229,7 @@ function promptParts(ctx, { systemTemplate = B2B_AGENT_SYSTEM, kbEmptyText = B2B
       ? `They already have a meeting booked for ${ctx.existingMeeting}. Do not book another. Any change or cancellation goes to a person: use handoff.`
       : times
         // Added on every turn, so it holds even when a live Prompt Lab version still says "offer times".
-        ? `When you suggest a meeting, do NOT name or list specific times. Write {{bookingLink}} so they can pick any open time on their own booking page. The times below are only for when they name a time themselves: book it if it is listed (copy its iso), otherwise share {{bookingLink}}.\nOpen meeting times:\n${times}`
+        ? `When you suggest a meeting, do NOT name or list specific times. Write {{bookingLink}} so they can pick any open time on their own booking page. The times below are only for when they name a time themselves: book it if it is listed (copy its iso), otherwise share {{bookingLink}}. They cannot see this list: "the first one", "any of those" or only a day is not a time, so share {{bookingLink}} and ask what time suits them.\nOpen meeting times:\n${times}`
         : "No meeting times are open right now: use handoff so a person can arrange it.",
     ctx.channel === "SMS"
       ? "This conversation is by text. Keep the message under 300 characters, plain text, with no sign-off."
@@ -318,7 +318,7 @@ function reportToTeam(ctx, title, { note, reply } = {}) {
     `<p><strong>${who}</strong> (${escapeHtml(lead.companyName)}, ${escapeHtml(lead.email)}${lead.phone ? `, ${escapeHtml(lead.phone)}` : ""})</p>` +
       (note ? `<p>${escapeHtml(note)}</p>` : "") +
       (said ? `<p><strong>They said:</strong></p><blockquote style="border-left:3px solid #ccc;margin:0;padding-left:12px;white-space:pre-wrap">${escapeHtml(said)}</blockquote>` : "") +
-      (reply ? `<p><strong>AI replied:</strong></p><blockquote style="border-left:3px solid #b48c3c;margin:0;padding-left:12px;white-space:pre-wrap">${escapeHtml(reply)}</blockquote>` : "") +
+      (reply ? `<p><strong>AI replied:</strong></p><blockquote style="border-left:3px solid #00729e;margin:0;padding-left:12px;white-space:pre-wrap">${escapeHtml(reply)}</blockquote>` : "") +
       `<p><a href="${appUrl()}/admin/leads">Open Business Leads</a></p>`,
     { replyTo: lead.email },
   );

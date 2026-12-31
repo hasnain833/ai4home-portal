@@ -4,7 +4,7 @@ import { writeAuditLog } from "../lib/audit.js";
 import { TRIAL_DAYS, getPlan } from "../lib/plans.js";
 import { FEATURES } from "../lib/features.js";
 import { createHomeownerAccount, passwordSetupLink } from "../lib/homeowner-account.js";
-import { Templates } from "../services/templates.js";
+import { Templates, emailButton, emailDetails } from "../services/templates.js";
 import { cleanLimitOverrides, creditOverrides } from "../lib/plan-limits.js";
 import { escapeHtml } from "../lib/utils.js";
 import { MessagingService } from "../services/messaging-service.js";
@@ -118,7 +118,7 @@ export async function enterpriseOverdue(subscription) {
     ? `${appUrl()}/admin/companies` : `${appUrl()}/admin/companies/${companyId}?tab=enterprise`;
   await MailService.sendEmail({
     to, subject: `Enterprise invoice overdue: ${company?.name ?? companyId}`, source: "enterprise-overdue",
-    html: `<p>${name} has an overdue Enterprise invoice. It stays open in Stripe until it is paid.</p><p>You can send a reminder or stop billing here: <a href="${where}">${where}</a></p>`,
+    html: `<p>${name} has an overdue Enterprise invoice. It stays open in Stripe until it is paid.</p><p>You can send a reminder or stop billing from their deal.</p>${emailButton(where, "Open the deal")}`,
   }).catch((e) => console.error("[Enterprise] Overdue alert not sent:", e.message));
 }
 
@@ -227,8 +227,8 @@ export const createEnterpriseRequest = async (req, res) => {
   const to = process.env.SUPERADMIN_EMAIL;
   if (to) {
     const rows = [["Name", data.name], ["Company", data.company], ["Email", data.email], ["Phone", data.phone], ["Homes a year", data.homes], ["Message", data.message]]
-      .filter(([, v]) => v).map(([k, v]) => `<p><strong>${k}:</strong> ${escapeHtml(v).replace(/\n/g, "<br>")}</p>`).join("");
-    await MessagingService.sendEmail({ to, subject: `Enterprise request: ${data.company}`, html: `<p>A new Enterprise request came in from the pricing page.</p>${rows}`, replyTo: data.email, companyId: null, source: "enterprise-request" })
+      ;
+    await MessagingService.sendEmail({ to, subject: `Enterprise request: ${data.company}`, html: `<p>A new Enterprise request came in from the pricing page.</p>${emailDetails(rows)}${emailButton(`${appUrl()}/admin/companies`, "Open the deal")}`, replyTo: data.email, companyId: null, source: "enterprise-request" })
       .then((r) => r?.success === false && console.error("[Enterprise request] Email failed:", r.error || r.reason))
       .catch((e) => console.error("[Enterprise request] Email failed:", e.message));
   } else console.warn("[Enterprise request] SUPERADMIN_EMAIL is not set; request saved only.");
@@ -266,10 +266,10 @@ export async function sendFollowUpDigest(today = isoDay(new Date())) {
   const due = (await readRequests()).filter((r) => OPEN_STAGES.includes(stageOf(r)) && r.followUpAt && r.followUpAt <= today);
   const to = process.env.SUPERADMIN_EMAIL;
   if (!to || !due.length) return { due: due.length };
-  const rows = due.map((r) => `<li><strong>${escapeHtml(r.company)}</strong>, ${escapeHtml(r.name)}: ${stageOf(r)}, follow up ${r.followUpAt}${r.notes ? `. ${escapeHtml(r.notes.slice(0, 200))}` : ""}</li>`).join("");
+  const rows = due.map((r) => [r.company, `${r.name}: ${stageOf(r)}, follow up ${r.followUpAt}${r.notes ? `\n${r.notes.slice(0, 200)}` : ""}`]);
   await MailService.sendEmail({
     to, subject: `${due.length} Enterprise follow-up${due.length > 1 ? "s" : ""} due`, source: "enterprise-follow-up",
-    html: `<p>These deals are waiting on you:</p><ul>${rows}</ul><p><a href="${appUrl()}/admin/companies">Open the deals</a></p>`,
+    html: `<p>These deals are waiting on you:</p>${emailDetails(rows)}${emailButton(`${appUrl()}/admin/companies`, "Open the deals")}`,
   });
   return { due: due.length };
 }
@@ -392,7 +392,7 @@ export const sendQuote = async (req, res) => {
   }
   const sent = await MailService.sendEmail({
     to: deal.email, subject: `Your Enterprise quote ${quote.number ?? ""}`.trim(), replyTo: process.env.SUPERADMIN_EMAIL || undefined,
-    html: `<p>Hi ${escapeHtml(deal.name)},</p><p>Thanks for talking with us. Your Enterprise quote is attached: ${hubText(pack.hubs)}, ${usd(cents)} a ${interval} with ${escapeHtml(credits)}${setupFeeCents ? `, plus a one-time setup fee of ${usd(setupFeeCents)}` : ""}. ${termText(terms, interval)}</p><p>Reply to this email to accept it, and we will send the first invoice.</p>`,
+    html: `<p>Hi ${escapeHtml(deal.name)},</p><p>Thanks for talking with us. Your Enterprise quote is attached.</p>${emailDetails([["Plan", hubText(pack.hubs)], ["Price", `${usd(cents)} a ${interval}`], ["Credits", credits], ["Setup fee", setupFeeCents && `${usd(setupFeeCents)}, one time`], ["Terms", termText(terms, interval)]])}<p>Reply to this email to accept it, and we will send the first invoice.</p>`,
     attachments: [{ filename: `${quote.number ?? "quote"}.pdf`, content: pdf, contentType: "application/pdf" }],
     source: "enterprise-quote",
   }).catch((e) => ({ success: false, error: e.message }));

@@ -2,7 +2,8 @@ import prisma from "../lib/prisma.js";
 import { sendSms, smsSent } from "../services/sms.service.js";
 import { MailService } from "../services/mail-service.js";
 import { ComplianceService } from "../services/compliance-service.js";
-import { Templates } from "../services/templates.js";
+import { Templates, emailDetails } from "../services/templates.js";
+import { escapeHtml } from "../lib/utils.js";
 
 export const bookAppointment = async (req, res) => {
   try {
@@ -41,10 +42,9 @@ export const bookAppointment = async (req, res) => {
         subject: "Appointment Confirmed - AI4Homebuilders",
         source: "sales-agent-booking",
           html: `
-          <h3>Appointment Confirmed</h3>
-          <p>Hi ${name},</p>
+          <p>Hi ${escapeHtml(name)},</p>
           <p>Your appointment with AI4Homebuilders has been successfully booked.</p>
-          <p><strong>Time:</strong> ${preferredTime}</p>
+          ${emailDetails([["Time", preferredTime]])}
           <p>We look forward to speaking with you soon.</p>
           <p>Best,<br>The AI4HB Team</p>
         `,
@@ -81,14 +81,8 @@ export const bookAppointment = async (req, res) => {
           subject: "New Sales Agent Appointment Booked",
           source: "sales-agent-booking",
           html: `
-            <h3>New Appointment</h3>
             <p>A new appointment has been booked via the Sales Agent.</p>
-            <ul>
-              <li><strong>Name:</strong> ${name}</li>
-              <li><strong>Email:</strong> ${email}</li>
-              <li><strong>Phone:</strong> ${phone}</li>
-              <li><strong>Preferred Time:</strong> ${preferredTime}</li>
-            </ul>
+            ${emailDetails([["Name", name], ["Email", email], ["Phone", phone], ["Preferred time", preferredTime]])}
           `,
             });
       } catch (adminEmailError) {

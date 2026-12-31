@@ -116,7 +116,7 @@ export class MailService {
       const builder = isPlatformEmail({ companyId, source, branding })
         ? null
         : await prisma.company.findUnique({ where: { id: companyId }, select: { name: true, logo: true } }).catch(() => null);
-      let emailHtml = prepareOutgoingEmail(html, { companyId, source, branding, builder });
+      let emailHtml = prepareOutgoingEmail(html, { companyId, source, branding, builder, subject, replyable: Boolean(replyToAddress) });
       // Our own images (logo, CEO photo) load from the public site; without one they ride along inline.
       const embedded = [];
       if (!hasPublicLogoUrl()) {

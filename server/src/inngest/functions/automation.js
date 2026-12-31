@@ -206,7 +206,10 @@ export async function executeAction(action, lead, ctx = {}) {
       if (optInRequired && !lead.emailOptIn) return { type, skipped: "no email opt-in" };
       if (budget && budget.remaining <= 0) return { type, skipped: "daily cap reached" };
       const subject = mergeFields(params.subject || "A quick note", lead, false);
-      const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">${mergeFields(params.body || "", lead, true)}<p style="margin-top:24px;font-size:11px"><a href="${leadUnsubscribeUrl(lead.id)}" style="color:#64748b">Unsubscribe</a></p></div>`;
+      const html = Templates.getAnnouncementEmail(mergeFields(params.body || "", lead, true), null, {
+        companyName: lead.company?.name, phone: lead.company?.phone, email: lead.company?.email, address: lead.company?.address,
+        unsubscribeUrl: leadUnsubscribeUrl(lead.id),
+      });
       const { replyTo } = await loadMessaging();
       const r = await MessagingService.sendEmail({ companyId: lead.companyId, to: lead.email, subject, html, replyTo, source: "automation", headers: leadUnsubscribeHeaders(lead.id) });
       if (r?.blocked) return { type, skipped: r.reason || "send blocked" };

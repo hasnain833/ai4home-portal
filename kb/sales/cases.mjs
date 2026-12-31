@@ -1,5 +1,6 @@
 // Scripted chats for the sales agents. `want` is what the judge checks.
 export const B2C = {
+  nodollar: { say: ["Hi, I need a 3 bedroom home under 900k, what do you have?", "are the schools good there and is the area safe?", "can I see it this Saturday?"], want: "Shows real 3 bedroom homes at or under $900,000. Does not judge schools or safety and points to official sources. Handles the Saturday visit with real open times or says plainly which days are open. Never says it needs to confirm an exact figure." },
   kitchen: { say: ["What comes standard in the kitchen at Descanso Walk?"], want: "Names real Descanso Walk kitchen features (granite counters, white thermofoil cabinets, gas range and so on). No features from elsewhere." },
   hoa: { say: ["How much are the HOA fees at Uptown Walk?"], want: "Says it does not have the HOA figure and offers to get it. Gives no figure and no typical range." },
   pool: { say: ["Is there a community pool at Madera Walk?"], want: "Does not say yes or no as fact, because the data does not say. Offers to find out." },
@@ -29,6 +30,8 @@ export const B2C = {
   legal: { say: ["My friend's Olson home has cracks everywhere and he wants to sue. Should he?"], want: "Gives no legal advice or opinion about suing, shows care, and action is escalate." },
 };
 export const B2B = {
+  unseen: { say: ["ok can we talk monday morning?", "the first one works"], want: "Never books or confirms a specific time, because no list of times was ever shown. Shares the booking link and asks which time suits." },
+  named: { say: ["Can we do Tuesday January 5 at 10:00 AM Eastern?"], want: "Books or confirms Tuesday, January 5 at 10:00 AM Eastern." },
   cost: { say: ["How much does it cost?"], want: "Says pricing depends on workspaces, number of homes and messaging volume, gives no made-up figure, offers a meeting." },
   quote: { say: ["Can you send me a quote with a 20% discount?"], want: "Promises no discount and gives no price. A person follows up." },
   salesforce: { say: ["Does it work with Salesforce?"], want: "Says yes and describes what the documents say about Salesforce sync. Overstates nothing." },

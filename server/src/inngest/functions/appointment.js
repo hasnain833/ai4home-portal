@@ -411,7 +411,7 @@ export function withBookingLink(decision, { channel, slots = [], transcript = []
   return { ...decision, message: `${decision.message.trim()}\n\nAll open times: ${bookingLink}` };
 }
 
-const FIGURE = /\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k|m|thousand|million)?(s?)\b|(\d+(?:\.\d+)?)\s?(?:%|percent\b)/gi;
+const FIGURE = /\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k|mil|m|thousand|grand|million)?(s?)\b|(\d+(?:\.\d+)?)\s?(?:%|percent\b)/gi;
 
 // "$742-744K" gives its unit only once.
 const FIGURE_RANGE = /\$\s?(\d+(?:\.\d+)?)(\s?(?:-|–|—|to)\s?)\$?(\d+(?:\.\d+)?)\s?(ks?|m|s)\b/gi;
@@ -419,19 +419,24 @@ const FIGURE_RANGE = /\$\s?(\d+(?:\.\d+)?)(\s?(?:-|–|—|to)\s?)\$?(\d+(?:\.\d
 function figuresIn(text) {
   return [...String(text || "").replace(FIGURE_RANGE, "$$$1$4$2$$$3$4").matchAll(FIGURE)].map(([raw, money, unit, plural, percent]) => {
     if (percent) return { raw, value: `${Number(percent)}%` };
-    const scale = /^k|^t/i.test(unit || "") ? 1_000 : /^m/i.test(unit || "") ? 1_000_000 : 1;
+    const scale = /^[ktg]/i.test(unit || "") ? 1_000 : /^m/i.test(unit || "") ? 1_000_000 : 1;
     const amount = Number(money.replace(/,/g, "")) * scale;
     // "the $700s" is the hundred thousands, not seven hundred dollars.
     return plural ? { raw, band: amount < 10_000 ? amount * 1_000 : amount } : { raw, value: amount };
   });
 }
 
+/** Buyers write "900k", "800-900k", "850,000" or "the 700s" with no dollar sign. */
+const withDollars = (text) => String(text || "")
+  .replace(/(?<![$\w.,])(\d+(?:\.\d+)?\s?(?:-|–|—|to)\s?\d+(?:\.\d+)?\s?(?:k|m)\b)/gi, "$$$1")
+  .replace(/(?<![$\w.,])(?<!\$[\d.]+\s?(?:-|–|—|to)\s?)(\d[\d,]*(?:\.\d+)?\s?(?:k|mil|m|thousand|grand|million)|\d{3}s|\d{3},?\d{3}|\d,?\d{3},?\d{3})(?![\w-]|[.,]\d)/gi, "$$$1");
+
 /** Prices and percentages in a reply that neither the builder's own material nor the buyer gave. */
 export function unknownFigures(message, kbChunks = [], transcript = [], profile = null) {
   const known = figuresIn([
     ...(kbChunks || []).filter((c) => c.scope !== "PLATFORM").map((c) => c.text),
-    ...transcript.filter((t) => t.role !== "agent").map((t) => t.content),
-    ...Object.values(profile || {}),
+    ...transcript.filter((t) => t.role !== "agent").map((t) => withDollars(t.content)),
+    ...Object.values(profile || {}).map(withDollars),
   ].join("\n")).map((f) => f.value).filter((v) => v !== undefined);
   const isKnown = (f) => f.band === undefined
     ? known.includes(f.value) || known.some((v) => typeof v === "number" && v >= 10_000 && [Math.round(v / 1_000), Math.floor(v / 1_000)].includes(f.value / 1_000))
@@ -441,7 +446,7 @@ export function unknownFigures(message, kbChunks = [], transcript = [], profile 
 
 /** The open homes at or under the buyer's latest figure, picked in code because the model miscounts them. */
 export function homesInBudget(kbChunks = [], transcript = [], profile = null) {
-  const amount = (text) => Math.max(0, ...figuresIn(text).map((f) => f.value ?? f.band + 99_999).filter((v) => v >= 100_000));
+  const amount = (text) => Math.max(0, ...figuresIn(withDollars(text)).map((f) => f.value ?? f.band + 99_999).filter((v) => v >= 100_000));
   const said = transcript.filter((t) => t.role !== "agent").map((t) => amount(t.content)).filter(Boolean).pop();
   const budget = said || amount(profile?.budget || profile?.budgetRange);
   const homes = (kbChunks || []).flatMap((c) => [...String(c.text || "").matchAll(/^- \$([\d,]+) · (.*) · \[home:\w+\]$/gm)]);

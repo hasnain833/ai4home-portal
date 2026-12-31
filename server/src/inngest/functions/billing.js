@@ -5,6 +5,7 @@ import { PLANS } from "../../lib/plans.js";
 import { checkFinanceAlerts } from "../../admin/finance.controller.js";
 import { sendFollowUpDigest } from "../../admin/enterprise.controller.js";
 import { LIVE_STATUSES, appUrl } from "../../lib/billing.js";
+import { emailButton } from "../../services/templates.js";
 
 const MONTHLY_PLANS = Object.keys(PLANS).filter((id) => PLANS[id].limits.monthlyCreditsMicros > 0);
 
@@ -71,7 +72,7 @@ export async function sendTrialReminders(now = new Date()) {
     for (const c of companies) {
       const link = `${appUrl()}/${c.salesEnabled ? "sales" : "warranty"}/billing`;
       for (const { email } of c.users) {
-        const r = await MailService.sendEmail({ to: email, subject: w.subject, html: `<p>${w.body}</p><p><a href="${link}">Choose a plan</a></p>`, source: "credit-alert" });
+        const r = await MailService.sendEmail({ to: email, subject: w.subject, html: `<p>${w.body}</p>${emailButton(link, "Choose a plan")}`, source: "credit-alert" });
         if (r.success) sent++;
       }
     }

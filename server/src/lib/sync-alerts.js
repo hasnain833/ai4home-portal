@@ -26,7 +26,7 @@ async function resolveRecipients(companyId) {
 
 function alertHtml({ companyName, streak, action, lastMessage, lastErrors }) {
   const errorList = lastErrors.length
-    ? `<ul style="margin:8px 0 0 0;padding-left:18px;color:#475569;">${lastErrors
+    ? `<ul style="margin:8px 0 0 0;padding-left:18px;color:#354d62;">${lastErrors
         .slice(0, 5)
         .map((e) => `<li>${String(e).slice(0, 200)}</li>`)
         .join("")}</ul>`

@@ -96,6 +96,9 @@ const KB_PASSAGES = 8;
 // "can i use drano" is often typed without a question mark.
 const ASKS = /\?|\b(?:can|could|should|may) i\b/i;
 const OUTCOME_QUESTION = "Is the problem fixed, or is it still happening?";
+const VALVE_QUESTION = `Good, that stops the water. A closed valve only holds it back, though. With it open again: ${OUTCOME_QUESTION}`;
+const CLOSES_VALVE = /\b(?:clos|shut|turn)\w*\b[^.?!]{0,60}\bvalves?\b|\bvalves?\b[^.?!]{0,60}\bclockwise\b/i;
+const SAYS_FIXED = /\b(?:fixed|solved|worked|did the trick)\b/i;
 
 const ORCHESTRATOR_TOOLS = {
   RESPOND: {
@@ -1271,7 +1274,10 @@ async function runWarrantyTurn(turn) {
   const stepsDone = guide.left.filter((_, i) => input.steps_already_done?.includes(i));
   const nextStep = guide.left.find((s) => !stepsDone.includes(s)) || null;
   // They had done every step before asking us.
-  const askedOutcome = String(transcript.findLast((t) => t.role === "agent")?.content || "").includes(OUTCOME_QUESTION);
+  const agentReplies = transcript.filter((t) => t.role === "agent").map((t) => String(t.content || ""));
+  const askedOutcome = Boolean(agentReplies.at(-1)?.includes(OUTCOME_QUESTION));
+  const heldByValve = (problemFixed || SAYS_FIXED.test(newMsg)) && !problemStillPresent &&
+    agentReplies.some((r) => CLOSES_VALVE.test(r)) && !agentReplies.some((r) => r.includes(VALVE_QUESTION));
   if (noIssue && currentPhase === "DIAGNOSE" && input.action !== "escalate_emergency") {
     input.action = "respond";
     input.transition_phase = "STAY";
@@ -1282,6 +1288,13 @@ async function runWarrantyTurn(turn) {
   // The turn that finds the home does not count.
   if (currentPhase === "DIAGNOSE" && !issueState.justIdentified && !onlyAsking && !gasPending) issueState.diagnoseTurns = (issueState.diagnoseTurns || 0) + 1;
   if (currentPhase === "DIAGNOSE" && !gasPending && input.action !== "escalate_emergency") {
+    // A closed valve is not a repair: check once before the issue is closed.
+    if (heldByValve && ["mark_resolved", "respond"].includes(input.action)) {
+      input.action = "respond";
+      input.transition_phase = "STAY";
+      replyText = VALVE_QUESTION;
+      modelText = null;
+    }
     // Neither completing a step nor failing it is proof of a fixed problem.
     if (input.action === "mark_resolved" && !problemFixed && (problemStillPresent || stepBlocked || stepCompleted)) {
       input.action = "respond";
@@ -1512,7 +1525,7 @@ async function runWarrantyTurn(turn) {
     }
   }
 
-  if (review.needsCorrection) {
+  if (review.needsCorrection && replyText !== VALVE_QUESTION) {
     console.warn(
       `[Warranty Agent] Compliance correction (unsafe=${safetyCheck.is_safe === false}, ` +
       `guidance_ok=${safetyCheck.safety_guidance_ok !== false}): ${safetyCheck.reason || "no reason given"}`,

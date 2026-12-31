@@ -4,13 +4,14 @@ import { VISIT_TYPES, visitType } from "../lib/scheduling.js";
 import { ticketRef as formatTicketRef } from "../lib/ticket-number.js";
 
 const COLORS = {
-  primary: "#0F3B3D",
-  accent: "#b48c3c",
-  bgLight: "#f8f9fa",
-  bgDark: "#f4f4f4",
-  textMain: "#334155",
-  textMuted: "#666666",
-  border: "#eaeaea"
+  primary: "#0e2438",
+  accent: "#00729e",
+  bgLight: "#f0f7fa",
+  bgDark: "#f0f7fa",
+  textMain: "#354d62",
+  textMuted: "#4a6076",
+  border: "#d6e4ec",
+  bright: "#00b4d8"
 };
 
 // Platform security and operational notices may carry a tenant ID for metering.
@@ -33,7 +34,7 @@ function bookingAction(value) {
 }
 
 // display:table + auto margins puts the button on its own centred line, even mid-sentence.
-const bookingButtonStyle = "display:table;margin:22px auto 8px;background-color:#b48c3c;color:#ffffff;padding:14px 30px;text-decoration:none;border-radius:999px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;line-height:1.4;text-align:center;";
+const bookingButtonStyle = "display:table;margin:22px auto 8px;background-color:#00729e;color:#ffffff;padding:14px 30px;text-decoration:none;border-radius:999px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;line-height:1.4;text-align:center;";
 
 // Keep text nodes separate from tags, styles and anchors to avoid nested links.
 export function bookingButtonsInEmail(html) {
@@ -60,7 +61,11 @@ export function bookingButtonsInEmail(html) {
 export const isPlatformEmail = ({ companyId = null, source = null, branding } = {}) =>
   branding ? branding === "platform" : !companyId || PLATFORM_EMAIL_SOURCES.has(source);
 
-export function prepareOutgoingEmail(html, { companyId = null, source = null, branding, builder = null } = {}) {
+export function prepareOutgoingEmail(html, { companyId = null, source = null, branding, builder = null, subject = "", replyable = false } = {}) {
+  // A plain message gets the standard card.
+  if (!/<!--ai4hb-logo-->|<body\b|data-ai4hb-brand=/i.test(String(html || ""))) {
+    html = wrapEmail(html || "", escapeHtml(subject || ""), builder?.name ? escapeHtml(builder.name) : undefined, undefined, { note: replyable ? "You can reply to this email." : undefined });
+  }
   const content = bookingButtonsInEmail(html);
   const strip = () => content.replaceAll("<!--ai4hb-logo-->", "");
   const builderLogo = !isPlatformEmail({ companyId, source, branding }) && /^https?:\/\//i.test(String(builder?.logo || "")) ? builder.logo : null;
@@ -81,16 +86,16 @@ export function prepareOutgoingEmail(html, { companyId = null, source = null, br
   return logo + content;
 }
 
-function wrapEmail(content, title, companyName = "Aiforhomebuilder", headerColor = COLORS.primary, { replyable = false } = {}) {
+function wrapEmail(content, title, companyName = "Aiforhomebuilder", headerColor = COLORS.primary, { replyable = false, note } = {}) {
   const currentYear = new Date().getFullYear();
-  const footerNote = replyable
+  const footerNote = note || (replyable
     ? "You're messaging an automated assistant. Reply to this email and it will pick up the conversation."
-    : "This is an automated message. Please do not reply directly to this email.";
+    : "This is an automated message. Please do not reply directly to this email.");
 
   return `
     <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid ${COLORS.border};">
       <!--ai4hb-logo-->
-      <div style="background-color: ${headerColor}; padding: 30px 40px; text-align: center; border-bottom: 3px solid ${COLORS.accent};">
+      <div style="background-color: ${headerColor}; padding: 30px 40px; text-align: center; border-bottom: 3px solid ${COLORS.bright};">
         <h1 style="margin: 0; font-size: 24px; color: white; font-weight: 600;">${title}</h1>
       </div>
       <div style="padding: 40px; color: ${COLORS.textMain}; line-height: 1.8; font-size: 16px;">
@@ -104,7 +109,7 @@ function wrapEmail(content, title, companyName = "Aiforhomebuilder", headerColor
   `;
 }
 
-function emailButton(url, text) {
+export function emailButton(url, text) {
   return `
     <div style="text-align: center; margin: 32px 0;">
       <a href="${url}" style="background-color: ${COLORS.accent}; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; letter-spacing: 0.5px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
@@ -112,6 +117,13 @@ function emailButton(url, text) {
       </a>
     </div>
   `;
+}
+
+/** Label and value rows; empty values are left out. */
+export function emailDetails(rows) {
+  const shown = rows.filter(([, value]) => value);
+  const cell = (label, value, i) => `<tr style="${i < shown.length - 1 ? `border-bottom: 1px solid ${COLORS.border};` : ""}"><td valign="top" style="padding: 12px 12px 12px 0; font-weight: 600; width: 130px;">${escapeHtml(label)}</td><td style="padding: 12px 0;">${escapeHtml(value).replace(/\n/g, "<br>")}</td></tr>`;
+  return `<table style="margin: 24px 0; font-size: 15px; color: ${COLORS.textMain}; width: 100%; border-collapse: collapse;">${shown.map(([label, value], i) => cell(label, value, i)).join("")}</table>`;
 }
 
 function emailHighlightBox(content) {
@@ -123,8 +135,8 @@ function emailHighlightBox(content) {
 }
 
 const LETTER = {
-  page: "#f2ede4", paper: "#faf8f4", hair: "#e7e1d6", navy: "#0e1623", gold: "#b48c3c",
-  ink: "#1f2733", body: "#3f4856", mute: "#6b7280", quiet: "#8a8f98",
+  page: "#f0f7fa", paper: "#ffffff", hair: "#d6e4ec", navy: "#0e2438", accent: "#00729e",
+  ink: "#0e2438", body: "#354d62", mute: "#4a6076", quiet: "#627c91",
 };
 
 // The CEO signs every Super Admin email. A social link shows once its URL is filled in.
@@ -140,14 +152,14 @@ const letterLink = (href, text, size = 12) =>
 const dot = `<span style="color:${LETTER.hair};padding:0 8px">&middot;</span>`;
 
 function letterButton(href, text) {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:26px auto 6px"><tr><td align="center" bgcolor="${LETTER.gold}" style="border-radius:999px;mso-padding-alt:14px 30px">` +
-    `<a href="${href}" style="display:inline-block;padding:14px 30px;border-radius:999px;background:${LETTER.gold};color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;text-decoration:none">${text}</a></td></tr></table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:26px auto 6px"><tr><td align="center" bgcolor="${LETTER.accent}" style="border-radius:999px;mso-padding-alt:14px 30px">` +
+    `<a href="${href}" style="display:inline-block;padding:14px 30px;border-radius:999px;background:${LETTER.accent};color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;text-decoration:none">${text}</a></td></tr></table>`;
 }
 
 function ceoSignature(origin) {
   const links = CEO.social.filter(([, href]) => /^https:\/\//i.test(href)).map(([label, href]) => letterLink(href, label));
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:30px;border-top:1px solid ${LETTER.hair}"><tr>
-<td width="80" valign="middle" style="padding-top:22px"><img src="${escapeHtml(origin + CEO.photo)}" width="64" height="64" alt="${escapeHtml(CEO.name)}" style="display:block;width:64px;height:64px;border-radius:50%;border:2px solid ${LETTER.gold}"></td>
+<td width="80" valign="middle" style="padding-top:22px"><img src="${escapeHtml(origin + CEO.photo)}" width="64" height="64" alt="${escapeHtml(CEO.name)}" style="display:block;width:64px;height:64px;border-radius:50%;border:2px solid ${LETTER.accent}"></td>
 <td valign="middle" style="padding-top:22px;font-family:Arial,Helvetica,sans-serif">
 <div style="font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:21px;color:${LETTER.navy};line-height:1.2">${escapeHtml(CEO.name)}</div>
 <div style="font-size:12px;color:${LETTER.mute};margin-top:3px">${escapeHtml(CEO.title)}</div>
@@ -155,14 +167,14 @@ ${links.length ? `<div style="margin-top:6px">${links.join(dot)}</div>` : ""}
 </td></tr></table>`;
 }
 
-/** Cream page, paper card, centred logo and a short gold rule, then the message. */
+/** Pale blue page, white card, centred logo and a short blue rule, then the message. */
 function letterEmail({ logoHtml = "<!--ai4hb-logo-->", bodyHtml, signatureHtml = "", footerHtml }) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
 <body style="margin:0;padding:0;background:${LETTER.page}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${LETTER.page}"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${LETTER.paper};border:1px solid ${LETTER.hair}">
 <tr><td align="center" style="padding:26px 40px 0">${logoHtml}
-<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto 0"><tr><td width="56" height="2" bgcolor="${LETTER.gold}" style="font-size:0;line-height:0;background:${LETTER.gold}">&nbsp;</td></tr></table></td></tr>
+<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto 0"><tr><td width="56" height="2" bgcolor="${LETTER.accent}" style="font-size:0;line-height:0;background:${LETTER.accent}">&nbsp;</td></tr></table></td></tr>
 <tr><td style="padding:30px 48px 34px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.7;color:${LETTER.body}">${bodyHtml}${signatureHtml}</td></tr>
 <tr><td align="center" style="padding:20px 40px 24px;background:${LETTER.page};border-top:1px solid ${LETTER.hair};font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.8;color:${LETTER.mute}">${footerHtml}</td></tr>
 </table></td></tr></table></body></html>`;
@@ -189,22 +201,22 @@ function builderLetter(bodyHtml, { companyName, phone, email, address, unsubscri
 function websiteEmail({ preheader, eyebrow, title, greeting, introduction, rows = [], status, nextSteps, action, website = "https://www.aiforhomebuilders.com" }) {
   const escape = (value) => escapeHtml(value ?? "");
   const safeWebsite = /^https?:\/\//i.test(website) ? website.replace(/\/$/, "") : "https://www.aiforhomebuilders.com";
-  const detailRows = rows.filter(([, value]) => value !== undefined && value !== null && value !== "").map(([label, value]) => `<tr><td valign="top" style="padding:11px 12px;border-bottom:1px solid #e5e0d6;color:#586171;font-size:13px;width:36%;">${escape(label)}</td><td valign="top" style="padding:11px 12px;border-bottom:1px solid #e5e0d6;color:#142133;font-size:14px;font-weight:600;word-break:break-word;">${escape(value)}</td></tr>`).join("");
+  const detailRows = rows.filter(([, value]) => value !== undefined && value !== null && value !== "").map(([label, value]) => `<tr><td valign="top" style="padding:11px 12px;border-bottom:1px solid #d6e4ec;color:#4a6076;font-size:13px;width:36%;">${escape(label)}</td><td valign="top" style="padding:11px 12px;border-bottom:1px solid #d6e4ec;color:#0e2438;font-size:14px;font-weight:600;word-break:break-word;">${escape(value)}</td></tr>`).join("");
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escape(title)}</title></head>
-<body style="margin:0;padding:0;background:#f1f3f5;font-family:Arial,Helvetica,sans-serif;color:#142133;">
+<body style="margin:0;padding:0;background:#f0f7fa;font-family:Arial,Helvetica,sans-serif;color:#0e2438;">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${escape(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f3f5;"><tr><td align="center" style="padding:32px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0f7fa;"><tr><td align="center" style="padding:32px 12px;">
 <!--[if mso]><table role="presentation" width="600"><tr><td><![endif]-->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #e0e4e8;border-radius:12px;overflow:hidden;">
-<tr><td style="background:#ffffff;border-top:4px solid #b9903d;border-bottom:1px solid #e5e8ec;"><!--ai4hb-logo--></td></tr>
-<tr><td style="padding:30px 28px 12px;"><p style="margin:0 0 10px;color:#89651f;font-size:11px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase;">${escape(eyebrow)}</p><h1 style="margin:0 0 22px;color:#142133;font-family:Georgia,serif;font-size:29px;font-weight:normal;line-height:1.25;">${escape(title)}</h1><p style="margin:0 0 14px;font-size:15px;line-height:1.7;">${escape(greeting)}</p><p style="margin:0 0 20px;font-size:15px;line-height:1.7;color:#485365;">${escape(introduction)}</p>
-${status ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#f7f1e5;border-left:3px solid #b9903d;padding:14px 16px;color:#665126;font-size:14px;line-height:1.6;">${escape(status)}</td></tr></table>` : ""}
-${detailRows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;background:#faf9f6;border:1px solid #e5e0d6;">${detailRows}</table>` : ""}
-<h2 style="margin:24px 0 9px;font-size:16px;line-height:1.4;">What happens next</h2><p style="margin:0 0 22px;font-size:14px;color:#485365;line-height:1.7;white-space:pre-line;">${escape(nextSteps)}</p>
-${action && /^(https?:\/\/|mailto:)/i.test(action.href) ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr><td bgcolor="#142133" style="border-radius:6px;mso-padding-alt:14px 22px;"><a href="${escape(action.href)}" style="display:inline-block;padding:14px 22px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;line-height:1.4;">${escape(action.label)}</a></td></tr></table>` : ""}
-<p style="margin:0 0 18px;color:#485365;font-size:14px;line-height:1.7;">Warm regards,<br><strong style="color:#142133;">The AI for Homebuilders team</strong></p></td></tr>
-<tr><td style="padding:20px 28px;background:#f7f8fa;border-top:1px solid #e5e8ec;"><p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#697383;">This service message relates to your request. Please contact our team if you have any questions.</p><p style="margin:0;font-size:12px;line-height:1.7;"><a href="${escape(safeWebsite)}" style="color:#526174;">Visit our website</a>&nbsp; · &nbsp;<a href="${escape(safeWebsite)}/contact" style="color:#526174;">Contact</a>&nbsp; · &nbsp;<a href="${escape(safeWebsite)}/privacy" style="color:#526174;">Privacy</a>&nbsp; · &nbsp;<a href="${escape(safeWebsite)}/terms" style="color:#526174;">Terms</a></p></td></tr>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #d6e4ec;border-radius:12px;overflow:hidden;">
+<tr><td style="background:#ffffff;border-top:4px solid #00729e;border-bottom:1px solid #d6e4ec;"><!--ai4hb-logo--></td></tr>
+<tr><td style="padding:30px 28px 12px;"><p style="margin:0 0 10px;color:#00729e;font-size:11px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase;">${escape(eyebrow)}</p><h1 style="margin:0 0 22px;color:#0e2438;font-family:Georgia,serif;font-size:29px;font-weight:normal;line-height:1.25;">${escape(title)}</h1><p style="margin:0 0 14px;font-size:15px;line-height:1.7;">${escape(greeting)}</p><p style="margin:0 0 20px;font-size:15px;line-height:1.7;color:#354d62;">${escape(introduction)}</p>
+${status ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#e3f4fa;border-left:3px solid #00729e;padding:14px 16px;color:#0e3a54;font-size:14px;line-height:1.6;">${escape(status)}</td></tr></table>` : ""}
+${detailRows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;background:#f3f8fb;border:1px solid #d6e4ec;">${detailRows}</table>` : ""}
+<h2 style="margin:24px 0 9px;font-size:16px;line-height:1.4;">What happens next</h2><p style="margin:0 0 22px;font-size:14px;color:#354d62;line-height:1.7;white-space:pre-line;">${escape(nextSteps)}</p>
+${action && /^(https?:\/\/|mailto:)/i.test(action.href) ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr><td bgcolor="#00729e" style="border-radius:6px;mso-padding-alt:14px 22px;"><a href="${escape(action.href)}" style="display:inline-block;padding:14px 22px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;line-height:1.4;">${escape(action.label)}</a></td></tr></table>` : ""}
+<p style="margin:0 0 18px;color:#354d62;font-size:14px;line-height:1.7;">Warm regards,<br><strong style="color:#0e2438;">The AI for Homebuilders team</strong></p></td></tr>
+<tr><td style="padding:20px 28px;background:#f3f8fb;border-top:1px solid #d6e4ec;"><p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#4a6076;">This service message relates to your request. Please contact our team if you have any questions.</p><p style="margin:0;font-size:12px;line-height:1.7;"><a href="${escape(safeWebsite)}" style="color:#4a6076;">Visit our website</a>&nbsp; · &nbsp;<a href="${escape(safeWebsite)}/contact" style="color:#4a6076;">Contact</a>&nbsp; · &nbsp;<a href="${escape(safeWebsite)}/privacy" style="color:#4a6076;">Privacy</a>&nbsp; · &nbsp;<a href="${escape(safeWebsite)}/terms" style="color:#4a6076;">Terms</a></p></td></tr>
 </table><!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table></body></html>`;
 }
@@ -817,17 +829,17 @@ export const Templates = {
       <strong>${streak} consecutive ${action} failures</strong>. New and updated
       leads are <strong>not reaching the portal</strong> until this is resolved.</p>
       <p style="margin-top:20px;"><strong>Most recent error</strong></p>
-      <div style="background-color: ${COLORS.bgLight}; border-left: 4px solid #b91c1c; padding: 12px 16px; margin: 8px 0 0 0; color: #475569; font-size: 14px;">
+      <div style="background-color: ${COLORS.bgLight}; border-left: 4px solid #b91c1c; padding: 12px 16px; margin: 8px 0 0 0; color: #354d62; font-size: 14px;">
         ${lastMessage}
       </div>
       ${errorListHtml}
       <p style="margin-top:24px;"><strong>What to check</strong></p>
-      <ul style="padding-left:18px;color:#475569;">
+      <ul style="padding-left:18px;color:#354d62;">
         <li>Has the Salesforce connection expired or been revoked? Reconnect it in Settings → Integrations.</li>
         <li>Did the connected app's credentials or permissions change?</li>
         <li>Is the org over its API request limit?</li>
       </ul>
-      <p style="margin-top:24px;font-size:13px;color:#94a3b8;">
+      <p style="margin-top:24px;font-size:13px;color:#627c91;">
         You'll only get one of these every ${cooldownHrs}h while the failure persists.
       </p>
     `;
@@ -862,7 +874,7 @@ export const Templates = {
       <p>Add the answer once. The agent will use it from then on, and the buyer is told if they agreed to be contacted.</p>
       ${emailButton(url, "Answer this question")}
     `;
-    return wrapEmail(content, "A buyer question needs an answer", "Aiforhomebuilder", "#b48c3c");
+    return wrapEmail(content, "A buyer question needs an answer", "Aiforhomebuilder", COLORS.accent);
   },
 
   getEscalationEmail: (leadName, contactInfo, reason) => {
@@ -871,7 +883,7 @@ export const Templates = {
       <p><strong>Reason:</strong> ${reason}</p>
       <p>Please follow up to complete the appointment.</p>
     `;
-    return wrapEmail(content, "Scheduling Handoff Required", "Aiforhomebuilder", "#b48c3c");
+    return wrapEmail(content, "Scheduling Handoff Required", "Aiforhomebuilder", COLORS.accent);
   },
 
   getComplianceReportEmail: (contentHtml, reportTitle) => {
