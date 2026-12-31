@@ -12,7 +12,7 @@ import {
 import { readOpenQuestion } from "../services/open-questions.service.js";
 import { updateQualification } from "../lib/lead-qualification.js";
 import { spreadSlots } from "../lib/scheduling.js";
-import { getAvailableSlots, getAvailabilitySetting, BOOKING_WINDOW } from "../services/scheduling-service.js";
+import { getAvailableSlots, resolveAgentId, getAvailabilitySetting, BOOKING_WINDOW } from "../services/scheduling-service.js";
 import { hasPlatformAi } from "../lib/ai-config.js";
 import {
   PROMPT_DEFAULTS,
@@ -312,7 +312,7 @@ async function resolveTestContext({ transcript, companyId, channel }) {
   try {
     const found = await getAvailableSlots({
       companyId: company.id,
-      agentId: null,
+      agentId: await resolveAgentId({ companyId: company.id, ownerId: null }),
       ...BOOKING_WINDOW,
       displayTz: timezone,
     });

@@ -69,20 +69,26 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Effect: a broken flow reaches production with the next deploy.
   - Fix: on staging: sign up a new company and check Sales is on; refund a plan payment in Stripe test mode and check the credits go down (on localhost, run `stripe listen --forward-to` your local `/api/billing/webhook` first and use the secret it prints: Stripe's test webhook goes to app.ai4hb.com, not to localhost); send two warranty chat messages quickly and check both get an answer; tell the Sales Agent "don't contact me" and check both email and SMS are off for that lead. Nurture and rule changes need Inngest running, which sends real messages: use only a test lead.
 
-- [ ] **Sales agents (B2C and B2B): browser test, large libraries and cost check** `High` `Test` `Minor change` (the build was finished on Dec 30)
+- [ ] **Sales agents (B2C and B2B): deploy, remaining browser tests and cost check** `High` `Test` `Minor change` (the build was finished on Dec 30)
   - Done:
     1. Test set: 27 B2C and 16 B2B chats in `kb/sales`, run with the real AI and scored by a second AI. B2C went from 21 and 23 of 27 to 27 of 27; B2B from 15 and 14 of 16 to 16 of 16. Three test expectations were also corrected (two B2B, one B2C).
     2. Knowledge: both agents read their whole library (up to 200,000 characters), and search by meaning and keyword above that. B2C no longer reads platform documents over 100,000 characters, which leaves out the 7 books. Nothing was deleted.
     3. B2C safety: prices and percentages with no source are caught before sending (one retry, then a person answers), and fair-housing rules are added in code, so they apply to every Prompt Lab version.
     4. B2C memory: the agent saves budget, bedrooms, area, timeline, must-haves and objections on the lead (new field `Lead.profile`) and sees the last three campaign messages the lead was sent. Family, health, religion and origin are never saved. The memory is part of the privacy export and is cleared on erasure.
     5. B2B email: one agent reply was sent to a test address on Dec 30.
+    6. Prompt Lab browser test for B2C (Dec 30: web chat, SMS, email, "Platform KB only") and B2B (Dec 31: product question, price, booking, opt-out).
+    7. Dec 31, staging only: homes that fit the buyer's budget are picked in code, texts and emails that offer a time always carry the booking link, open times are labelled this week or next week, and a wrong weekday is corrected. B2B now also knows today's date and gets the same week labels.
+    8. Large libraries (Dec 31): with the 7 books counted as Olson's own documents (3.7 million characters), B2C passed 27 of 27 chats. The books are not typical builder documents, so check again with the first builder that has a large library. B2B uses the same search and was not run at that size.
+    9. Completed chat booking (Dec 31): a phone call for "Test Lead" on Jan 4 at 2:15 PM EST. Both emails were sent, and readiness, preferred name and the chat show on the lead. Appointments and Leads now show visit times in the builder's time zone.
+    10. Privacy: saved buyer questions are part of the lead export and are deleted on erasure. Production does not have this yet.
   - Now: memory works for email and SMS replies only. The portal chat has no lead until a visit is booked, so it saves nothing. The first message of a chat costs about 3 times the input it did before; messages within the next few minutes cost about half.
-  - Effect: real use, the browser and the cost are not checked yet.
+  - Effect: real use and the cost are not checked yet.
   - Fix, in this order:
     1. Production deploy: run `prisma db push` on the production database first. The agent reads the new field, so leads fail to load without it.
-    2. Browser test: Prompt Lab for both agents. Reply to the B2B test email after the deploy and check that the agent answers.
-    3. Large libraries: test the search with a builder whose documents are over 200,000 characters.
-    4. Check real sales credit use after the deploy.
+    2. Browser test: reminders, the conversation summary (needs the background jobs, which are off locally) and answering a buyer question. Bookings and reminders send real email and SMS, so use only our own test contact.
+    3. Reply to the B2B test email after the deploy and check that the agent answers.
+    4. Copy the Dec 31 fixes to production.
+    5. Check real sales credit use after the deploy.
   - Skip for now: topic cards and multiple agents.
   - Decide: delete the 7 books? The file names say "OceanofPDF", which suggests unlicensed copies. List them before deleting anything.
 

@@ -112,6 +112,7 @@ async function buildLeadExport(companyId, leadId) {
       appointments: { orderBy: { time: "asc" } },
       campaignEnrollments: { include: { campaign: { select: { id: true, name: true } } } },
       schedulingConversations: true,
+      openQuestions: { orderBy: { createdAt: "asc" } },
       owner: { select: { id: true, name: true, email: true } },
     },
   });
@@ -196,6 +197,13 @@ async function buildLeadExport(companyId, leadId) {
         status: c.status,
         transcript: c.transcript,
         createdAt: c.createdAt,
+      })),
+      openQuestions: lead.openQuestions.map((q) => ({
+        channel: q.channel,
+        question: q.question,
+        status: q.status,
+        answer: q.answer,
+        createdAt: q.createdAt,
       })),
     },
     accessLog,
@@ -325,9 +333,12 @@ async function eraseLead(companyId, leadId, mode) {
     });
   }
 
+  // The saved questions are in the buyer's own words and would outlive the lead.
+  await prisma.salesOpenQuestion.deleteMany({ where: { leadId } });
+
   if (mode === "delete") {
     await prisma.lead.delete({ where: { id: leadId } });
-    return { mode: "delete", removed: ["lead", "appointments", "enrollments", "conversations"] };
+    return { mode: "delete", removed: ["lead", "appointments", "enrollments", "conversations", "openQuestions"] };
   }
 
   await prisma.schedulingConversation.deleteMany({ where: { leadId } });
@@ -360,7 +371,7 @@ async function eraseLead(companyId, leadId, mode) {
     },
   });
 
-  return { mode: "anonymize", cleared: ["identity", "address", "conversations", "appointmentNotes"] };
+  return { mode: "anonymize", cleared: ["identity", "address", "conversations", "openQuestions", "appointmentNotes"] };
 }
 
 async function eraseHomeowner(companyId, userId, mode) {

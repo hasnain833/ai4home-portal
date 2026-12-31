@@ -133,6 +133,14 @@ export function inventoryChunk(homes) {
   if (!homes?.length) return null;
   const listed = sampleHomes(homes);
   const byPrice = homes.filter((h) => h.status === "AVAILABLE" && h.price != null).sort((a, b) => a.price - b.price).slice(0, MAX_HOMES_IN_PROMPT);
+  const wholeGroups = new Map(groupHomes(homes).map((g) => [groupKey(g[0]), g]));
+  // A partial list must say so, or the agent takes its price range from the homes it can see.
+  const heading = (g) => {
+    const whole = wholeGroups.get(groupKey(g[0]));
+    return g.length < whole.length
+      ? `${groupLine(whole).slice(2)}. Only ${g.length} of these ${whole.length} are itemised here; for prices and sizes of the group, quote the range on this line:`
+      : `${g[0].community?.name || "No community"}, ${g[0].bedrooms ?? "?"} bedrooms, ${SALES_HOME_STATUS_LABELS[g[0].status] || g[0].status}:`;
+  };
   const text = [
     "Homes currently for sale, from the builder's own inventory. This is the authoritative list of addresses, prices and availability — quote it exactly, and never invent a home, address or price that is not on it.",
     "When the buyer asks to see a home, asks for pictures, or you recommend specific homes for the first time, put those homes' ids (the value after 'home:') in home_ids so the chat can show them. Only include homes that have photos when pictures were asked for. A home marked '[Shown as cards: …]' earlier in the conversation is already on screen — do not include it again unless the buyer asks to see it again, and do not say 'here's a look' without attaching a card.",
@@ -150,7 +158,7 @@ export function inventoryChunk(homes) {
     listed.length < homes.length ? `Itemised (${listed.length} of ${homes.length} homes):` : "Itemised:",
     ...groupHomes(listed).flatMap((g) => [
       "",
-      `${g[0].community?.name || "No community"}, ${g[0].bedrooms ?? "?"} bedrooms, ${SALES_HOME_STATUS_LABELS[g[0].status] || g[0].status}:`,
+      heading(g),
       ...g.map(homeLine),
     ]),
   ].join("\n");

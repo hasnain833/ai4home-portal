@@ -16,12 +16,14 @@ export function SignInEmailField({
 }) {
   const { user, refreshUser } = useAuth();
 
-  const [value, setValue] = useState(user?.email || "");
+  // Null until edited, so the address shows once the user has loaded.
+  const [edited, setValue] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const currentEmail = user?.email || "";
+  const value = edited ?? currentEmail;
   const pendingEmail = user?.pendingEmail || null;
   const dirty = value.trim().toLowerCase() !== currentEmail.toLowerCase();
 
@@ -56,7 +58,7 @@ export function SignInEmailField({
     try {
       await api.post("/api/auth/email-change/cancel");
       await refreshUser();
-      setValue(currentEmail);
+      setValue(null);
       setError(null);
       notify("success", "Pending email change cancelled");
     } catch {

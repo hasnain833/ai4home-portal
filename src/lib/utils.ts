@@ -31,3 +31,10 @@ export function timeAgo(date: string | number | Date) {
   }
   return relativeTime.format(Math.round(seconds), "second");
 }
+
+/** "Mon, Jan 4, 9:00 AM EST": a visit on the builder's clock, whatever clock the viewer is on. */
+export function formatVisitTime(iso: string, timeZone?: string) {
+  return new Date(iso).toLocaleString("en-US", {
+    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone, timeZoneName: "short",
+  });
+}

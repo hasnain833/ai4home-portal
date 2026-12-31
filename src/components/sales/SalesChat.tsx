@@ -303,10 +303,12 @@ function HomeDetails({
 
 function SlotDialog({
   slots,
+  visitType,
   themeColor,
   onPick,
 }: {
   slots: Slot[];
+  visitType?: VisitType;
   themeColor: string;
   onPick: (slot: Slot) => void;
 }) {
@@ -327,7 +329,7 @@ function SlotDialog({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Pick a time for your visit</DialogTitle>
+            <DialogTitle>Pick a time for your {visitType === "PHONE" ? "call" : "visit"}</DialogTitle>
             <DialogDescription>Choose any open time below.</DialogDescription>
           </DialogHeader>
           <SlotPicker slots={slots} selected={selected} onSelect={setSelected} />
@@ -649,6 +651,7 @@ export default function SalesChat({
               {!msg.pendingBooking && !!msg.slots?.length && msg.id === lastAgentId && (
                 <SlotDialog
                   slots={msg.slots}
+                  visitType={msg.visitType}
                   themeColor={themeColor}
                   onPick={(slot) =>
                     setMessages((prev) =>

@@ -82,6 +82,44 @@ export function formatSlotLabel(date, tz) {
   return `${day} at ${time}`;
 }
 
+/** "this week", "next week" or "" for a slot, by Monday-to-Sunday weeks on the builder's clock. */
+export function weekOf(iso, zone, now = new Date()) {
+  const week = (d) => Math.floor((Date.parse(new Date(d).toLocaleDateString("en-CA", { timeZone: zone || "America/New_York" })) / 86_400_000 + 3) / 7);
+  return ["this week", "next week"][week(iso) - week(now)] || "";
+}
+
+/** "Monday, November 23, 2026 (America/Chicago)": today on the builder's clock. */
+export function todayIn(timezone) {
+  const zone = timezone || "America/New_York";
+  try {
+    return `${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: zone })} (${zone})`;
+  } catch {
+    return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  }
+}
+
+/** Slot labels marked by week, plus a note for the agent when nothing is open this week. */
+export function labelWeeks(slots, zone) {
+  const weeks = slots.map((s) => weekOf(s.iso, zone));
+  return {
+    labels: slots.map((s, i) => (weeks[i] ? `${s.label} (${weeks[i]})` : s.label)),
+    note: slots.length && !weeks.includes("this week") ? "\nNone of these times is this week. If they asked for this week, say our first openings are later and give one. Never say this week is booked, full or busy: we don't know why." : "",
+  };
+}
+
+const DATED_DAY = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)([a-z]*)(,? +)((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? +\d{1,2})\b/g;
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** Puts the right weekday on any open date the reply names: the model sometimes writes "Thu, Jan 4" for a Monday. */
+export function fixWeekdays(message, slots = []) {
+  const dayOf = (text) => text.slice(0, 3) + text.match(/\d+$/)[0];
+  const real = new Map(slots.flatMap((s) => [...String(s.label).matchAll(DATED_DAY)].map((m) => [dayOf(m[4]), m[1]])));
+  return String(message || "").replace(DATED_DAY, (all, day, rest, gap, date) => {
+    const right = real.get(dayOf(date));
+    return !right || right === day ? all : `${rest ? WEEKDAYS.find((d) => d.startsWith(right)) : right}${gap}${date}`;
+  });
+}
+
 function parseHHMM(str, fallbackH, fallbackM) {
   if (!str || !/^\d{1,2}:\d{2}$/.test(str)) return [fallbackH, fallbackM];
   const [h, m] = str.split(":").map(Number);

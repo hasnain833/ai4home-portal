@@ -6,6 +6,7 @@ import { writeBackLeadToSalesforce, pushLeadToSalesforce } from "../services/sal
 import { DEFAULT_LEAD_STATUSES, LEAD_STATUS } from "../lib/lead-statuses.js";
 import { roomInCommunity } from "../lib/communities.js";
 import { createHomeownerAccount, passwordSetupLink } from "../lib/homeowner-account.js";
+import { getAvailabilitySetting } from "../services/scheduling-service.js";
 import { coverageTermFor } from "./properties.controller.js";
 import { NON_PLUS_ONE_TAG, PHONE_ERROR, toE164, usablePhone } from "../services/sms.service.js";
 import { MessagingService } from "../services/messaging-service.js";
@@ -93,7 +94,7 @@ export const getLeads = async (req, res) => {
     ];
   }
 
-  const [leads, total, availableTags] = await Promise.all([
+  const [leads, total, availableTags, { timezone }] = await Promise.all([
     prisma.lead.findMany({
       where,
       include: {
@@ -121,12 +122,13 @@ export const getLeads = async (req, res) => {
     }),
     prisma.lead.count({ where }),
     distinctLeadTags({ companyId, ownerId, includeArchived }),
+    getAvailabilitySetting(companyId),
   ]);
 
   return res.json({
     leads: leads.map(({ appointments, ...lead }) => ({
       ...hideScores(lead, req.user),
-      upcomingAppointment: appointments[0] || null,
+      upcomingAppointment: appointments[0] ? { ...appointments[0], timezone } : null,
     })),
     total,
     page,
@@ -210,7 +212,8 @@ export const getLead = async (req, res) => {
     sharedNumberOptOut = rows.some((r) => r.companyId === null) && !rows.some((r) => r.companyId === companyId);
   }
 
-  return res.json({ lead: { ...hideScores(lead, req.user), sharedNumberOptOut }, agents, statuses: DEFAULT_LEAD_STATUSES });
+  const { timezone } = await getAvailabilitySetting(companyId);
+  return res.json({ lead: { ...hideScores(lead, req.user), timezone, sharedNumberOptOut }, agents, statuses: DEFAULT_LEAD_STATUSES });
 };
 
 export const createLead = async (req, res) => {

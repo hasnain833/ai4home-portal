@@ -30,7 +30,7 @@ import {
   User,
   Trophy,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatVisitTime } from "@/lib/utils";
 import { apiFetch, ApiError } from "@/lib/api";
 import { toast } from "sonner";
 import { FLAG_HINT, type Qualification } from "@/lib/lead-qualification";
@@ -86,6 +86,7 @@ type Lead = {
   owner: Agent | null;
   customFields: Record<string, unknown> | null;
   appointments: Appointment[];
+  timezone?: string;
   schedulingConversations: SchedulingConversation[];
   campaignEnrollments: {
     id: string;
@@ -708,7 +709,7 @@ export default function LeadDetailPage() {
                         className="rounded-xl border border-border/60 p-3 space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold">{formatWhen(a.time)}</span>
+                          <span className="text-sm font-semibold">{formatVisitTime(a.time, lead.timezone)}</span>
                           <Badge variant="outline" className="text-[10px]">
                             {a.status.toLowerCase()}
                           </Badge>

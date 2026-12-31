@@ -73,7 +73,7 @@ import { useDirty, useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import LeadFormEmbedDialog from "@/components/sales/LeadFormEmbedDialog";
 import { api, errorMessage } from "@/lib/api";
 import { FLAG_HINT, type Qualification } from "@/lib/lead-qualification";
-import { cn } from "@/lib/utils";
+import { cn, formatVisitTime } from "@/lib/utils";
 
 // Design (Sales Hub 03): pill colours per status and shared card style. Display only.
 const LEAD_PILL: Record<string, string> = {
@@ -131,6 +131,7 @@ interface Lead {
     id: string;
     title: string;
     time: string;
+    timezone?: string;
     endTime?: string | null;
     durationMinutes: number;
     status: string;
@@ -1043,12 +1044,7 @@ export default function LeadsPage() {
                                     {lead.upcomingAppointment.agent.name || lead.upcomingAppointment.agent.email}
                                   </p>
                                   <p className="mt-0.5 text-[10px] text-muted-foreground">
-                                    {new Date(lead.upcomingAppointment.time).toLocaleString([], {
-                                      month: "short",
-                                      day: "numeric",
-                                      hour: "numeric",
-                                      minute: "2-digit",
-                                    })}
+                                    {formatVisitTime(lead.upcomingAppointment.time, lead.upcomingAppointment.timezone)}
                                   </p>
                                 </div>
                               ) : !isHomeowner ? (
@@ -1659,13 +1655,7 @@ export default function LeadsPage() {
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {assignmentTarget.firstName} {assignmentTarget.lastName} ·{" "}
-                    {new Date(assignmentTarget.upcomingAppointment.time).toLocaleString([], {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                    {formatVisitTime(assignmentTarget.upcomingAppointment.time, assignmentTarget.upcomingAppointment.timezone)}
                   </p>
                 </div>
               </div>

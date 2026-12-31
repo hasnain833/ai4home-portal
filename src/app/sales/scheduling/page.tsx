@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { formatVisitTime } from "@/lib/utils";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
@@ -344,15 +345,6 @@ export default function AppointmentsPage() {
     }
   };
 
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-
   // ─── Render ───────────────────────────────────────────────────────────────────
 
   return (
@@ -479,7 +471,7 @@ export default function AppointmentsPage() {
                           <td className="px-3 py-3 whitespace-nowrap text-[#3d5468] tabular-nums dark:text-muted-foreground">
                             <span className="flex items-center gap-1.5">
                               <Clock className="h-3.5 w-3.5 text-[#7890a3]" />
-                              {fmt(appt.time)}
+                              {formatVisitTime(appt.time, settings.timezone)}
                             </span>
                           </td>
                           <td className="px-3 py-3">

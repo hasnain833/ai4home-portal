@@ -15,7 +15,7 @@ import {
   getAvailabilitySetting,
   BOOKING_WINDOW,
 } from "../../services/scheduling-service.js";
-import { spreadSlots, visitType, VISIT_TYPES } from "../../lib/scheduling.js";
+import { fixWeekdays, labelWeeks, spreadSlots, todayIn, visitType, VISIT_TYPES } from "../../lib/scheduling.js";
 import { dueReminder, passedReminderFlags, reminderText } from "../../lib/sales-reminders.js";
 import { phoneFromText } from "../../lib/lead-phone.js";
 import { QUALIFICATION_TOOL_FIELDS, updateQualification } from "../../lib/lead-qualification.js";
@@ -282,20 +282,10 @@ const FIXED_RULES = `# Fair Housing (STRICT, NO EXCEPTIONS)
 - General sales guidance describes builders in general. Never turn it into a statement about this builder, such as "all our homes come with a warranty".
 
 # Staying In Budget
-When they gave a budget, lead with homes at or under it. If you mention one above it, say plainly that it is over their budget.
+When they gave a budget, suggest only homes at or under it, by the price in the live inventory. Never add a dearer one as an extra, a stretch or "a touch over" while any home fits. Mention one above it only when nothing fits or they ask, and say plainly that it is over their budget.
 
 # When They Ask To Visit
 Invite them to pick a time in that same reply, before any other question. On web chat set show_calendar to true. This comes before discovery questions.`;
-
-/** "Monday, November 23, 2026 (America/Chicago)": today on the builder's clock. */
-function todayIn(timezone) {
-  const zone = timezone || "America/New_York";
-  try {
-    return `${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: zone })} (${zone})`;
-  } catch {
-    return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-  }
-}
 
 /** What the lead asked to be called, saved from an earlier conversation. */
 function preferredNameOf(lead) {
@@ -331,14 +321,15 @@ function renderAgentPrompt({
   slots = [],
   timezone,
   kbChunks,
-  bookingLink = "https://example.com/book/your-link",
+  bookingLink = SAMPLE_BOOKING_LINK,
   campaignMessages = [],
   leadRecord = NO_LEAD_RECORD,
 }, prompts) {
-  const slotList = slots.map((s, i) => `${i + 1}. ${s.label}  [iso:${s.iso}]`).join("\n") || "(no slots currently available)";
+  const { labels, note } = labelWeeks(slots, timezone);
+  const slotList = slots.map((s, i) => `${i + 1}. ${labels[i]}  [iso:${s.iso}]`).join("\n") + note || "(no slots currently available)";
   // The slot list is a sample across the booking window, so every channel also gives a way to see all open times.
   const offerRule = "When you invite them to book a visit, name two or three specific times from the slot list that suit what they told you, including an evening or weekend if one is listed, and ask which works. If the list is empty, don't name any time.";
-  const linkRule = `${offerRule} Also share their booking link, which shows every open time: ${bookingLink} — copy the link exactly, once. The slot list is only a selection: if they want a day or time that is not on it, don't say it is unavailable, send the link. Home cards and pictures can't be shown here: leave home_ids empty, never say "here's a look", and write the community, price and address in the message instead.`;
+  const linkRule = `${offerRule} Also share their booking link, which shows every open time: ${bookingLink} — copy the link exactly, once. The slot list is only a selection: if they want a day or time that is not on it, don't say it is unavailable, send the link. Home cards and pictures can't be shown here: leave home_ids empty, never say "here's a look", "I'm showing you" or "I'm attaching", and write the community, price and address in the message instead.`;
   const numberRule =
     channel === "WEBCHAT"
       ? "The booking form asks for their number."
@@ -409,6 +400,16 @@ export function buildDraftPromptForTesting(args, draft) {
   });
 }
 
+const SAMPLE_BOOKING_LINK = "https://example.com/book/your-link";
+
+/** Emails and texts that offer a time always carry the booking link, even when the model leaves it out. */
+export function withBookingLink(decision, { channel, slots = [], transcript = [], bookingLink = SAMPLE_BOOKING_LINK }) {
+  const said = [decision.message, ...transcript.filter((t) => t.role === "agent").map((t) => t.content)].join("\n");
+  const offersTime = slots.length > 0 && /\b\d{1,2}(:\d{2})?\s?[ap]\.?m\b/i.test(decision.message || "");
+  if (channel === "WEBCHAT" || decision.action !== "reply" || decision.optout_request || !offersTime || said.includes(bookingLink)) return decision;
+  return { ...decision, message: `${decision.message.trim()}\n\nAll open times: ${bookingLink}` };
+}
+
 const FIGURE = /\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k|m|thousand|million)?(s?)\b|(\d+(?:\.\d+)?)\s?(?:%|percent\b)/gi;
 
 // "$742-744K" gives its unit only once.
@@ -437,6 +438,19 @@ export function unknownFigures(message, kbChunks = [], transcript = [], profile 
   return figuresIn(message).filter((f) => !isKnown(f)).map((f) => f.raw.trim());
 }
 
+/** The open homes at or under the buyer's latest figure, picked in code because the model miscounts them. */
+export function homesInBudget(kbChunks = [], transcript = [], profile = null) {
+  const amount = (text) => Math.max(0, ...figuresIn(text).map((f) => f.value ?? f.band + 99_999).filter((v) => v >= 100_000));
+  const said = transcript.filter((t) => t.role !== "agent").map((t) => amount(t.content)).filter(Boolean).pop();
+  const budget = said || amount(Object.values(profile || {}).join("\n"));
+  const homes = (kbChunks || []).flatMap((c) => [...String(c.text || "").matchAll(/^- \$([\d,]+) · (.*) · \[home:\w+\]$/gm)]);
+  if (!budget || !homes.length) return "";
+  const fits = homes.filter((m) => Number(m[1].replace(/,/g, "")) <= budget);
+  const groups = [...new Set(fits.map((m) => m[2]))].map((name) => [name, fits.filter((m) => m[2] === name)]);
+  const top = `$${budget.toLocaleString("en-US")}`;
+  return `\n\n# Homes At Or Under ${top}\n${fits.length ? `The buyer mentioned ${top}. Available now at or under it, in all communities: ${fits.length}. Keep to their bedrooms and area, and take any count or price range from the matching group:\n${groups.map(([name, g]) => `${name}, ${g.length} fit:\n${g.map((m) => m[0]).join("\n")}`).join("\n")}` : `The buyer mentioned ${top}. No available home is at or under it.`}`;
+}
+
 /** Internal home ids that slipped into the text the buyer reads. */
 export function leakedIds(message, kbChunks = []) {
   const ids = (kbChunks || []).flatMap((c) => [...String(c.text || "").matchAll(/\[home:(\w+)\]/g)].map((m) => m[1]));
@@ -445,6 +459,7 @@ export function leakedIds(message, kbChunks = []) {
 
 /** One more try when a reply has a figure we can't source; after that a person answers. */
 async function checkedTurn({ kbChunks, transcript, profile, ...turn }) {
+  turn.system += homesInBudget(kbChunks, transcript, profile);
   const first = await executeTurn({ ...turn, transcript });
   const problems = (message) => [...unknownFigures(message, kbChunks, transcript, profile), ...leakedIds(message, kbChunks)];
   const bad = problems(first.message);
@@ -496,14 +511,16 @@ export async function loadSalesKnowledge(companyId, transcript, homesCompanyId =
 /** The buyer's own figures, so repeating their budget is never flagged. */
 const knownNeeds = (lead) => ({ ...lead?.profile, budgetRange: lead?.customFields?.budgetRange });
 
+const finishTurn = (decision, args) => withBookingLink({ ...decision, message: fixWeekdays(decision.message, args.slots) }, args);
+
 export async function runClaudeTurn({ transcript, ...args }) {
   const { system, library, tool } = await buildAgentPrompt(args);
-  return checkedTurn({ company: args.company, kbChunks: args.kbChunks, profile: knownNeeds(args.lead), transcript, system, library, tool, forcePlatformKey: false });
+  return finishTurn(await checkedTurn({ company: args.company, kbChunks: args.kbChunks, profile: knownNeeds(args.lead), transcript, system, library, tool, forcePlatformKey: false }), { ...args, transcript });
 }
 
 export async function runDraftTurnForTesting({ transcript, ...args }, draft) {
   const { system, library, tool } = buildDraftPromptForTesting(args, draft);
-  return checkedTurn({ company: args.company, kbChunks: args.kbChunks, profile: knownNeeds(args.lead), transcript, system, library, tool, forcePlatformKey: true });
+  return finishTurn(await checkedTurn({ company: args.company, kbChunks: args.kbChunks, profile: knownNeeds(args.lead), transcript, system, library, tool, forcePlatformKey: true }), { ...args, transcript });
 }
 
 

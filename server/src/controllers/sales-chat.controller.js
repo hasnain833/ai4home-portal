@@ -359,7 +359,7 @@ export const bookVisit = async (req, res) => {
     }
 
     return res.status(201).json({
-      reply: `You're booked, ${firstName} — ${slot.label}. A confirmation is on its way to ${email}.`,
+      reply: `You're booked, ${insights.preferredName || firstName} — ${slot.label}. A confirmation is on its way to ${email}.`,
       booked: {
         when: slot.label,
         locationType: result.appointment.locationType,
