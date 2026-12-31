@@ -608,7 +608,7 @@ export const Templates = {
 
   getSignupVerificationEmail: (companyName, actionLink) => {
     const content = `
-      <p style="margin-top: 0;">Hi ${companyName},</p>
+      <p style="margin-top: 0;">Hi ${escapeHtml(companyName)},</p>
       <p>Thank you for signing up for Aiforhomebuilder. Please click the button below to verify your email address and activate your account:</p>
       ${emailButton(actionLink, "Verify Email Address")}
       <p style="font-size: 14px; color: ${COLORS.textMuted};">If you did not request this, please safely ignore this email.</p>
@@ -618,16 +618,11 @@ export const Templates = {
 
   getAdminNewTenantEmail: (companyName, companyEmail, companyPhone, adminUrl) => {
     const content = `
-      <p style="margin-top: 0;">A new company just signed up. Please schedule an onboarding appointment with the new tenant.</p>
-      <table style="margin: 24px 0; font-size: 15px; color: ${COLORS.textMain}; width: 100%; border-collapse: collapse;">
-        <tr style="border-bottom: 1px solid ${COLORS.border};"><td style="padding: 12px 12px 12px 0; font-weight: 600; width: 120px;">Company</td><td style="padding: 12px 0;">${companyName}</td></tr>
-        <tr style="border-bottom: 1px solid ${COLORS.border};"><td style="padding: 12px 12px 12px 0; font-weight: 600;">Email</td><td style="padding: 12px 0;">${companyEmail}</td></tr>
-        <tr><td style="padding: 12px 12px 12px 0; font-weight: 600;">Phone</td><td style="padding: 12px 0;">${companyPhone || "—"}</td></tr>
-      </table>
-      <p>You can review the tenant verification status here:</p>
-      ${emailButton(adminUrl, "Open Verifications")}
+      <p style="margin-top: 0;">A new company just signed up. Please schedule an onboarding call with them.</p>
+      ${emailDetails([["Company", companyName], ["Email", companyEmail], ["Phone", companyPhone]])}
+      ${emailButton(adminUrl, "Open Companies")}
     `;
-    return wrapEmail(content, "New Tenant Registration");
+    return wrapEmail(content, "New company signed up");
   },
 
   getHomeownerWelcomeEmail: ({ name, address, coverageEnd }, actionLink, companyName) => {
@@ -713,7 +708,7 @@ export const Templates = {
 
   getWorkspaceActiveEmail: (companyName, portalUrl) => {
     const content = `
-      <h2 style="color: ${COLORS.primary}; margin-top: 0;">You're all set, ${companyName}!</h2>
+      <h2 style="color: ${COLORS.primary}; margin-top: 0;">You're all set, ${escapeHtml(companyName)}!</h2>
       <p>Your submitted documents have been verified and your signed agreement has been accepted. Your <strong>Warranty Care</strong> workspace is now fully unlocked.</p>
       ${emailButton(portalUrl, "Open Your Workspace")}
     `;
@@ -743,7 +738,7 @@ export const Templates = {
 
   getAdminVerificationDocEmail: (companyName, adminUrl) => {
     const content = `
-      <p style="margin-top: 0;"><strong>${companyName}</strong> has just submitted a new verification document (invoice).</p>
+      <p style="margin-top: 0;"><strong>${escapeHtml(companyName)}</strong> has just submitted a new verification document (invoice).</p>
       <p>Please review and approve the document to unlock their workspace.</p>
       ${emailButton(adminUrl, "Review Verification")}
     `;

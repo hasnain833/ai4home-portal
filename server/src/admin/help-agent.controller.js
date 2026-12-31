@@ -3,6 +3,7 @@ import { writeAuditLog } from "../lib/audit.js";
 import { chat, hasLLM, aiUnavailableMessage } from "../lib/llm.js";
 import { denyUnlessAdminAccess } from "../middlewares/auth.js";
 import { renderTemplate, checkTokens } from "../prompts/template.js";
+import { nowLine } from "../lib/scheduling.js";
 import { HELP_AGENT_DEFAULT_PROMPT, HELP_PLACEHOLDERS, PLATFORM_GUIDE } from "../prompts/help-agent.js";
 import { queryHelp } from "../services/vector-store.service.js";
 import { SUPPORT_CONTACT_KEY, DEFAULT_SUPPORT_CONTACT } from "./platform.controller.js";
@@ -100,7 +101,7 @@ export const helpChat = async (req, res) => {
       portalGuide: PLATFORM_GUIDE,
     });
 
-    const reply = await chat({ companyId: user.companyId || null, system, messages, maxTokens: 900 });
+    const reply = await chat({ companyId: user.companyId || null, system: `${system}\n\n${nowLine()}`, messages, maxTokens: 900 });
     if (!reply) return res.status(502).json({ message: "The assistant couldn't answer just now. Please try again." });
 
     return res.json({ reply, sources: kb.results.map((r) => r.name).filter((n, i, a) => a.indexOf(n) === i) });

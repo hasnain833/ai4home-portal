@@ -49,7 +49,7 @@ export default function AIChatPage() {
 
 
   const portalUrl =
-    process.env.NEXT_PUBLIC_URL ||
+    process.env.NEXT_PUBLIC_URL?.replace(/\/$/, "") ||
     (typeof window !== "undefined" ? window.location.origin : "");
   const companyId = user?.companyId || "";
   // The Super Admin can switch the website widget off for this company (it also needs the AI agent).

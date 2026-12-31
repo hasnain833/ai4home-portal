@@ -329,8 +329,10 @@ function DealCard({ deal: d, canManage, isSuperAdmin, companies, onChange }: {
       {canManage && open && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Label htmlFor={`follow-${d.id}`}>Follow up on</Label>
-          <Input id={`follow-${d.id}`} type="date" className="h-9 w-44" value={d.followUpAt ?? ""} disabled={busy}
-            onChange={(e) => patch({ followUpAt: e.target.value || null }, e.target.value ? "Follow-up set." : "Follow-up cleared.")} />
+          <Input id={`follow-${d.id}`} key={d.followUpAt ?? ""} type="date" min="2000-01-01" className="h-9 w-44" defaultValue={d.followUpAt ?? ""} disabled={busy}
+            onBlur={({ target }) => {
+              if (!target.validity.badInput && target.value !== (d.followUpAt ?? "")) void patch({ followUpAt: target.value || null }, target.value ? "Follow-up set." : "Follow-up cleared.");
+            }} />
           <span className="text-muted-foreground">You get an email that morning.</span>
         </div>
       )}

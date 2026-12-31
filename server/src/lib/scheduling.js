@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** The kinds of appointment a buyer can book, stored in SalesAppointment.locationType. */
@@ -88,14 +90,35 @@ export function weekOf(iso, zone, now = new Date()) {
   return ["this week", "next week"][week(iso) - week(now)] || "";
 }
 
-/** "Monday, November 23, 2026 (America/Chicago)": today on the builder's clock. */
-export function todayIn(timezone) {
-  const zone = timezone || "America/New_York";
+const requestZone = new AsyncLocalStorage();
+
+const validZone = (zone) => {
   try {
-    return `${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: zone })} (${zone})`;
+    return zone && new Intl.DateTimeFormat("en-US", { timeZone: zone }) ? zone : "";
   } catch {
-    return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    return "";
   }
+};
+
+/** Keeps the browser's time zone for everything this request does. */
+export function rememberTimezone(req, _res, next) {
+  requestZone.run(validZone(req.get("x-timezone")), next);
+}
+
+export const userTimezone = () => requestZone.getStore() || "";
+
+const clock = (zone) => new Date().toLocaleString("en-US", { dateStyle: "full", timeStyle: "short", timeZone: zone });
+
+/** Date and time line for an agent's prompt: the user's own clock, else the given zone's. */
+export function nowLine(timezone) {
+  const user = userTimezone();
+  const other = validZone(timezone);
+  const zone = user || other || "America/New_York";
+  return (
+    (user ? `On the clock of the person you are talking to, right now it is ${clock(zone)} (${zone}).` : `Right now it is ${clock(zone)} (${zone}).`) +
+    " This is live: if they ask the date or time, tell them this, and use it to work out days and how long ago something was." +
+    (user && other && other !== user ? ` Visit and meeting times are in ${other}; name that zone when you give one.` : "")
+  );
 }
 
 /** Slot labels marked by week, plus a note for the agent when nothing is open this week. */

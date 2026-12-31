@@ -299,7 +299,8 @@ export default function BillingPage({ workspace }: { workspace: "sales" | "warra
               {sub?.configured && !sub.canManage && <p className="text-[13px] text-[#7890a3]">A company admin can change the plan.</p>}
               {sub?.live && canBuy && (
                 <p className="text-[13px] text-[#7890a3]">
-                  {sub.cancelAtPeriodEnd ? "Your plan is cancelled. To keep it, open Manage billing."
+                  {sub.plan === "enterprise" ? "AI for Homebuilders manages your Enterprise plan. Contact us to change it."
+                    : sub.cancelAtPeriodEnd ? "Your plan is cancelled. To keep it, open Manage billing."
                     : sub.status === "past_due" ? "Update your card in Manage billing before changing plans."
                     : "A change starts at once. Stripe shows the exact price before you confirm."}
                 </p>

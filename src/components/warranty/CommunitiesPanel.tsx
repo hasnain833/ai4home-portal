@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { toast } from "sonner";
 import { parseCsv } from "@/lib/csv";
 
 export type CommunityType = "UNIT_HOMES" | "SHARED_HOMES";
@@ -48,6 +49,10 @@ const COLUMN_ALIASES: Record<string, string> = {
   coedate: "coeDate",
   homeowneremail: "homeownerEmail",
   email: "homeownerEmail",
+  homeownername: "homeownerName",
+  homeowner: "homeownerName",
+  homeownerphone: "homeownerPhone",
+  phone: "homeownerPhone",
   community: "community",
   communityname: "community",
 };
@@ -63,6 +68,7 @@ export function HomesCsvImport({
 }) {
   const [importing, setImporting] = useState(false);
   const [importErrors, setImportErrors] = useState<{ line: number; message: string }[]>([]);
+  const [someSaved, setSomeSaved] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,17 +79,23 @@ export function HomesCsvImport({
     try {
       const rows = await parseCsv(await file.text(), COLUMN_ALIASES);
       if (rows.length === 0) {
-        showToast("That file has no rows.");
+        toast.error("That file has no rows.");
         return;
       }
-      const data = await api.post<{ created: number }>("/api/properties/import", { rows });
-      showToast(`Imported ${data.created} home${data.created === 1 ? "" : "s"}.`);
+      const data = await api.post<{ created: number; invited: number; errors: { line: number; message: string }[] }>("/api/properties/import", { rows });
+      showToast(
+        `Imported ${data.created} home${data.created === 1 ? "" : "s"}.` +
+          (data.invited ? ` Welcome emails are going to ${data.invited} new homeowner${data.invited === 1 ? "" : "s"}.` : ""),
+      );
+      setSomeSaved(data.created > 0);
+      setImportErrors(data.errors);
       onImported();
     } catch (e) {
       // A rejected import lists the bad rows; anything else is the file itself.
       const body = e instanceof ApiError ? (e.body as { errors?: { line: number; message: string }[] } | null) : null;
+      setSomeSaved(false);
       setImportErrors(body?.errors ?? []);
-      showToast(e instanceof ApiError ? e.message : "Could not read that file.");
+      toast.error(e instanceof ApiError ? e.message : "Could not read that file.");
     } finally {
       setImporting(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -100,18 +112,17 @@ export function HomesCsvImport({
         disabled={importing || disabled}
         disabledReason={disabled ? "Add a community first — every imported home belongs to one." : undefined}
         className="gap-2 font-semibold self-start sm:self-auto"
-        title="CSV columns: address, city, state, zipCode, coeDate, units, homeownerEmail, community"
+        title="CSV columns: address, city, state, zipCode, coeDate, units, homeownerName, homeownerEmail, homeownerPhone, community"
       >
         {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
         Upload homes CSV
       </Button>
 
-      {/* The import is all-or-nothing, so this is a list to fix, not a report of what got through. */}
       <Dialog open={importErrors.length > 0} onOpenChange={(open) => !open && setImportErrors([])}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Nothing was imported</DialogTitle>
-            <DialogDescription>Fix these rows and upload the file again.</DialogDescription>
+            <DialogTitle>{someSaved ? "Some homes were not imported" : "Nothing was imported"}</DialogTitle>
+            <DialogDescription>{someSaved ? "The other homes are saved. Upload only these rows again." : "Fix these rows and upload the file again."}</DialogDescription>
           </DialogHeader>
           <ul className="text-sm text-rose-700 dark:text-rose-400 space-y-1 max-h-80 overflow-y-auto">
             {importErrors.map((e, i) => (

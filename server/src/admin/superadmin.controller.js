@@ -489,7 +489,8 @@ export const updateCompanyOnboarding = async (req, res) => {
         continue;
       }
       const date = new Date(req.body[field]);
-      if (Number.isNaN(date.getTime())) return res.status(400).json({ message: `${field} is not a valid date` });
+      const year = date.getUTCFullYear();
+      if (!(year >= 2000 && year <= 2100)) return res.status(400).json({ message: "Enter a full date, like 12/31/2026." });
       data[field] = date;
     }
 

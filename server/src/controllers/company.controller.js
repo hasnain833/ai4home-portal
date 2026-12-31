@@ -15,7 +15,7 @@ export const getCompanyPlan = async (req, res) => {
   return res.json({
     plan: company.plan, name: getPlan(company.plan).name, limits: companyLimits(company),
     usage: Object.fromEntries(COUNT_LIMITS.map((key, i) => [key, used[i]])),
-    plans: Object.entries(PLANS).map(([id, plan]) => ({ id, name: plan.name, limits: plan.limits, initialCreditsMicros: plan.initialCreditsMicros })),
+    plans: Object.entries(PLANS).map(([id, plan]) => ({ id, name: plan.name, limits: id === company.plan ? companyLimits(company) : plan.limits, initialCreditsMicros: plan.initialCreditsMicros })),
   });
 };
 
@@ -224,7 +224,7 @@ async function notifySuperAdminOfSubmission(company) {
   try {
     const superAdminEmail = process.env.SUPERADMIN_EMAIL;
     if (!superAdminEmail) return;
-    const adminUrl = `${process.env.NEXT_PUBLIC_URL || ""}/admin/verifications`;
+    const adminUrl = `${process.env.NEXT_PUBLIC_URL || ""}/admin/companies`;
     await MailService.sendEmail({
       to: superAdminEmail,
       subject: `Onboarding documents submitted: ${company.name}`,

@@ -97,7 +97,19 @@ export function CompanySetup({ company, canManage, onChanged, onPatch }: {
             {([["contractSignedAt", "Contract signed"], ["goLiveAt", "Went live"]] as const).map(([field, label]) => (
               <div key={field} className="space-y-1.5">
                 <Label htmlFor={`onb-${field}`}>{label}</Label>
-                <Input id={`onb-${field}`} type="date" className="h-10 rounded-xl" disabled={!canManage} value={dateInput(company[field])} onChange={(e) => save("onboarding", { [field]: e.target.value || null })} />
+                {/* Saved on leaving the field: a typed year passes through 0002, 0020 and 0202. */}
+                <Input
+                  key={company[field] ?? ""}
+                  id={`onb-${field}`}
+                  type="date"
+                  min="2000-01-01"
+                  className="h-10 rounded-xl"
+                  disabled={!canManage}
+                  defaultValue={dateInput(company[field])}
+                  onBlur={({ target }) => {
+                    if (!target.validity.badInput && target.value !== dateInput(company[field])) void save("onboarding", { [field]: target.value || null });
+                  }}
+                />
               </div>
             ))}
           </div>

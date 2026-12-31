@@ -4,6 +4,7 @@ import { chat, toolCall, hasLLM, aiUnavailableMessage } from "../lib/llm.js";
 import { adminHandler } from "../middlewares/auth.js";
 import { writeAuditLog } from "../lib/audit.js";
 import { checkTokens, renderTemplate } from "../prompts/template.js";
+import { formatSlotLabel, nowLine, userTimezone } from "../lib/scheduling.js";
 import { queryCoachKb, queryDetailed as querySalesKb } from "../services/vector-store.service.js";
 import { BUYER_TOOL, COACH_PROMPTS, DEBRIEF_TOOL, PREP_TOOL, SCORE_TOOL } from "../prompts/sales-coach.js";
 import {
@@ -73,6 +74,8 @@ async function coachKnowledge(companyId, question) {
   const results = [...(own?.results || []), ...coach.results];
   return results.length ? results.map((r) => `[${r.name}]\n${r.text}`).join("\n\n---\n\n") : "(no material matched)";
 }
+
+const coachPrompt = (template, vars) => `${renderTemplate(template, vars)}\n\n${nowLine()}`;
 
 const isCompanyAdmin = (req) => req.user.role === "ADMIN";
 
@@ -156,7 +159,7 @@ export const sendTurn = wrap("Turn", async (req, res) => {
   ];
   const out = await toolCall({
     companyId: req.user.companyId,
-    system: renderTemplate((await livePrompts()).buyer, scenarioVars(scenario, await builderName(req.user.companyId))),
+    system: coachPrompt((await livePrompts()).buyer, scenarioVars(scenario, await builderName(req.user.companyId))),
     messages,
     tool: BUYER_TOOL,
     maxTokens: 400,
@@ -184,7 +187,7 @@ export const getHint = wrap("Hint", async (req, res) => {
   const hint = String(
     (await chat({
       companyId: req.user.companyId,
-      system: renderTemplate((await livePrompts()).hint, scenarioVars(scenario, await builderName(req.user.companyId))),
+      system: coachPrompt((await livePrompts()).hint, scenarioVars(scenario, await builderName(req.user.companyId))),
       user: `Transcript so far:\n${transcript}\n\nYour one tip:`,
       maxTokens: 150,
       source: SOURCE,
@@ -214,7 +217,7 @@ export const scoreSession = wrap("Score", async (req, res) => {
   );
   const traineeText = session.transcript.filter((m) => m.role === "trainee").map((m) => m.content).join(" ");
   const rubric = SKILLS.map((s) => `- ${s.key} (${s.label}, ${s.weight}%): 5 = ${s.five} 1 = ${s.one}`).join("\n");
-  const system = renderTemplate((await livePrompts()).score, {
+  const system = coachPrompt((await livePrompts()).score, {
     ...scenarioVars(scenario, await builderName(req.user.companyId)),
     hidden: scenario.hidden.map((h, i) => `${i + 1}. ${h.fact}`).join("\n"),
     emphasis: scenario.emphasis.map((k) => SKILLS.find((s) => s.key === k)?.label).join(", ") || "none",
@@ -273,7 +276,7 @@ export const askCoach = wrap("Ask", async (req, res) => {
   const question = messages[messages.length - 1].content;
   const lead = req.body?.leadId ? await leadContext(req.user.companyId, String(req.body.leadId)) : null;
   if (req.body?.leadId && !lead) return res.status(404).json({ message: "That lead wasn't found." });
-  const system = renderTemplate((await livePrompts()).ask, {
+  const system = coachPrompt((await livePrompts()).ask, {
     builderName: await builderName(req.user.companyId),
     scenarios: SCENARIOS.map((s) => `"${s.title}"`).join(", "),
     leadContext: lead?.text || "(none picked)",
@@ -316,7 +319,7 @@ async function leadContext(companyId, leadId, appointment = null) {
     `Lead since: ${lead.createdAt.toISOString().slice(0, 10)}.${lead.tags.length ? ` Tags: ${lead.tags.join(", ")}.` : ""}`,
     custom && `Other details on file: ${custom}`,
     lead.campaignEnrollments.length && `Campaigns: ${lead.campaignEnrollments.map((e) => e.campaign?.name).filter(Boolean).join(", ")}.`,
-    appointment && `\nTHIS APPOINTMENT: ${appointment.title}, ${new Date(appointment.time).toUTCString()}, ${appointment.locationType}.${appointment.notes ? ` Notes: ${clip(appointment.notes, 800)}` : ""}`,
+    appointment && `\nTHIS APPOINTMENT: ${appointment.title}, ${formatSlotLabel(appointment.time, userTimezone() || undefined)}, ${appointment.locationType}.${appointment.notes ? ` Notes: ${clip(appointment.notes, 800)}` : ""}`,
     lead.appointments.filter((a) => a.id !== appointment?.id).length &&
       `\nOther appointments:\n${bullets(lead.appointments.filter((a) => a.id !== appointment?.id).map((a) => `${a.time.toISOString().slice(0, 10)} ${a.title} (${a.status})${a.notes ? `: ${clip(a.notes, 300)}` : ""}`))}`,
     `\nMessages with our AI assistant (${messages.length ? "oldest first" : "none"}):`,
@@ -382,7 +385,7 @@ export const prepAppointment = wrap("Prep", async (req, res) => {
   if (!hasLLM()) return res.status(503).json({ message: aiUnavailableMessage() });
 
   const lead = await leadContext(req.user.companyId, appt.lead.id, appt);
-  const system = renderTemplate((await livePrompts()).prep, {
+  const system = coachPrompt((await livePrompts()).prep, {
     builderName: await builderName(req.user.companyId),
     leadContext: lead.text,
     kbContext: await coachKnowledge(req.user.companyId, `${appt.title}\n${lead.interests}`.slice(0, 1000)),
@@ -426,7 +429,7 @@ export const debriefAppointment = wrap("Debrief", async (req, res) => {
   if (!hasLLM()) return res.status(503).json({ message: aiUnavailableMessage() });
 
   const lead = await leadContext(req.user.companyId, appt.lead.id, appt);
-  const system = renderTemplate((await livePrompts()).debrief, {
+  const system = coachPrompt((await livePrompts()).debrief, {
     builderName: await builderName(req.user.companyId),
     leadContext: lead.text,
     kbContext: await coachKnowledge(req.user.companyId, `${notes}\n${lead.interests}`.slice(0, 1000)),

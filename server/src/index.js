@@ -71,6 +71,7 @@ import warrantyWebhooksRouter from "./routes/warranty-webhooks.js";
 
 import { serve } from "inngest/express";
 import { inngest } from "./lib/inngest.js";
+import { rememberTimezone } from "./lib/scheduling.js";
 import {
   runNurtureCampaign,
   handleCampaignExit,
@@ -133,6 +134,7 @@ app.use(
   }),
 );
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+app.use(rememberTimezone);
 
 app.use("/api/auth", authRouter);
 // Stateless, and shared by importers in different workspaces and the admin portal.

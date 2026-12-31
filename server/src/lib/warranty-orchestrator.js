@@ -8,6 +8,7 @@ import { getCoverageStatus, COVERAGE } from "./coverage.js";
 import { classifyClaim, matchesWaterLeak } from "./warranty-classify.js";
 import { createWarrantyTicket, escalateWarrantyTicket, reopenWarrantyTicket } from "./warranty-ticket.js";
 import { ticketRef } from "./ticket-number.js";
+import { nowLine } from "./scheduling.js";
 import {
   SEVERITY,
   detectHazard,
@@ -1156,6 +1157,7 @@ async function runWarrantyTurn(turn) {
       done: Boolean(hazard && issueState.safetyDoneFor === hazard.key),
     }),
   });
+  system += `\n\n${nowLine()}`;
   if ((issueState.stepDone || 0) || (issueState.stepBlocked || 0)) {
     system += "\n\nConversation progress: the homeowner has already reported completing or being unable to perform a requested step. " +
       "Never request that action or its confirmation again. Completing a step does not prove the issue is fixed. " +

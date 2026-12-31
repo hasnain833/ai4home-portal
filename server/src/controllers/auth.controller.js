@@ -705,7 +705,7 @@ export const signup = async (req, res) => {
     try {
       const adminNotifyEmail = process.env.SUPERADMIN_EMAIL;
       const adminNotifyPhone = process.env.SUPERADMIN_PHONE;
-      const adminUrl = `${process.env.NEXT_PUBLIC_URL || ""}/admin/verifications`;
+      const adminUrl = `${process.env.NEXT_PUBLIC_URL || ""}/admin/companies`;
 
       if (adminNotifyEmail) {
         await MailService.sendEmail({

@@ -57,9 +57,13 @@ export async function apiFetch<T = unknown>(input: string, init?: ApiInit): Prom
       : rest.signal
     : timeout;
 
+  // Tells the AI agents what time it is for the user.
+  const headers = new Headers(rest.headers);
+  if (typeof window !== "undefined") headers.set("X-Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+
   let res: Response;
   try {
-    res = await fetch(input, { ...rest, signal });
+    res = await fetch(input, { ...rest, headers, signal });
   } catch (err) {
     if (rest.signal?.aborted) throw err; // the caller cancelled on purpose; nothing to show
     if (timeout.aborted) {

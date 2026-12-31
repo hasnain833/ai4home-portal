@@ -1,4 +1,8 @@
+import { waitUntil } from "@vercel/functions";
 import prisma from "../lib/prisma.js";
+import { createHomeownerAccount } from "../lib/homeowner-account.js";
+import { PHONE_ERROR, toE164 } from "../services/sms.service.js";
+import { sendHomeownerWelcome } from "./leads.controller.js";
 import { checkPlanRoom } from "../lib/plan-limits.js";
 import {
   COUNTED_HOMES,
@@ -261,6 +265,16 @@ export const deleteProperty = async (req, res) => {
 };
 
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_NEW_HOMEOWNERS = 100;
+
+/** Runs fn over items five at a time; one failure never stops the rest. */
+async function inBatches(items, fn) {
+  const results = [];
+  for (let i = 0; i < items.length; i += 5) results.push(...(await Promise.allSettled(items.slice(i, i + 5).map(fn))));
+  return results;
+}
+
 export const importProperties = async (req, res) => {
   const session = req.user;
 
@@ -274,7 +288,8 @@ export const importProperties = async (req, res) => {
 
   const companyId = session.companyId;
 
-  const [homeowners, communities] = await Promise.all([
+  const emails = [...new Set(rows.map((r) => String(r.homeownerEmail || "").trim().toLowerCase()).filter(Boolean))];
+  const [homeowners, communities, taken] = await Promise.all([
     prisma.user.findMany({
       where: { companyId, role: "HOMEOWNER" },
       select: { id: true, email: true, properties: { select: { id: true } } },
@@ -283,8 +298,10 @@ export const importProperties = async (req, res) => {
       where: { companyId },
       select: { id: true, name: true, _count: { select: COUNTED_HOMES } },
     }),
+    prisma.user.findMany({ where: { email: { in: emails, mode: "insensitive" } }, select: { email: true } }),
   ]);
 
+  const takenEmails = new Set(taken.map((u) => u.email.toLowerCase()));
   const ownerByEmail = new Map(homeowners.map((h) => [h.email.toLowerCase(), h]));
   const communityByName = new Map(communities.map((c) => [c.name.toLowerCase(), c]));
 
@@ -295,6 +312,7 @@ export const importProperties = async (req, res) => {
 
   const errors = [];
   const prepared = [];
+  const newOwners = [];
 
   rows.forEach((row, index) => {
     const line = index + 2;
@@ -312,15 +330,24 @@ export const importProperties = async (req, res) => {
     }
 
     const owner = ownerByEmail.get(email);
-    if (!owner) {
-      errors.push({ line, message: `No homeowner in this company with the email ${email}.` });
+    if (!owner && !EMAIL_RE.test(email)) {
+      errors.push({ line, message: `${email} is not a valid email address.` });
       return;
     }
-    if (owner.properties.length > 0) {
+    if (!owner && takenEmails.has(email)) {
+      errors.push({ line, message: `${email} is already used by another account.` });
+      return;
+    }
+    const phone = owner ? null : toE164(row.homeownerPhone);
+    if (phone === undefined) {
+      errors.push({ line, message: PHONE_ERROR });
+      return;
+    }
+    if (owner?.properties.length > 0) {
       errors.push({ line, message: `${email} already has a home registered.` });
       return;
     }
-    if (claimedOwners.has(owner.id)) {
+    if (claimedOwners.has(email)) {
       errors.push({ line, message: `${email} appears more than once in this file.` });
       return;
     }
@@ -342,11 +369,13 @@ export const importProperties = async (req, res) => {
       return;
     }
 
-    claimedOwners.add(owner.id);
+    claimedOwners.add(email);
     roomLeft.set(community.id, roomLeft.get(community.id) - 1);
 
     const coeDate = row.coeDate ? new Date(row.coeDate) : null;
+    if (!owner) newOwners.push({ line, email, phone, name: String(row.homeownerName || "").trim() || email.split("@")[0] });
     prepared.push({
+      email,
       address,
       city: String(row.city || "").trim() || null,
       state: String(row.state || "").trim() || null,
@@ -354,12 +383,15 @@ export const importProperties = async (req, res) => {
       units: parseUnits(row.units),
       coeDate: coeDate && !Number.isNaN(coeDate.getTime()) ? coeDate : null,
       coverageTerm: coverageTermFor(row.coeDate),
-      homeownerId: owner.id,
+      homeownerId: owner?.id,
       communityId: community.id,
       companyId,
     });
   });
 
+  if (newOwners.length > MAX_NEW_HOMEOWNERS) {
+    return res.status(400).json({ message: `Please import at most ${MAX_NEW_HOMEOWNERS} new homeowners at a time.` });
+  }
   if (errors.length > 0) {
     return res.status(400).json({
       message: `${errors.length} row${errors.length === 1 ? "" : "s"} could not be imported. Nothing was saved.`,
@@ -369,7 +401,27 @@ export const importProperties = async (req, res) => {
   }
 
   await checkPlanRoom(companyId, "homes", prepared.length);
-  const created = await prisma.property.createMany({ data: prepared });
+  const accounts = await inBatches(newOwners, ({ name, email, phone }) => createHomeownerAccount({ name, email, phone, companyId }));
+  const idByEmail = new Map();
+  accounts.forEach((r, i) => {
+    if (r.status === "fulfilled") idByEmail.set(newOwners[i].email, r.value.id);
+    else {
+      console.error("[Properties] Homeowner not created on import:", r.reason?.message);
+      errors.push({ line: newOwners[i].line, message: `Couldn't create an account for ${newOwners[i].email}.` });
+    }
+  });
+  const data = prepared
+    .map(({ email, homeownerId, ...home }) => ({ ...home, homeownerId: homeownerId || idByEmail.get(email) }))
+    .filter((home) => home.homeownerId);
+  const created = await prisma.property.createMany({ data });
 
-  return res.json({ created: created.count, totalRows: rows.length });
+  // After the homes are saved: the welcome email names the address.
+  waitUntil(
+    inBatches([...idByEmail.values()], (id) => sendHomeownerWelcome(companyId, id)).then((sent) => {
+      const failed = sent.filter((r) => r.status === "rejected");
+      if (failed.length) console.error(`[Properties] ${failed.length} welcome emails failed:`, failed[0].reason?.message);
+    }),
+  );
+
+  return res.json({ created: created.count, invited: idByEmail.size, errors, totalRows: rows.length });
 };

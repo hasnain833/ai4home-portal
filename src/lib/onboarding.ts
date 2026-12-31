@@ -42,11 +42,11 @@ export type SetupItem = {
 export const SETUP_ITEMS: SetupItem[] = [
   { id: "brand", workspace: "warranty", essential: true, path: "/warranty/company", target: '[data-tour="company-logo"]', title: "Brand your portal", text: "Upload your logo, add your phone number and save. Homeowners see them in every email and in their portal." },
   { id: "train", workspace: "warranty", essential: true, path: "/warranty/knowledge-base", target: '[data-tour="kb-upload"]', feature: "warranty.knowledgeBase", title: "Train your AI on your warranty", text: "Upload your warranty document. The AI reads it, then ask it a question in AI Assistant to check its answer." },
+  { id: "x-comm", workspace: "warranty", essential: true, path: "/warranty/communities", target: '[data-tour="community-name"]:placeholder-shown || [data-tour="community-add"]', title: "Add a community", text: "Type the community name, pick its type and click Add community." },
   { id: "homeowners", workspace: "warranty", essential: true, path: "/warranty/properties", target: '[data-tour="homes-csv"]', feature: "warranty.properties", title: "Import your homes and homeowners", text: "Upload a spreadsheet of homes with each homeowner's email. Each homeowner gets a welcome email to sign in to their portal." },
   { id: "tickets", workspace: "warranty", essential: true, path: "/warranty/tickets", target: '[data-tour="ticket-dispatch"]', title: "Handle a warranty ticket", text: "The AI sorts each request a homeowner sends. Open a ticket, check it and dispatch it to a trade." },
   { id: "embed", workspace: "warranty", essential: true, path: "/warranty/chat", target: '[data-tour="widget-embed"]', feature: "warranty.aiAgent", title: "Put the AI chat on your website", text: "Click Embed Widget and copy the code into your website. Homeowners can then ask questions and report issues there.", inside: { target: '[data-tour="widget-copy"]', text: "Click Copy Script, then paste it into your website before the closing </body> tag." } },
   { id: "x-trades", workspace: "warranty", path: "/warranty/trades", target: '[data-tour="trade-add"]', title: "Add your trades", text: "Click Add Trade, enter the contractor's name, email and trade, and save. Tickets can then be dispatched to them." },
-  { id: "x-comm", workspace: "warranty", path: "/warranty/communities", target: '[data-tour="community-name"]:placeholder-shown || [data-tour="community-add"]', title: "Add a community", text: "Type the community name, pick its type and click Add community." },
   { id: "x-team", workspace: "warranty", path: "/warranty/team", target: '[data-tour="team-add"]', title: "Invite your team", text: "Click Add Staff Member, enter their name and email, and save. They get an email to sign in." },
 
   { id: "homes", workspace: "sales", essential: true, path: "/sales/homes", target: '[data-tour="homes-import"]', feature: "sales.homes", title: "Import your homes", text: "Upload a spreadsheet of homes for sale. The AI sales agent shows them to buyers and answers questions about them." },
@@ -74,6 +74,8 @@ export const LATER = "tour:later";
 export const laterIds = () => read(LATER);
 export function markSeen(id: string) { add(SEEN, id); window.dispatchEvent(new CustomEvent(TOUR_EVENT, { detail: id })); }
 export function doLater(id: string) { add(LATER, id); window.dispatchEvent(new CustomEvent(TOUR_EVENT, { detail: id })); }
+/** "Resume setup": steps put off with Do it later come back. */
+export const clearLater = () => localStorage.removeItem(LATER);
 /** The admin ticks an item done by hand (or unticks it); saved for the whole company. */
 export async function markDone(id: string, done: boolean) {
   await api.put(`/api/company/setup/${id}`, { done });
@@ -110,5 +112,11 @@ export function useSetupStatus(enabled: boolean) {
     window.addEventListener(TOUR_EVENT, onEvent);
     return () => window.removeEventListener(TOUR_EVENT, onEvent);
   }, [enabled, load]);
-  return { done, manual, reload: load };
+  // Show the tick at once; the server's answer follows.
+  const mark = useCallback(async (id: string, next: boolean) => {
+    setDone((d) => ({ ...d, [id]: next }));
+    setManual((m) => (next ? [...m, id] : m.filter((x) => x !== id)));
+    try { await markDone(id, next); } catch (e) { load(); throw e; }
+  }, [load]);
+  return { done, manual, mark, reload: load };
 }

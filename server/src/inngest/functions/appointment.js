@@ -15,7 +15,7 @@ import {
   getAvailabilitySetting,
   BOOKING_WINDOW,
 } from "../../services/scheduling-service.js";
-import { fixWeekdays, labelWeeks, spreadSlots, todayIn, visitType, VISIT_TYPES } from "../../lib/scheduling.js";
+import { fixWeekdays, labelWeeks, spreadSlots, nowLine, visitType, VISIT_TYPES } from "../../lib/scheduling.js";
 import { dueReminder, passedReminderFlags, reminderText } from "../../lib/sales-reminders.js";
 import { phoneFromText } from "../../lib/lead-phone.js";
 import { QUALIFICATION_TOOL_FIELDS, updateQualification } from "../../lib/lead-qualification.js";
@@ -375,7 +375,7 @@ function renderAgentPrompt({
     leadFirstName: preferredNameOf(lead) || minimalLeadContext(lead).firstName,
     leadFullName: [lead?.firstName, lead?.lastName].filter((n) => n && n !== "-").join(" ") || "not given yet",
     timezone,
-  })}\n\n${[FIXED_RULES, leadHistoryBlock(lead?.profile, campaignMessages), `Today is ${todayIn(timezone)}.`].filter(Boolean).join("\n\n")}${leadRecord}${MASTER_RULES_FIRST}`;
+  })}\n\n${[FIXED_RULES, leadHistoryBlock(lead?.profile, campaignMessages), nowLine(timezone)].filter(Boolean).join("\n\n")}${leadRecord}${MASTER_RULES_FIRST}`;
 
   const tool =
     toolDescription === RESPOND_TOOL.description

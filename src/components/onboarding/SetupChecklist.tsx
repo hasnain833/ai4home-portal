@@ -9,13 +9,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { TourVideoDialog } from "@/components/onboarding/TourVideo";
-import { SETUP_ITEMS, TOUR_DONE, markDone, showStep, useSetupStatus, type SetupItem, type Workspace } from "@/lib/onboarding";
+import { SETUP_ITEMS, TOUR_DONE, clearLater, showStep, useSetupStatus, type SetupItem, type Workspace } from "@/lib/onboarding";
 
 export function SetupChecklist({ workspace }: { workspace: Workspace }) {
   const { user, refreshUser } = useAuth();
   const router = useRouter();
   const admin = user?.role === "admin" && !!user.companyId && !user.isSuperAdmin;
-  const { done, manual } = useSetupStatus(admin);
+  const { done, manual, mark } = useSetupStatus(admin);
   const [ticking, setTicking] = useState<string | null>(null);
   const [video, setVideo] = useState<SetupItem | null>(null);
   if (!admin || !done) return null;
@@ -37,7 +37,7 @@ export function SetupChecklist({ workspace }: { workspace: Workspace }) {
 
   const tick = async (i: SetupItem, next: boolean) => {
     setTicking(i.id);
-    try { await markDone(i.id, next); } catch (e) { toast.error(errorMessage(e)); } finally { setTicking(null); }
+    try { await mark(i.id, next); } catch (e) { toast.error(errorMessage(e)); } finally { setTicking(null); }
   };
 
   const row = (i: SetupItem) => {
@@ -81,7 +81,7 @@ export function SetupChecklist({ workspace }: { workspace: Workspace }) {
           <h2 id="setup-title" className="font-serif text-2xl font-semibold">Set up {workspace === "sales" ? "sales" : "warranty"}</h2>
           <p className="text-sm text-muted-foreground">{count} of {open.length} done</p>
         </div>
-        {skipped && <Button onClick={() => tourOn().catch((e) => console.warn("[Setup] Tour not resumed:", e))}>Resume setup</Button>}
+        {skipped && <Button onClick={() => { clearLater(); tourOn().catch((e) => console.warn("[Setup] Tour not resumed:", e)); }}>Resume setup</Button>}
       </div>
       <div className="mt-4 grid gap-6 lg:grid-cols-2">
         <div>

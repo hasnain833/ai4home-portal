@@ -6,11 +6,12 @@ import { websiteVisitorKey } from "../middlewares/website-intake-auth.js";
 import { writeAuditLog } from "../lib/audit.js";
 import { inngest } from "../lib/inngest.js";
 import { deliverWebsiteInquiry } from "../services/website-inquiry-mail.js";
-import { CONSULTATION_FIELDS, isApproval, nextConsultationField, resolveConsultationTimezone, consultationTimezoneLabel, getPlatformSlots, parseSalesBooking, saveSalesBooking, slotChoice, slotQuestion, bookingSummary } from "../services/website-sales.js";
+import { CONSULTATION_FIELDS, isApproval, nextConsultationField, resolveConsultationTimezone, getPlatformSlots, parseSalesBooking, saveSalesBooking, slotChoice, slotQuestion, bookingSummary } from "../services/website-sales.js";
 import { pickSlots } from "../inngest/functions/b2b-agent.js";
 import { getB2BAvailability } from "../lib/b2b.js";
 import { parseWebsiteInquiry } from "../lib/website-inquiry.js";
 import { WEBSITE_PROMPT_KEY, WEBSITE_DEFAULT_PROMPT, WEBSITE_RULES } from "../prompts/content.js";
+import { nowLine } from "../lib/scheduling.js";
 import { WEBSITE_PRODUCT_GUIDE } from "../prompts/help-agent.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -84,7 +85,7 @@ export async function websiteSales(req, res) {
       const prompt = (await prisma.platformSetting.findUnique({ where: { key: WEBSITE_PROMPT_KEY } }))?.value?.prompt || WEBSITE_DEFAULT_PROMPT;
       const history = [...session.messages.slice(-30), { role: "user", content: message.trim() }];
       while (history[0]?.role !== "user") history.shift();
-      const result = await toolCall({ companyId: null, source: "website-b2b-sales", system: `${prompt}\n\nPublic product guide (capabilities only; no customer records):\n${WEBSITE_PRODUCT_GUIDE}\n\n${WEBSITE_RULES}\nCurrent date in ${consultationTimezoneLabel(draft.timezone)}: ${new Intl.DateTimeFormat("en-US", { timeZone: draft.timezone, dateStyle: "full" }).format(new Date())}. Meeting times use ${draft.timezone}; never ask the visitor for a timezone. Never name or invent meeting times: the app lists the open times itself.\nConsultation state: ${JSON.stringify({ active, submitted: !!session.submittedAt, draft, nextField: nextConsultationField(draft)?.[0] })}`, messages: history, maxTokens: 1500, tool: { name: "reply", description: "Respond naturally and extract only visitor-provided consultation details.", input_schema: { type: "object", properties: { message: { type: "string" }, wantsConsultation: { type: "boolean" }, cancelRequest: { type: "boolean" }, details: { type: "object", properties: Object.fromEntries(CONSULTATION_FIELDS.map(([key]) => [key, { type: ["string", "null"], maxLength: 200 }])), additionalProperties: false } }, required: ["message", "wantsConsultation", "cancelRequest", "details"], additionalProperties: false } } });
+      const result = await toolCall({ companyId: null, source: "website-b2b-sales", system: `${prompt}\n\nPublic product guide (capabilities only; no customer records):\n${WEBSITE_PRODUCT_GUIDE}\n\n${WEBSITE_RULES}\n${nowLine(draft.timezone)} Meeting times use ${draft.timezone}; never ask the visitor for a timezone. Never name or invent meeting times: the app lists the open times itself.\nConsultation state: ${JSON.stringify({ active, submitted: !!session.submittedAt, draft, nextField: nextConsultationField(draft)?.[0] })}`, messages: history, maxTokens: 1500, tool: { name: "reply", description: "Respond naturally and extract only visitor-provided consultation details.", input_schema: { type: "object", properties: { message: { type: "string" }, wantsConsultation: { type: "boolean" }, cancelRequest: { type: "boolean" }, details: { type: "object", properties: Object.fromEntries(CONSULTATION_FIELDS.map(([key]) => [key, { type: ["string", "null"], maxLength: 200 }])), additionalProperties: false } }, required: ["message", "wantsConsultation", "cancelRequest", "details"], additionalProperties: false } } });
       if (!result || typeof result.message !== "string" || !result.details || typeof result.details !== "object") throw new Error("AI did not return a usable response. Check platform AI configuration and provider logs.");
       if (!session.submittedAt) {
         if (result.wantsConsultation) active = true;
