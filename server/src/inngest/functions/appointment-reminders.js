@@ -1,4 +1,4 @@
-import { inngest } from "../../lib/inngest.js";
+import { everyMinutes, inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { notifyAppointmentReminder } from "../../services/ticket-appointment-service.js";
 
@@ -101,7 +101,7 @@ export async function sendDueAppointmentReminders({
 }
 
 export const ticketAppointmentReminders = inngest.createFunction(
-  { id: "ticket-appointment-reminders", triggers: [{ cron: "*/15 * * * *" }] },
+  { id: "ticket-appointment-reminders", triggers: [{ cron: everyMinutes(15) }] },
   async ({ step }) => {
     const now = Date.now();
     return step.run("send-due-appointment-reminders", () =>

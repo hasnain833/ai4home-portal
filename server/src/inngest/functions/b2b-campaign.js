@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { inngest } from "../../lib/inngest.js";
+import { everyMinutes, inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { MailService, MAIL_OUTCOME } from "../../services/mail-service.js";
 import { sendSms, smsSent, brandSmsBody, toE164, SMS_OUTCOME, smsConversationHold } from "../../services/sms.service.js";
@@ -279,7 +279,7 @@ const STALE_AFTER_MS = 30 * 60 * 1000;
 
 /** Restarts runs that died (deploy, Inngest outage) so an enrollment never silently stalls. */
 export const resumeStalledB2BEnrollments = inngest.createFunction(
-  { id: "resume-stalled-b2b-enrollments", triggers: [{ cron: "*/15 * * * *" }] },
+  { id: "resume-stalled-b2b-enrollments", triggers: [{ cron: everyMinutes(15) }] },
   async ({ step }) => {
     const ids = await step.run("find-stalled", async () => {
       const cutoff = new Date(Date.now() - STALE_AFTER_MS);

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { inngest } from "../../lib/inngest.js";
+import { everyMinutes, inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { toolCall } from "../../lib/llm.js";
 import { escapeHtml, redactPII } from "../../lib/utils.js";
@@ -499,7 +499,7 @@ export const runB2BAgent = inngest.createFunction(
 
 /** Ends daily-limit pauses and answers whatever came in while the lead was waiting. */
 export const resumeB2BAgentPauses = inngest.createFunction(
-  { id: "resume-b2b-agent-pauses", triggers: [{ cron: "*/15 * * * *" }] },
+  { id: "resume-b2b-agent-pauses", triggers: [{ cron: everyMinutes(15) }] },
   async ({ step }) => {
     const leads = await step.run("end-pauses", async () => {
       const rows = await prisma.b2BLead.findMany({

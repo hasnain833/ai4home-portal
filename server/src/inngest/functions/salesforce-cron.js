@@ -1,4 +1,4 @@
-import { inngest } from "../../lib/inngest.js";
+import { everyMinutes, inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { runIncrementalSync } from "../../services/salesforce-sync.js";
 import { runSyncPhase, shortError, SYNC_PHASES } from "../../services/b2b-salesforce-sync.js";
@@ -14,7 +14,7 @@ import {
 export const salesforceSyncCron = inngest.createFunction(
   {
     id: "salesforce-incremental-sync-cron",
-    triggers: [{ cron: "*/15 * * * *" }],
+    triggers: [{ cron: everyMinutes(15) }],
   },
   async ({ step }) => {
     const connections = await step.run("load-active-connections", () =>
@@ -60,7 +60,7 @@ export const platformSalesforceSync = inngest.createFunction(
     // The cron and "Sync now" must never overlap: both would send the same changes.
     concurrency: [{ limit: 1 }],
     retries: 0,
-    triggers: [{ cron: "*/5 * * * *" }, { event: PLATFORM_SYNC_EVENT }],
+    triggers: [{ cron: everyMinutes(5) }, { event: PLATFORM_SYNC_EVENT }],
   },
   async ({ step }) => {
     const ready = await step.run("check", async () => {

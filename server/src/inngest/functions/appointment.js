@@ -1,5 +1,5 @@
 import { toAnthropicMessages, toolCall } from "../../lib/llm.js";
-import { inngest } from "../../lib/inngest.js";
+import { everyMinutes, inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { MailService } from "../../services/mail-service.js";
 import { sendSms, smsSent, toE164 } from "../../services/sms.service.js";
@@ -755,7 +755,7 @@ export const appointmentSchedulingAgent = inngest.createFunction(
 
 
 export const appointmentReminders = inngest.createFunction(
-  { id: "appointment-reminders", triggers: [{ cron: "*/15 * * * *" }] },
+  { id: "appointment-reminders", triggers: [{ cron: everyMinutes(15) }] },
   async ({ step }) => {
     const now = Date.now();
 

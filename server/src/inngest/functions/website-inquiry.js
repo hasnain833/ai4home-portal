@@ -1,9 +1,9 @@
-import { inngest } from "../../lib/inngest.js";
+import { everyMinutes, inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { deliverWebsiteInquiry } from "../../services/website-inquiry-mail.js";
 
 export const websiteInquiryDelivery = inngest.createFunction(
-  { id: "b2b-website-inquiry-delivery", concurrency: 1, triggers: [{ event: "b2b.website-inquiry.saved" }, { cron: "*/5 * * * *" }] },
+  { id: "b2b-website-inquiry-delivery", concurrency: 1, triggers: [{ event: "b2b.website-inquiry.saved" }, { cron: everyMinutes(5) }] },
   async ({ event, step }) => {
     await step.run("expire-website-transcripts", async () => {
       const before = new Date(Date.now() - 30 * 86400000);

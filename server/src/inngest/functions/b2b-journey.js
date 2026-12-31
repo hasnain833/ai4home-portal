@@ -1,4 +1,4 @@
-import { inngest } from "../../lib/inngest.js";
+import { everyMinutes, inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { formatSlotLabel } from "../../lib/scheduling.js";
 import { b2bLeadTimezone } from "../../lib/timezone.js";
@@ -9,7 +9,7 @@ import { autoEnrollB2BLeads } from "../../services/b2b-auto-nurture.js";
 const REMINDER_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export const b2bAutoNurtureSweep = inngest.createFunction(
-  { id: "b2b-auto-nurture-sweep", triggers: [{ cron: "*/15 * * * *" }] },
+  { id: "b2b-auto-nurture-sweep", triggers: [{ cron: everyMinutes(15) }] },
   async ({ step }) => {
     const enrolled = await step.run("auto-enroll", () => autoEnrollB2BLeads());
     await step.run("unmarked-meetings", () => alertUnmarkedMeetings());
@@ -18,7 +18,7 @@ export const b2bAutoNurtureSweep = inngest.createFunction(
 );
 
 export const b2bMeetingReminders = inngest.createFunction(
-  { id: "b2b-meeting-reminders", triggers: [{ cron: "*/15 * * * *" }] },
+  { id: "b2b-meeting-reminders", triggers: [{ cron: everyMinutes(15) }] },
   async ({ step }) =>
     step.run("send", async () => {
       const now = Date.now();

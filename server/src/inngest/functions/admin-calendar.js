@@ -1,4 +1,4 @@
-import { inngest } from "../../lib/inngest.js";
+import { everyMinutes, inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { appUrl, getB2BAvailability } from "../../lib/b2b.js";
 import { deleteEvent, upsertEvent } from "../../services/admin-calendar.service.js";
@@ -51,7 +51,7 @@ async function syncMeeting(id, setting, connections) {
 
 export const adminCalendarSync = inngest.createFunction(
   // One run at a time, so a meeting is never written twice as two events.
-  { id: "admin-calendar-sync", concurrency: 1, triggers: [{ event: "admin-calendar/sync" }, { cron: "*/5 * * * *" }] },
+  { id: "admin-calendar-sync", concurrency: 1, triggers: [{ event: "admin-calendar/sync" }, { cron: everyMinutes(5) }] },
   async ({ step }) => {
     let synced = 0;
     const failed = [];

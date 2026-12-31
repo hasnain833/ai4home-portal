@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { inngest } from "../../lib/inngest.js";
+import { everyMinutes, inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { MailService, MAIL_OUTCOME, mailShouldPark } from "../../services/mail-service.js";
 import { sendSms, smsSent, smsShouldPark, smsConversationHold } from "../../services/sms.service.js";
@@ -504,7 +504,7 @@ const STALE_AFTER_MS = 30 * 60 * 1000;
 const RESUME_BATCH = 200;
 
 export const resumeStalledEnrollments = inngest.createFunction(
-  { id: "resume-stalled-enrollments", triggers: [{ cron: "*/15 * * * *" }] },
+  { id: "resume-stalled-enrollments", triggers: [{ cron: everyMinutes(15) }] },
   async ({ step }) => {
     const stalled = await step.run("find-stalled-enrollments", async () => {
       const cutoff = new Date(Date.now() - STALE_AFTER_MS);
