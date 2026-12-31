@@ -3,7 +3,9 @@ import prisma from "../../lib/prisma.js";
 import { toolCall } from "../../lib/llm.js";
 import { deadLetterJob } from "../../lib/dead-letter.js";
 import { PROFILE_FIELDS, dropReplaced } from "../../lib/lead-record.js";
+import { formatSlotLabel } from "../../lib/scheduling.js";
 import { redactPII } from "../../lib/utils.js";
+import { getAvailabilitySetting } from "../../services/scheduling-service.js";
 import { pushSummaryToSalesforce, writeBackLeadToSalesforce } from "../../services/salesforce-writeback.js";
 
 const SAVE_TOOL = {
@@ -71,10 +73,13 @@ export const summarizeLeadConversation = inngest.createFunction(
         .map((key) => `${key}: ${lead.customFields[key]}`)
         .join("\n");
       const talk = transcript.map((m) => `${m.role === "agent" ? "Agent" : "Buyer"}: ${m.content}`).join("\n");
+      const next = await prisma.salesAppointment.findFirst({ where: { leadId, status: "CONFIRMED", time: { gt: new Date() } }, orderBy: { time: "asc" } });
+      const tz = next && (next.leadTimezone || (await getAvailabilitySetting(lead.companyId)).timezone);
+      const booked = next ? `${next.locationType === "PHONE" ? "phone call" : "visit"}, ${formatSlotLabel(next.time, tz)}` : "none";
       const output = await toolCall({
         companyId: lead.companyId,
         system: SYSTEM,
-        messages: [{ role: "user", content: redactPII(`Existing notes:\n${known || "none"}\n\nConversation by ${convo.channel}, ended as ${convo.status}:\n${talk}`) }],
+        messages: [{ role: "user", content: redactPII(`Existing notes:\n${known || "none"}\n\nConversation by ${convo.channel}, ended as ${convo.status}:\n${talk}\n\nNext confirmed booking: ${booked}`) }],
         tool: SAVE_TOOL,
         maxTokens: 1500,
         source: "sales-agent",

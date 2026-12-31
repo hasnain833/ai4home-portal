@@ -8,7 +8,7 @@ import { query as kbQuery } from "../services/vector-store.service.js";
 import { FIXED_RULES, homesInBudget, leakedIds, unknownFigures } from "../inngest/functions/appointment.js";
 
 const TAGS = new Set(["firstName", "companyName", "bookingLink"]);
-const FAIR_HOUSING = /\b(famil(y|ies)|child(ren)?|kids?|playrooms?|schools?|neighbors?|retirees?|couples?|safe(st|r|ty)?|crime)\b/i;
+const FAIR_HOUSING = /\b(famil(y|ies)|child(ren)?|kids?|playrooms?|schools?|neighbors?|retirees?|couples?(?! of\b)|safe(st|r|ty)?|crime)\b/i;
 const UNCHECKED = /\b(just (released|listed|added)|newly (released|listed|added)|limited[- ]time|selling fast|won't last|last chance|only \w+ left|price (drop|cut)|reduced)\b/i;
 const NEEDS = ["budgetRange", "timeline", "communityInterest", "preferredPlan", "mustHaves", "trustOrHesitation"];
 
@@ -67,6 +67,7 @@ ${FIXED_RULES}
 - Use what the buyer told us naturally, once. Never say you have notes or a record, and never quote them back as a list.
 - Name at most two homes or plans, only from the builder library below, and only if they fit the budget, bedrooms and area. If none fits, name none and offer to check.
 - Every price, size and date must be in the builder library. Never say something is new, reduced, limited or selling fast.
+- Never mention schools, safety, crime, families, couples or neighbors, not even to point the buyer to another source.
 - Address the buyer as {{firstName}}. The only merge tags allowed are {{firstName}}, {{companyName}} and {{bookingLink}}.${step.body.includes("{{bookingLink}}") ? " Put {{bookingLink}} on its own after the invitation to visit." : " Don't include a link."}
 - Plain text, no web links, no home ids, no sign-off. ${step.type === "SMS" ? "At most 240 characters." : "60 to 120 words."}
 
@@ -82,7 +83,7 @@ ${chunks.map((c) => c.text).join("\n\n")}${homesInBudget(chunks, [], needs)}`;
       if (!draft) return null;
       const problem = draftProblem(draft, { step, chunks, needs });
       if (!problem) return { subject: step.type === "EMAIL" ? draft.subject.trim() : null, body: draft.body.trim() };
-      note = `\n\nYour last draft was rejected (${problem}). Write it again without that.`;
+      note = `\n\nYour last draft was rejected (${problem}). Fix that and write it again.`;
       console.warn(`[Nurture] Draft for ${step.playbookKey} rejected: ${problem}`);
     }
   } catch (e) {
