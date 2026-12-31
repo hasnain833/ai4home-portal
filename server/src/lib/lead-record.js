@@ -20,6 +20,15 @@ export const PROFILE_FIELDS = {
 
 // The agent's own memory (Lead.profile) is updated every turn, so it wins over these.
 const IN_MEMORY = { budgetRange: "budget", timeline: "timeline", communityInterest: "area", mustHaves: "must_haves", trustOrHesitation: "objections" };
+
+/** Lead.profile without the facts a portal chat just replaced, or null when nothing changed. */
+export function dropReplaced(profile, fields) {
+  const stale = Object.keys(IN_MEMORY).filter((key) => fields[key]).map((key) => IN_MEMORY[key]);
+  if (/bed/i.test(fields.mustHaves || "")) stale.push("bedrooms");
+  if (!stale.some((key) => profile?.[key])) return null;
+  return Object.fromEntries(Object.entries(profile).filter(([key]) => !stale.includes(key)));
+}
+
 const PRIOR_MESSAGES = 10;
 const day = (value) => new Date(value).toISOString().slice(0, 10);
 const clean = (value, max = 300) =>

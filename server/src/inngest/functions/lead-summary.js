@@ -2,7 +2,7 @@ import { inngest } from "../../lib/inngest.js";
 import prisma from "../../lib/prisma.js";
 import { toolCall } from "../../lib/llm.js";
 import { deadLetterJob } from "../../lib/dead-letter.js";
-import { PROFILE_FIELDS } from "../../lib/lead-record.js";
+import { PROFILE_FIELDS, dropReplaced } from "../../lib/lead-record.js";
 import { redactPII } from "../../lib/utils.js";
 import { pushSummaryToSalesforce, writeBackLeadToSalesforce } from "../../services/salesforce-writeback.js";
 
@@ -60,7 +60,7 @@ export const summarizeLeadConversation = inngest.createFunction(
   async ({ event, step }) => {
     const { leadId } = event.data;
 
-    const fields = await step.run("summarize", async () => {
+    const found = await step.run("summarize", async () => {
       const lead = await prisma.lead.findUnique({ where: { id: leadId } });
       const convo = await prisma.schedulingConversation.findFirst({ where: { leadId }, orderBy: { updatedAt: "desc" } });
       const transcript = Array.isArray(convo?.transcript) ? convo.transcript : [];
@@ -79,15 +79,19 @@ export const summarizeLeadConversation = inngest.createFunction(
         maxTokens: 1500,
         source: "sales-agent",
       });
-      return summaryFields(output);
+      const fields = summaryFields(output);
+      return fields && { fields, fromPortal: convo.channel === "WEBCHAT" };
     });
-    if (!fields) return { status: "skipped" };
+    if (!found) return { status: "skipped" };
+    const { fields, fromPortal } = found;
 
     const lead = await step.run("save", async () => {
-      const fresh = await prisma.lead.findUnique({ where: { id: leadId }, select: { customFields: true } });
+      const fresh = await prisma.lead.findUnique({ where: { id: leadId }, select: { customFields: true, profile: true } });
+      // A portal chat never updates Lead.profile, so its older facts would win.
+      const profile = fromPortal ? dropReplaced(fresh?.profile, fields) : null;
       return prisma.lead.update({
         where: { id: leadId },
-        data: { customFields: { ...(fresh?.customFields || {}), ...fields } },
+        data: { customFields: { ...(fresh?.customFields || {}), ...fields }, ...(profile ? { profile } : {}) },
         select: { companyId: true },
       });
     });

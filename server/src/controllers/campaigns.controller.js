@@ -864,21 +864,22 @@ export const generateCampaignCopy = async (req, res) => {
     const content = await chat({
       system: systemPrompt,
       user: "Please generate the draft copy based on the provided parameters.",
-      maxTokens: 500,
+      maxTokens: 1000,
       json: true,
       companyId,
     });
 
-    if (!content) {
+    // A cut-off answer is broken JSON: never hand it back as the message.
+    const parsed = parseJsonBlock(content || "");
+    if (!parsed?.body) {
       return res.status(502).json({
         message:
           "AI drafting did not return anything this time. Please try again in a moment — if it keeps happening, contact support.",
       });
     }
 
-    const parsed = parseJsonBlock(content || "");
     const subject = parsed?.subject ? String(parsed.subject).slice(0, 200) : "";
-    const body = (parsed?.body ? String(parsed.body) : content).replace(/<br\s*\/?>/gi, "\n");
+    const body = String(parsed.body).replace(/<br\s*\/?>/gi, "\n");
 
     return res.json({
       success: true,

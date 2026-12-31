@@ -79,8 +79,8 @@ const VARIANTS = {
     personalize: "using your knowledge base and brand voice",
     steps: [
       { icon: UserPlus, title: "New lead arrives", text: "From your website form, a manual entry, or a CSV import. They're enrolled instantly; no setup needed." },
-      { icon: Zap, title: "Instant follow-up", text: "An SMS within a minute and an email within two, then scheduled touches across five phases." },
-      { icon: Bot, title: "AI takes over on reply", text: "When a lead replies, the AI sales agent answers from your knowledge base and books the visit. Replying or booking ends the sequence." },
+      { icon: Zap, title: "Instant follow-up", text: "An SMS within a minute and an email within two, then scheduled touches. Default messages adapt to what the buyer told us; messages you edit go out as written." },
+      { icon: Bot, title: "AI takes over on reply", text: "When a lead replies, the AI sales agent answers from your knowledge base and books the visit. The sequence stops, and picks up again if they go quiet for 3 days." },
       { icon: ShieldCheck, title: "Compliant by default", text: "Texts only go to leads with SMS consent, quiet hours apply when you turn them on, and STOP or unsubscribe is honoured immediately." },
     ],
     mergeFields: "{{firstName}}, {{companyName}}, {{city}}, {{bookingLink}}.",

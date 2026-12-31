@@ -36,6 +36,24 @@ export async function enrollAutomaticLead(campaign, lead, { olderLeads = false }
   }
 }
 
+/** Puts a buyer who went quiet back where their sequence stopped. */
+export async function resumeAutomaticLead({ id, lead }) {
+  try {
+    return await withCompanyPlan(lead.companyId, async (tx, plan, company) => {
+      if (!resolveFeatures(company)["sales.nurture"]) return false;
+      await assertPlanCapacity(tx, lead.companyId, plan, "nurturedLeads");
+      const { count } = await tx.campaignEnrollment.updateMany({
+        where: { id, status: "EXITED" },
+        data: { status: "ACTIVE", exitedReason: null, nextRunAt: null },
+      });
+      return count === 1;
+    });
+  } catch (error) {
+    if (!(error instanceof PlanLimitError)) throw error;
+    return false;
+  }
+}
+
 export function isNewLeadEvent(triggerEvent, context = {}) {
   if (triggerEvent === "MANUAL_CREATION") return true;
   if (triggerEvent === "WEB_FORM") return !context?.returning;

@@ -8,11 +8,14 @@ import { ComplianceService } from "../../services/compliance-service.js";
 import { getSenderIdentity } from "../../lib/messaging-config.js";
 import { deadLetter } from "../../lib/dead-letter.js";
 import { deadLetterJob } from "../../lib/dead-letter.js";
-import { renderMergeFields, leadUnsubscribeUrl } from "../../lib/utils.js";
+import { renderMergeFields, leadUnsubscribeHeaders, leadUnsubscribeUrl } from "../../lib/utils.js";
 import { getOrCreateLeadBookingToken } from "../../lib/public-tokens.js";
 import { LEAD_STATUS } from "../../lib/lead-statuses.js";
 import { Templates } from "../../services/templates.js";
 import { companyHasFeature } from "../../lib/features.js";
+import { isSilent, SILENT_DELAY_FACTOR, weeklyHoldUntil } from "../../lib/nurture-pace.js";
+import { touchByKey } from "../../lib/nurture-playbook.js";
+import { personalTouch } from "../../lib/nurture-writer.js";
 import { ACCESS_SELECT, canSpend, canSpendWhere } from "../../lib/billing.js";
 
 export function nextStepFrom(steps, currentPosition) {
@@ -56,6 +59,16 @@ const markWaitingUntil = (enrollmentId, when) =>
     data: { nextRunAt: new Date(when) },
   });
 
+/** Keeps the last three personalised messages, so the sales agent knows what the buyer really read. */
+async function rememberSent(leadId, stepId, message) {
+  const { customFields } = await prisma.lead.findUnique({ where: { id: leadId }, select: { customFields: true } });
+  const last = Object.entries(customFields?.nurtureSent || {}).filter(([id]) => id !== stepId).slice(-2);
+  await prisma.lead.update({
+    where: { id: leadId },
+    data: { customFields: { ...customFields, nurtureSent: Object.fromEntries([...last, [stepId, message]]) } },
+  });
+}
+
 const EARLY_WAKE_MS = 60 * 1000;
 const ownsStep = (row, position) =>
   row?.status === "ACTIVE" &&
@@ -78,6 +91,8 @@ const ENROLLMENT_SELECT = {
       city: true,
       state: true,
       status: true,
+      profile: true,
+      customFields: true,
       company: { select: { name: true, phone: true, email: true, address: true } },
     },
   },
@@ -102,6 +117,7 @@ const ENROLLMENT_SELECT = {
           subject: true,
           body: true,
           enabled: true,
+          playbookKey: true,
         },
       },
     },
@@ -159,7 +175,8 @@ export const runNurtureCampaign = inngest.createFunction(
 
       if (currentStep.type === "DELAY") {
         const nextTime = await step.run(`calc-delay-${currentStep.position}`, async () => {
-          const delayValue = currentStep.delayValue || 0;
+          const slow = live.kind === "AUTO_180" && (await isSilent(lead.id, lead.companyId));
+          const delayValue = (currentStep.delayValue || 0) * (slow ? SILENT_DELAY_FACTOR : 1);
           const delayUnit = currentStep.delayUnit || "DAYS";
 
           let t = calculateDelayTime(delayValue, delayUnit);
@@ -231,6 +248,19 @@ export const runNurtureCampaign = inngest.createFunction(
         }
       }
 
+      // The playbook's first week is meant to be busy, so the weekly limit starts after it.
+      if (!(touchByKey[currentStep.playbookKey]?.phase <= 2)) {
+        for (let round = 0; ; round++) {
+          const until = await step.run(`weekly-limit-${currentStep.position}-${round}`, async () => {
+            const t = await weeklyHoldUntil(lead.id, currentStep.type);
+            if (t) await markWaitingUntil(enrollment.id, t);
+            return t ? t.toISOString() : null;
+          });
+          if (!until) break;
+          await step.sleepUntil(`wait-for-weekly-limit-${currentStep.position}-${round}`, until);
+        }
+      }
+
       let complianceCheck;
       let quietHoursAttempts = 0;
       while (true) {
@@ -277,13 +307,17 @@ export const runNurtureCampaign = inngest.createFunction(
         return { status: "stopped", reason: "Enrollment no longer active, campaign paused or step changed" };
       }
 
+      const personal =
+        live.kind === "AUTO_180" ? await step.run(`personalise-${currentStep.position}`, () => personalTouch(latest.lead, latest.step)) : null;
+
       const claimed = await step.run(`claim-step-${currentStep.position}`, async () =>
         advancePast(enrollment.id, currentStep.position),
       );
       if (!claimed) return ALREADY_HANDLED;
 
       const sendResult = await step.run(`send-step-${currentStep.position}`, async () => {
-        const { step: currentStep, lead, campaign } = latest;
+        const { lead, campaign } = latest;
+        const currentStep = { ...latest.step, ...personal };
         const { replyTo } = await getSenderIdentity(lead.companyId);
 
         if (lead.status === LEAD_STATUS.NEW) {
@@ -334,7 +368,7 @@ export const runNurtureCampaign = inngest.createFunction(
             replyTo,
             companyId: lead.companyId,
             source: "nurture",
-            headers: { "X-Mailin-Tag": currentStep.id, "X-Mailin-custom": trackId },
+            headers: { ...leadUnsubscribeHeaders(lead.id), "X-Mailin-Tag": currentStep.id, "X-Mailin-custom": trackId },
             track: { leadId: lead.id, campaignId: campaign.id, stepId: currentStep.id, providerMessageId: trackId },
           });
           if (mailShouldPark(emailResult)) {
@@ -433,6 +467,7 @@ export const runNurtureCampaign = inngest.createFunction(
       await step.run(`record-step-${currentStep.position}`, async () => {
         if (sendResult.attempted && sendResult.success) {
           console.log(`[Nurture] Step ${currentStep.position}: ${sendResult.channel} sent successfully.`);
+          if (personal) await rememberSent(lead.id, currentStep.id, personal);
         } else if (sendResult.attempted) {
           console.warn(
             `[Nurture] Step ${currentStep.position}: ${sendResult.channel} failed (${sendResult.outcome}) — ${sendResult.error}`,

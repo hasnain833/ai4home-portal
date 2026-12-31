@@ -84,6 +84,9 @@ Requirements:
   }
 ]`;
 
+const COPY_SAFETY = `- Fair housing (strict): describe the home and the area, never who should live there. Never mention or hint at families, children, age, religion, race, national origin, disability, or safety or crime, and never rate schools.
+- Never say that homes, prices, offers or events are new, available, limited or ending soon unless the text above says so.`;
+
 export const NEWS_NURTURE_TEMPLATE = `You are an expert real-estate and home-builder marketing copywriter.
 Write a lead-nurture EMAIL and a nurture SMS based on a housing-market news item.
 
@@ -96,6 +99,7 @@ Rules:
 - Email: a compelling subject line (<= 80 chars) and a warm body (~90-160 words) that ties the news to the reader's home-buying/selling journey and ends with a soft call to action to book a chat using {bookingLink}.
 - SMS: <= 160 characters, friendly, referencing the news angle, and include {bookingLink}. End with "Reply STOP to opt out.".
 - You MAY use ONLY these merge tags: {firstName}, {lastName}, {city}, {companyName}, {bookingLink}. Do not invent other placeholders.
+${COPY_SAFETY}
 - Return ONLY valid minified JSON with exactly these keys: {"emailSubject":"...","emailBody":"...","smsBody":"..."}. No markdown, no commentary.`;
 
 export const CAMPAIGN_COPY_TEMPLATE = `You are an expert sales copywriter specializing in home builder and warranty care lead nurturing.
@@ -114,6 +118,7 @@ Additional Context: {{contextInfo}}
 
 Rules:
 {{formatRules}}
+${COPY_SAFETY}
 Return ONLY valid minified JSON with exactly these keys: {"subject":"...","body":"..."}. For SMS, use an empty string for subject.`;
 
 export const NEWS_SUMMARY_PROMPT =

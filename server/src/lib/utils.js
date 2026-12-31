@@ -6,6 +6,12 @@ const leadUnsubscribeSignature = (leadId) =>
 export const leadUnsubscribeUrl = (leadId) =>
   `${(process.env.NEXT_PUBLIC_URL || "http://localhost:3000").replace(/\/$/, "")}/unsubscribe/${encodeURIComponent(`${leadId}.${leadUnsubscribeSignature(leadId)}`)}`;
 
+/** Lets Gmail and Yahoo show their own unsubscribe button (RFC 8058). */
+export const leadUnsubscribeHeaders = (leadId) => ({
+  "List-Unsubscribe": `<${leadUnsubscribeUrl(leadId).replace("/unsubscribe/", "/api/sales/compliance/unsubscribe-link/")}>`,
+  "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+});
+
 export function readLeadUnsubscribeToken(token) {
   const [leadId, signature] = String(token || "").split(".");
   if (!leadId) return null;

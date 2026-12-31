@@ -81,14 +81,15 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
     8. Large libraries (Dec 31): with the 7 books counted as Olson's own documents (3.7 million characters), B2C passed 27 of 27 chats. The books are not typical builder documents, so check again with the first builder that has a large library. B2B uses the same search and was not run at that size.
     9. Completed chat booking (Dec 31): a phone call for "Test Lead" on Jan 4 at 2:15 PM EST. Both emails were sent, and readiness, preferred name and the chat show on the lead. Appointments and Leads now show visit times in the builder's time zone.
     10. Privacy: saved buyer questions are part of the lead export and are deleted on erasure. Production does not have this yet.
-  - Now: memory works for email and SMS replies only. The portal chat has no lead until a visit is booked, so it saves nothing. The first message of a chat costs about 3 times the input it did before; messages within the next few minutes cost about half.
+    11. Reminders (Dec 31, automated test only): a visit reminder that can't go out by text, for any reason, now goes by email. Before, a builder with texting off or no number sent nothing and the reminder was marked as sent.
+    12. Memory after a portal chat (Dec 31, automated test only): the conversation summary saves what the buyer said once a visit is booked, and a newer budget, area, timeline, must-have or concern now replaces the older one from email and SMS.
+  - Now: memory works for email and SMS replies only. The portal chat has no lead until a visit is booked, so it saves nothing before that. The first message of a chat costs about 3 times the input it did before; messages within the next few minutes cost about half.
   - Effect: real use and the cost are not checked yet.
   - Fix, in this order:
     1. Production deploy: run `prisma db push` on the production database first. The agent reads the new field, so leads fail to load without it.
     2. Browser test: reminders, the conversation summary (needs the background jobs, which are off locally) and answering a buyer question. Bookings and reminders send real email and SMS, so use only our own test contact.
     3. Reply to the B2B test email after the deploy and check that the agent answers.
-    4. Copy the Dec 31 fixes to production.
-    5. Check real sales credit use after the deploy.
+    4. Check real sales credit use after the deploy.
   - Skip for now: topic cards and multiple agents.
   - Decide: delete the 7 books? The file names say "OceanofPDF", which suggests unlicensed copies. List them before deleting anything.
 
@@ -115,6 +116,23 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
   - Now: the routing built on Nov 9 (conversation lock, "which one? reply 1/2" question, Super Admin hand-off after 24h, unrouted-reply alert) has not had a live test.
   - Effect: if it fails, replies go to the wrong builder or get lost.
   - Fix: reply to a B2B text and check the B2B agent answers. Then reply while two senders texted the same day: the question must arrive, and "1"/"2" must route it. On deploy, make sure the Telnyx webhook URL has no `?companyId=`.
+
+- [ ] **B2C nurture: deploy and test with real sends** `High` `Test` `Minor change` (built Dec 31, no schema change)
+  - Done (Dec 31, staging, automated tests and AI drafts only): the default messages no longer mention families, children or schools, or claim news nobody checked. AI drafting follows the same rules and no longer saves broken JSON as a message. Nurture, announcement and automation emails have one-click unsubscribe, and automation emails now have an unsubscribe link.
+  - Built (Dec 31, automated tests and AI drafts only):
+    1. Personal messages: default wording is adapted to the buyer's budget, area, bedrooms and timeline, with real homes. Prices, fair housing and links are checked in code; if a draft fails twice, the default goes out. Messages a builder edited are never changed.
+    2. Follow-up: nurture resumes 3 days after a buyer who replied or booked goes quiet (exits from the last 30 days only, and not while a person is handling them). One message goes out the day after a visit and covers a missed visit too, because staff can't mark who came.
+    3. Pace: a click brings the next message within a day, five ignored emails double the waits, and after the first week a buyer gets at most 3 emails and 2 texts in 7 days across all campaigns.
+  - On the first deploy, buyers who replied or booked in the last 30 days and went quiet will start getting messages again.
+  - Now: builders who already have the 180-day campaign keep their saved wording. New builders start with the new default messages and can edit their own copy. Eleven of Olson's messages were reset to the defaults on Dec 31; its other 23 keep the AI wording from Sept 30.
+  - Effect: those builders keep sending the old wording until each message is reset.
+  - Fix, in this order:
+    1. On production, reset or rewrite the saved messages of existing builders.
+    2. Check in Inngest that the staging site's own jobs are registered. The local keys belong to app.ai4hb.com, which has no `lead-conversation-summary` job.
+    3. Send one real nurture email and check the one-click header arrives (Brevo may add its own).
+    4. Test with our own lead on the live site: a personal message, a click, a resume after 3 quiet days and the after-visit email.
+    5. Turn on Brevo open and click tracking (see "Nurture analytics"). Without it, clicks and silence change nothing.
+  - Decide: Super Admin (B2B) emails have no visible unsubscribe link, on purpose. Add one, or at least the one-click header?
 
 - [ ] **B2B nurture: live end-to-end test** `Medium` `Test` `Minor change`
   - Now: auto-nurture campaigns have not had a live send → reply → agent-answers test.

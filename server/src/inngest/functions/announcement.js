@@ -9,7 +9,7 @@ import { buildPrismaWhereClause } from "../../controllers/segments.controller.js
 import { htmlToText, looksLikeHtml } from "../../lib/sanitize-html.js";
 import { withActiveLeadFilter } from "../../lib/lead-audience.js";
 import { deadLetter, deadLetterJob } from "../../lib/dead-letter.js";
-import { renderMergeFields, leadMergeVars, safeUrl, leadUnsubscribeUrl } from "../../lib/utils.js";
+import { renderMergeFields, leadMergeVars, safeUrl, leadUnsubscribeHeaders, leadUnsubscribeUrl } from "../../lib/utils.js";
 import { Templates } from "../../services/templates.js";
 import { companyHasFeature } from "../../lib/features.js";
 
@@ -139,7 +139,7 @@ async function sendAnnouncementEmail(announcement, lead, tag, replyTo) {
     companyId: announcement.companyId,
     source: "announcement",
     track: { leadId: lead.id, campaignId: announcement.id, providerMessageId: trackId },
-    headers: { "X-Mailin-Tag": tag, "X-Mailin-custom": trackId },
+    headers: { ...leadUnsubscribeHeaders(lead.id), "X-Mailin-Tag": tag, "X-Mailin-custom": trackId },
   });
   if (result.success) return "sent";
   if (result.outcome === "daily_limit") return { heldUntil: nextUtcDay() };

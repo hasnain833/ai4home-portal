@@ -3,6 +3,8 @@ import { formatSmsError } from "../services/sms.service.js";
 import { endB2BJourney, exitB2BEnrollments, notifySuperAdmin } from "../lib/b2b.js";
 import { escapeHtml } from "../lib/utils.js";
 import { ComplianceService } from "../services/compliance-service.js";
+import { inngest } from "../lib/inngest.js";
+import { pullForward } from "../lib/nurture-pace.js";
 
 const BREVO_FIELDS = {
   delivered: "deliveredAt",
@@ -102,6 +104,10 @@ export const processBrevoEmailEvents = async (req, res) => {
       const s = brevoEventToStamp(evt);
       const count = s ? await stamp(s.key, s.field, s.at) : 0;
       await applyLeadEmailEvent(evt, count);
+      if (count && s.field === "clickedAt" && !/unsubscribe/i.test(evt.link || "")) {
+        const data = await pullForward(s.key);
+        if (data) await inngest.send({ name: "campaign.enrollment.started", data });
+      }
       if (count && s.field === "failedAt") {
         await flagB2BDeliveryFailure(s.key, (stepId) => `Email ${stepId} not delivered (${evt.event})${evt.reason ? `: ${evt.reason}` : ""}`);
         if (PERMANENT_EMAIL_FAILURES.has(evt.event)) await stopEmailingBadAddress(s.key, evt);

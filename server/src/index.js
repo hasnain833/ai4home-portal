@@ -76,6 +76,7 @@ import {
   handleCampaignExit,
   resumeStalledEnrollments,
 } from "./inngest/functions/nurture.js";
+import { nurtureFollowUp } from "./inngest/functions/nurture-follow-up.js";
 import { handleCsvImport } from "./inngest/functions/csv-import.js";
 import {
   appointmentSchedulingAgent,
@@ -239,6 +240,7 @@ app.use(
       runNurtureCampaign,
       handleCampaignExit,
       resumeStalledEnrollments,
+      nurtureFollowUp,
       handleCsvImport,
       appointmentSchedulingAgent,
       appointmentReminders,
