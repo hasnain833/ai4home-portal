@@ -11,6 +11,123 @@ Under each item: **Now** = what happens today. **Effect** = why it matters. **Fi
 
 ---
 
+## Ghulam's tasks: Intracorp go-live (Feb 1–5, 2027)
+
+From "Task list for Ghulam and Steven" (received Jan 1, 2027). Codes such as `#84` and `C1` are the codes in that document. **Now** describes production, checked in the code on Dec 31; Intracorp's account was not opened.
+
+When an item is finished, set it to "Ready to test" in Steven's document, with the date and one line on what changed and where to see it. Don't move or delete it there.
+
+### Do first
+- [ ] **Answer Steven's two questions** `High` `Client` `Minor change`
+  - Fix: send the rough size of each Must item, and the list of "Verify" items that already exist.
+- [ ] **Intracorp texting registration (D3)** `High` `Ops` `Minor change`
+  - Now: the form and carrier registration are built. No full approval with a real builder has been confirmed.
+  - Effect: approval takes 2 to 3 weeks. If it starts late, there is no texting at go-live.
+  - Fix: get Intracorp's legal name, EIN, address, website, contact person and privacy policy link, then submit.
+- [ ] **Knowledge base "Retrieval is partial" (129 of 208 pieces)** `High` `Bug` `Minor change`
+  - Effect: the agent can miss facts that are in the documents.
+  - Fix: reindex the affected documents, check that the warning is gone, and find out why 79 pieces failed.
+- [ ] **ai4hb.com chat returns 403** `High` `Ops` `Minor change`
+  - Now: the portal refuses the website when its secret key is missing or different.
+  - Fix: compare the key on both sides and test again.
+- [ ] **Supabase Pro and Inngest Pro (#117, #118)** `High` `Ops` `Minor change`
+  - Fix: confirm the current plan and project of each, and apply for the Inngest Startup Program (50% off). Steven pays.
+- [ ] **Remove David Dell from the website and all public materials (#115)** `High` `Client` `Minor change`
+  - Now: the name is not in the portal code. The website and the decks were not checked.
+
+### Must: large
+- [ ] **Our sales chat on Intracorp's website (#83)** `High` `Feature` `Major change`
+  - Now: only the warranty chat and the lead form work on a builder's website. The sales chat needs a portal login.
+  - Fix: build a public sales chat that replaces Intracorp's chat and writes its leads to their CRM.
+- [ ] **CRM: real-time lead pickup and write-back (E1, E3, #100)** `High` `Feature` `Major change`
+  - Now: Salesforce only, checked every 15 minutes. Salesforce leads do not start the follow-up by themselves.
+  - Fix: pick up new leads at once, and check the write-back once Intracorp's Salesforce is connected (needs "Salesforce on production" below).
+- [ ] **Builder facts from their API, with dates (E2)** `High` `Feature` `Major change`
+  - Now: homes come from Salesforce or a CSV file only.
+- [ ] **Practice buyers and draft testing (A3, A4)** `High` `Feature` `Major change`
+  - Now: a draft can only be tested by hand.
+  - Fix: run each practice buyer 5 times and save the transcripts. Test a draft against saved chats before Set Live.
+- [ ] **B2B agent Musts** `High` `Feature` `Major change`
+  - Now: the B2B agent has its own prompt, knowledge, booking and email series. There is no "call now" alert.
+  - Fix: load prompt v0.1 and the 21 cards as a separate agent with its own facts file; book 15-minute demos in Steven's calendar with 24h and 1h reminders; add the "call now" alert; write the prospect record to the B2B CRM (Steven to confirm Salesforce); check the CAN-SPAM basics (postal address, unsubscribe).
+
+### Must: medium
+- [ ] **First reply in under 1 minute from every path (#84)** `High` `Feature` `Medium change`
+  - Now: the first email is set for 2 minutes, and reply time is not measured.
+  - Fix: send the first reply at once from every path, by email when there is no text consent (D1), and report the reply time.
+- [ ] **A sending domain for each builder (#82)** `High` `Feature` `Major change`
+  - Now: shared sender. Same work as "Enterprise: private email per builder" below, now needed for go-live. Steven wants the builder's name + .ai.
+- [ ] **Nurture: 8 contacts, then quarterly to 12 months (C1)** `High` `Feature` `Medium change`
+  - Now: a fixed series of 34 messages over 180 days. Builders can't change the timing.
+  - Fix: make the schedule configurable. Steven still has to give the dates of the 8 contacts.
+- [ ] **Bot and spam protocol (Card 25)** `High` `Feature` `Medium change`
+  - Now: a hidden trap field on the lead form, and message limits.
+  - Fix: build Steven's 7 rules. Check every lead before any reply; clear spam gets no reply, nurture or booking and is flagged with a reason; never judge by name, language, location or a protected trait.
+- [ ] **Booking-ask limit and one live alert (B3, B8)** `High` `Feature` `Medium change`
+  - Now: the limit is only in the prompt.
+  - Fix: enforce it in code (3 asks on web, 2 on text or email), and keep a single live alert for reps.
+- [ ] **Virtual tour and "call now" (B2)** `High` `Feature` `Medium change`
+  - Now: a buyer can book only a visit or a phone call.
+- [ ] **One-tap visit result for reps (B7)** `High` `Feature` `Medium change`
+  - Now: not built for buyer visits. The B2B meetings already have it and it can be reused.
+- [ ] **Unanswered-question report (#89)** `High` `Feature` `Medium change`
+  - Now: the question is saved and emailed to the builder. The buyer is not contacted afterwards.
+  - Fix: a report with community, date and channel, a follow-up to the buyer, and repeated gaps turned into changes for all builders.
+- [ ] **Chat design like Pocket Pinky** `High` `Feature` `Medium change`
+  - Fix: coloured bubbles in that style, before the end of January.
+- [ ] **Source ranking with last-updated dates (#92)** `High` `Feature` `Medium change`
+  - Now: the builder's facts rank above our general guides. Dates are not used.
+
+### Must: small
+- [ ] **STOP ends marketing on every channel (D2)** `High` `Bug` `Minor change`
+  - Now: the word STOP blocks only texts, on staging too.
+- [ ] **Stop nurture when staff close a lead (C2)** `High` `Bug` `Minor change`
+  - Now: reply, booking and opt-out stop it. Closing a lead stops it only if the campaign has that rule.
+- [ ] **Copy the unsubscribe fix to production** `High` `Bug` `Minor change` (found while checking C2)
+  - Now: fixed on staging (`d1981ca`) and tested live on Jan 1. Production still sends the stop event after the response, so the nurture may keep running.
+- [ ] **Readiness to HOT, WARM or COLD (#98)** `High` `Feature` `Minor change`
+  - Fix: proposal is 8–10 HOT, 5–7 WARM, 1–4 COLD. Also keep a score of 9 from dropping later in the chat.
+- [ ] **Appointment reminders (C4, #90)** `High` `Client` `Minor change`
+  - Now: 48 hours, 24 hours and 8 AM on the day.
+  - Fix: agree the times with Steven (his document also says 24 hours and 1 hour). Keep sales content out, and send any pre-visit message separately under marketing consent.
+- [ ] **Channel guidance for web, text and email (#94)** `High` `Feature` `Minor change`
+  - Fix: include the rule that a booking link goes by text only with recorded consent.
+- [ ] **Warranty agent: flag legal disputes** `High` `Feature` `Minor change`
+  - Now: it gives no legal advice, but does not mark the chat or alert the team.
+- [ ] **Test login for Claude (A2)** `High` `Ops` `Minor change`
+  - Fix: a limited staff account for reading and testing only. Staging is safer than production.
+
+### Must: confirm or retest
+- [ ] Retest the Dec 30 release with Sales Coach (#111). Scores before it were 50 and 56 out of 100.
+- [ ] Confirm the rest of the prompt did not change (#112), and that the 28 follow-up messages don't mention Olson (#113).
+- [ ] Tell Steven if the 180-day nurture is on for Intracorp (#114).
+- [ ] Readiness score, confidence, reason, known and unknown details, and the salesperson flag, in the test panel and on the lead (#3, #87).
+- [ ] Calendar pop-up and a test booking (#6, B1). Builder picker (#8) and channel picker (#9). Logo refresh and the Sales Hub Company page.
+- [ ] Lead fields, lead context in the prompt, no protected details, and the 8 to 12 line CRM brief with a chat link (B5, B6, B9, #88).
+- [ ] The agent says it is an AI in the greeting (D4). Pre-send check and prompt-injection protection: the sales agent has no second AI review.
+- [ ] Answer the knowledge questions: several cards per turn, best practices on every turn, and a log of the cards used.
+
+### No deadline given
+- [ ] **SaaS offering document (#116)** `High` `Client` `Medium change`: plans, features, limits, onboarding, billing, demo videos, how-to guides and first-week wins. Related to the Jan 8 pricing lock, so do it early.
+- [ ] **Connect Steven's Stripe account to portal billing** `High` `Ops` `Minor change`: when his account is ready (see "Stripe live account" below).
+- [ ] **Short documents** `Medium` `Client` `Minor change`: update the SRS to Claude (#102), API key rotation steps, and a one-page data summary for builders before IBS.
+- [ ] **Keep builder knowledge current (#96, #105)** `Medium` `Feature` `Major change`: including an automatic check against the builder's published information.
+- [ ] **Option prices and announcements (#85)** `Medium` `Feature` `Medium change`: option price ranges, and the agent reading incentives from Announcements. Sending an announcement to some of the leads is already built.
+- [ ] **Answer Steven's design questions** `Medium` `Client` `Minor change`: orchestrator (#97), which model (#99), build or buy the CRM integration (#101), backup model (#103), positioning (#104).
+
+### Should
+- [ ] A5: export anonymised conversations each week for grading.
+- [ ] B4 (verify): use one playbook card per turn plus builder facts.
+- [ ] C3: personalise each nurture message from the lead record. Built on staging, not in production.
+- [ ] F2: builder profile as structured fields. F3 (verify): version numbers for the platform prompt and the builder profile.
+- [ ] G1: per conversation, log tokens, model, turns, cards used and outcome. G2 (verify): per message, channel, delivered and replied. G3 (verify): dashboard of calls and visits booked and kept, by community and rep. Planned for February.
+- [ ] B2B: practice prospects (5 runs each) before Set Live, and a results report.
+
+### Later
+- [ ] H1, H2 and H4, the innovation map (section I), #93, #95, Cards 29 to 31, live transfer, voice, and more languages.
+
+---
+
 ## High priority
 
 - [ ] **Salesforce on production: set up the client's own app and package** `High` `Ops` `Medium change`
