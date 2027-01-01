@@ -6,11 +6,11 @@ import { ticketRef as formatTicketRef } from "../lib/ticket-number.js";
 const COLORS = {
   primary: "#0e2438",
   accent: "#00729e",
-  bgLight: "#f0f7fa",
-  bgDark: "#f0f7fa",
-  textMain: "#354d62",
-  textMuted: "#4a6076",
-  border: "#d6e4ec"
+  bgLight: "#f7fbfd",
+  bgDark: "#eef5f8",
+  textMain: "#3d5468",
+  textMuted: "#7890a3",
+  border: "#dbe8ef"
 };
 
 // Platform security and operational notices may carry a tenant ID for metering.
@@ -77,7 +77,7 @@ export function prepareOutgoingEmail(html, { companyId = null, source = null, br
   } else {
     if (/<img\b[^>]*\bsrc\s*=\s*["'](?:[^"']*\/logo-email\.png(?:[?"'])|cid:ai4hb-logo["'])/i.test(content)) return strip();
     const origin = new URL(process.env.NEXT_PUBLIC_URL || "http://localhost:3000").origin;
-    logo = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" data-ai4hb-brand="platform"><tr><td align="center" style="padding:20px"><a href="https://www.aiforhomebuilders.com"><img src="${escapeHtml(origin)}/logo-email.png" width="104" height="80" alt="AI for Homebuilders" style="display:block;border:0;width:104px;max-width:100%;height:auto"></a></td></tr></table>`;
+    logo = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" data-ai4hb-brand="platform"><tr><td align="center" style="padding:20px"><a href="https://www.aiforhomebuilders.com"><img src="${escapeHtml(origin)}/logo-email.png" width="210" height="162" alt="AI for Homebuilders" style="display:block;border:0;width:210px;max-width:100%;height:auto"></a></td></tr></table>`;
   }
   // Templates reserve a slot inside their card. Untemplated messages get the logo prepended.
   if (content.includes("<!--ai4hb-logo-->")) return content.replace("<!--ai4hb-logo-->", logo).replaceAll("<!--ai4hb-logo-->", "");
@@ -85,22 +85,20 @@ export function prepareOutgoingEmail(html, { companyId = null, source = null, br
   return logo + content;
 }
 
-function wrapEmail(content, title, companyName = "Aiforhomebuilder", headerColor = COLORS.primary, { replyable = false, note } = {}) {
+// The fourth argument (header colour) is kept so existing calls still work; every email uses one header.
+function wrapEmail(content, title, companyName = "Aiforhomebuilder", _headerColor = COLORS.primary, { replyable = false, note } = {}) {
   const currentYear = new Date().getFullYear();
   const footerNote = note || (replyable
     ? "You're messaging an automated assistant. Reply to this email and it will pick up the conversation."
     : "This is an automated message. Please do not reply directly to this email.");
 
-  // Red marks an emergency or a failure; every other email looks the same.
-  const urgent = headerColor !== COLORS.primary && headerColor !== COLORS.accent;
-
   return `
-    <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid ${COLORS.border}; border-top: 4px solid ${urgent ? headerColor : COLORS.accent};">
-      <div style="border-bottom: 1px solid ${COLORS.border};"><!--ai4hb-logo--></div>
-      <div style="padding: 28px 32px 0;">
-        <h1 style="margin: 0; font-size: 20px; line-height: 1.35; color: ${urgent ? headerColor : COLORS.primary}; font-weight: 600;">${title}</h1>
+    <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid ${COLORS.border};">
+      <!--ai4hb-logo-->
+      <div style="padding: 30px 40px 0; text-align: center;">
+        <h1 style="margin: 0; font-size: 24px; color: ${COLORS.primary}; font-weight: 600;">${title}</h1>
       </div>
-      <div style="padding: 16px 32px 28px; color: ${COLORS.textMain}; line-height: 1.7; font-size: 15px;">
+      <div style="padding: 40px; color: ${COLORS.textMain}; line-height: 1.8; font-size: 16px;">
         ${content}
       </div>
       <div style="background-color: ${COLORS.bgDark}; padding: 24px; text-align: center; color: ${COLORS.textMuted}; font-size: 13px;">
@@ -113,8 +111,8 @@ function wrapEmail(content, title, companyName = "Aiforhomebuilder", headerColor
 
 export function emailButton(url, text) {
   return `
-    <div style="margin: 24px 0;">
-      <a href="${url}" style="background-color: ${COLORS.accent}; color: #ffffff; padding: 12px 22px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">
+    <div style="text-align: center; margin: 32px 0;">
+      <a href="${url}" style="background-color: ${COLORS.accent}; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; letter-spacing: 0.5px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
         ${text}
       </a>
     </div>
@@ -137,8 +135,8 @@ function emailHighlightBox(content) {
 }
 
 const LETTER = {
-  page: "#f0f7fa", paper: "#ffffff", hair: "#d6e4ec", navy: "#0e2438", accent: "#00729e",
-  ink: "#0e2438", body: "#354d62", mute: "#4a6076", quiet: "#627c91",
+  page: "#eef5f8", paper: "#ffffff", hair: "#dbe8ef", navy: "#0e2438", accent: "#00729e",
+  ink: "#0e2438", body: "#3d5468", mute: "#7890a3", quiet: "#90a4b4",
 };
 
 // The CEO signs every Super Admin email. A social link shows once its URL is filled in.
