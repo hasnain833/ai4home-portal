@@ -77,7 +77,7 @@ export function prepareOutgoingEmail(html, { companyId = null, source = null, br
   } else {
     if (/<img\b[^>]*\bsrc\s*=\s*["'](?:[^"']*\/logo-email\.png(?:[?"'])|cid:ai4hb-logo["'])/i.test(content)) return strip();
     const origin = new URL(process.env.NEXT_PUBLIC_URL || "http://localhost:3000").origin;
-    logo = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" data-ai4hb-brand="platform"><tr><td align="center" style="padding:20px"><a href="https://www.aiforhomebuilders.com"><img src="${escapeHtml(origin)}/logo-email.png" width="210" height="162" alt="AI for Homebuilders" style="display:block;border:0;width:210px;max-width:100%;height:auto"></a></td></tr></table>`;
+    logo = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" data-ai4hb-brand="platform"><tr><td align="center" style="padding:20px"><a href="https://www.aiforhomebuilders.com"><img src="${escapeHtml(origin)}/logo-email.png" width="104" height="80" alt="AI for Homebuilders" style="display:block;border:0;width:104px;max-width:100%;height:auto"></a></td></tr></table>`;
   }
   // Templates reserve a slot inside their card. Untemplated messages get the logo prepended.
   if (content.includes("<!--ai4hb-logo-->")) return content.replace("<!--ai4hb-logo-->", logo).replaceAll("<!--ai4hb-logo-->", "");
